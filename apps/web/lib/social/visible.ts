@@ -35,6 +35,7 @@ import { notBlockedSql } from "../moderation/blocks.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
 import { pilotScope, type Env } from "../juniors/switch-rule.ts";
 import { isPublicId } from "./public-id.ts";
+import { pictureSql, socialPicture } from "./access.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 
@@ -50,6 +51,8 @@ export type VisibleProfile = {
   bio: string | null;
   visibility: SocialVisibility;
   joinedAt: string;
+  /** The profile picture, when it may be shown (`pictureSql`); null for initials. */
+  avatarUrl: string | null;
   /** It is the viewer's own. */
   mine: boolean;
   /** The clubs the viewer and this person both have Social in, lowest id first. For the viewer's own: their clubs. */
@@ -96,7 +99,7 @@ export function profileVisibleSql(viewerParam: string, clubsParam: string, { rep
 export async function loadVisibleProfile(db: Db, viewerId: number, publicId: unknown, env: Env = process.env, { report = false }: { report?: boolean } = {}): Promise<VisibleProfile | null> {
   if (!Number.isInteger(viewerId) || !isPublicId(publicId)) return null;
   const { rows } = await db.query(
-    `SELECT sp.player_id, sp.public_id, sp.display_name, sp.bio, sp.visibility, sp.created_at,
+    `SELECT sp.player_id, sp.public_id, sp.display_name, sp.bio, sp.visibility, sp.created_at, ${pictureSql("p")} AS picture,
             ARRAY(SELECT c::int FROM social_clubs_of($1) AS vc(c) JOIN social_clubs_of(sp.player_id) AS tc(c) USING (c)
                   WHERE ($3::int[] IS NULL OR c = ANY($3::int[])) ORDER BY 1) AS shared
      FROM social_profiles sp
@@ -113,6 +116,7 @@ export async function loadVisibleProfile(db: Db, viewerId: number, publicId: unk
     bio: r.bio === null ? null : String(r.bio),
     visibility: r.visibility === "everyone" ? "everyone" : "club",
     joinedAt: new Date(r.created_at as string | Date).toISOString(),
+    avatarUrl: socialPicture(r.picture),
     mine: Number(r.player_id) === viewerId,
     sharedClubIds: (Array.isArray(r.shared) ? r.shared : []).map(Number),
   };

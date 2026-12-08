@@ -3,15 +3,43 @@
 // own (tests/social.test.ts).
 import type { ResponseOf } from "@luvallplay/api/contract";
 import type { SocialKey } from "@luvallplay/i18n/social";
-import { cleanText } from "@luvallplay/core/social";
+import type { SocialTagsKey } from "@luvallplay/i18n/social-tags";
+import { DEFAULT_REACTION, cleanText, plainWords, reactionCounts, readReaction, topReactions, withMyReaction, type Reaction } from "@luvallplay/core/social";
 
 export type SocialMe = ResponseOf<"social.me">;
 export type FeedPage = ResponseOf<"social.feed">;
 export type Post = FeedPage["posts"][number];
 export type Comment = ResponseOf<"social.comments">["comments"][number];
 export type Person = ResponseOf<"social.profile">["profile"];
+/** A person tagged in a post's or comment's words. */
+export type Tag = NonNullable<Post["tags"]>[number];
 /** The feed as an infinite query holds it. */
 export type FeedPages = { pages: FeedPage[]; pageParams: unknown[] };
+/** Community's filter: every post the person may see ("all"), or only their own clubs' ("club"). */
+export type FeedScope = "all" | "club";
+/** Who a post is for: its club's members ("club", the default) or everyone on Luvallplay with Community. */
+export type PostVisibility = "club" | "everyone";
+
+/** The filter as this device kept it: anything but "club" is "all" (the default). */
+export function parseScope(value: string | null | undefined): FeedScope {
+  return value === "club" ? "club" : "all";
+}
+
+/** What the feed asks for: "all" is the default and isn't sent; with clubs named (the Home card), the clubs decide. */
+export function feedQuery(scope: FeedScope, club: string | undefined): { club?: string; scope?: "club" } {
+  if (club) return { club };
+  return scope === "club" ? { scope } : {};
+}
+
+/** The post's visibility as sent to the server: "club" is the default, so it is left out (older servers know no other). */
+export function postVisibilityField(visibility: PostVisibility): { visibility?: "everyone" } {
+  return visibility === "everyone" ? { visibility } : {};
+}
+
+/** A post the author shared with everyone (older servers say nothing: their posts are the club's). */
+export function isForEveryone(post: Pick<Post, "visibility">): boolean {
+  return post.visibility === "everyone";
+}
 export type SocialT = (key: SocialKey, vars?: Record<string, string | number>) => string;
 
 /**
@@ -31,7 +59,7 @@ export function socialState(me: SocialMe | undefined, error: unknown): SocialSta
   return (error as { status?: number }).status === 404 ? "off" : "error";
 }
 
-/** Up to two letters for a person's picture (pictures are initials only for now). */
+/** Up to two letters for a person's picture (the picture itself is drawn when the person has one that may be shown, else these). */
 export function personInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w));
   return words.slice(0, 2).map((w) => [...w][0].toLocaleUpperCase()).join("") || "?";
@@ -43,6 +71,12 @@ export function defaultDisplayName(first: string, last: string): string {
   const l = [...last.trim()][0];
   const name = f && l ? `${f} ${l.toLocaleUpperCase()}.` : f;
   return [...name].slice(0, 40).join("");
+}
+
+/** What is wrong with a display name as the server checks its length (characters, not UTF-16 units), or null. */
+export function nameProblem(name: string, limit: number): "err_name_required" | "err_name_too_long" | null {
+  const n = name.trim();
+  return !n ? "err_name_required" : textLength(n) > limit ? "err_name_too_long" : null;
 }
 
 /** A score as the club writes it: en dashes between the points ("21–17, 19–21"). */
@@ -65,7 +99,7 @@ export function matchLine(post: Post, t: SocialT): string {
 export function postLine(post: Post, t: SocialT, rank: (index: number) => string): string {
   if (post.kind === "match") return [matchLine(post, t), post.match?.score ? scoreText(post.match.score) : ""].filter(Boolean).join(" ");
   if (post.kind === "rank_up") return t("rank_up", { who: post.author.displayName, rank: rank(post.rankIndex ?? 0) });
-  return post.body ? `${post.author.displayName}: ${post.body}` : post.author.displayName;
+  return post.body ? `${post.author.displayName}: ${bodyLine(post)}` : post.author.displayName;
 }
 
 /** How long ago, short: "just now", "5 min", "2 h", "yesterday", then the date in the person's way of writing it. */
@@ -104,9 +138,74 @@ export function withoutPost(data: FeedPages | undefined, id: number): FeedPages 
   return mapPosts(data, (posts) => posts.filter((p) => p.id !== id));
 }
 
-/** Kudos as the server now counts them. */
-export function withKudos(data: FeedPages | undefined, id: number, k: { kudos: number; kudosByMe: boolean }): FeedPages | undefined {
-  return mapPosts(data, (posts) => posts.map((p) => (p.id === id ? { ...p, ...k } : p)));
+/** A post's reactions (build sheet C8a): the total (`kudos`), whether the reader gave one, which, and the count of each type. */
+export type KudosState = Pick<Post, "kudos" | "kudosByMe" | "myReaction" | "reactions">;
+
+/** Reactions as the server now counts them (or as the app shows them until it answers). What `k` leaves out is cleared. */
+export function withKudos(data: FeedPages | undefined, id: number, k: KudosState): FeedPages | undefined {
+  return mapPosts(data, (posts) =>
+    posts.map((p) => {
+      if (p.id !== id) return p;
+      const { myReaction: _mine, reactions: _counts, ...rest } = p;
+      return { ...rest, ...k };
+    }),
+  );
+}
+
+/** The reader's own reaction on a post, or null for none. An older server names no type: its kudos is kudos. */
+export function myReaction(post: Pick<Post, "kudosByMe" | "myReaction">): Reaction | null {
+  return post.kudosByMe ? readReaction(post.myReaction) : null;
+}
+
+/**
+ * The reader's reaction after they act. A plain tap on the button (`chosen` null): none yet gives kudos, any takes it
+ * back. Choosing in the list: the type they already gave takes it back (it shows pressed), another changes to it.
+ */
+export function reactionAfter(current: Reaction | null, chosen: Reaction | null): Reaction | null {
+  if (chosen === null) return current ? null : DEFAULT_REACTION;
+  return chosen === current ? null : chosen;
+}
+
+/** How a post's reactions look once the reader's own becomes `to` (shown at once, before the server answers). */
+export function kudosStateAfter(post: KudosState, to: Reaction | null): KudosState {
+  const from = myReaction(post);
+  const next = withMyReaction({ kudos: post.kudos, ...(post.reactions ? { reactions: reactionCounts(post.reactions) } : {}) }, from, to);
+  return { kudos: next.kudos, kudosByMe: to !== null, ...(to ? { myReaction: to } : {}), reactions: next.reactions as Record<string, number> };
+}
+
+/**
+ * Whether the line of who reacted shows under a post: only once someone other than the reader has. The reader's own
+ * reaction alone is said by the pressed button, so their first tap never adds a line that pushes that button down.
+ */
+export function reactionLineShown(post: Pick<Post, "kudos" | "kudosByMe">): boolean {
+  return post.kudos - (post.kudosByMe ? 1 : 0) > 0;
+}
+
+/** The types to draw beside the names under a post, most given first (at most three). */
+export function postReactions(post: Pick<Post, "kudos" | "reactions">): Reaction[] {
+  return topReactions(post.reactions ? reactionCounts(post.reactions) : undefined, post.kudos);
+}
+
+/** "1 kudos" while every reaction is kudos (as before), "3 reactions" once any is another type. */
+export function reactionsCount(post: Pick<Post, "kudos" | "reactions">, t: SocialT): string {
+  const allKudos = !post.reactions || Object.keys(reactionCounts(post.reactions)).every((r) => r === DEFAULT_REACTION);
+  if (allKudos) return t(post.kudos === 1 ? "kudos_count_one" : "kudos_count", { n: post.kudos });
+  return t(post.kudos === 1 ? "reactions_count_one" : "reactions_count", { n: post.kudos });
+}
+
+/**
+ * The line under a post that says who gave kudos, as Facebook does: "You, Anna and 3 others". Up to two names (the
+ * person's own first, as "You", then the newest others the server named), then how many more. No names to give (an older
+ * server, or only people this reader can't see) falls back to the plain count. Null when there are no kudos.
+ */
+export function kudosLine(post: Pick<Post, "kudos" | "kudosByMe" | "kudosBy">, t: SocialT): string | null {
+  if (post.kudos <= 0) return null;
+  const names = [...(post.kudosByMe ? [t("kudos_you")] : []), ...(post.kudosBy ?? [])].slice(0, 2);
+  const rest = post.kudos - names.length;
+  if (names.length === 0 || rest < 0) return t(post.kudos === 1 ? "kudos_count_one" : "kudos_count", { n: post.kudos });
+  const [a, b] = names;
+  if (names.length === 1) return rest === 0 ? t("kudos_by_1", { a }) : rest === 1 ? t("kudos_by_1_one", { a }) : t("kudos_by_1_n", { a, n: rest });
+  return rest === 0 ? t("kudos_by_2", { a, b }) : rest === 1 ? t("kudos_by_2_one", { a, b }) : t("kudos_by_2_n", { a, b, n: rest });
 }
 
 /** A post's comment count after one is added or deleted. */
@@ -151,4 +250,38 @@ const ERROR_KEYS = new Set<string>([
 /** The words for a refusal's code, or the general ones. */
 export function errorKey(code: string | undefined): SocialKey {
   return code && ERROR_KEYS.has(code) ? (`err_${code}` as SocialKey) : "err_generic";
+}
+
+/** The words with each tag token as "@Name" (or "@…" for one this person can't see): a tag is never shown as its token. */
+export function bodyLine(item: { body?: string | null; tags?: readonly Tag[] }): string {
+  return plainWords(item.body ?? "", new Map((item.tags ?? []).map((g) => [g.publicId, g.displayName])), "…");
+}
+
+/** The words for a tag refusal (they live in the tags' own namespace), or null for any other code. */
+export function tagErrorKey(code: string | undefined): SocialTagsKey | null {
+  return code === "tag_invalid" ? "err_tag_invalid" : code === "too_many_tags" ? "err_too_many_tags" : null;
+}
+
+/** A name being typed after an "@": where the "@" is, and the letters after it. */
+export type Mention = { start: number; query: string };
+const MENTION_MAX = 30;
+
+/**
+ * The "@name" the caret is in, or null. The "@" must begin the words or follow a space or a new line (so an email
+ * address isn't one), and the letters after it stay on one line and within a name's length. A bare "@" counts (its
+ * `query` is ""): the picker opens at once, as on Facebook, and asks for a name.
+ */
+export function activeMention(text: string, caret: number): Mention | null {
+  const before = text.slice(0, caret);
+  const at = before.lastIndexOf("@");
+  if (at < 0 || (at > 0 && !/\s/.test(before[at - 1] ?? ""))) return null;
+  const query = before.slice(at + 1);
+  if (query.length > MENTION_MAX || /[\n@{}]/.test(query) || query.startsWith(" ")) return null;
+  return { start: at, query };
+}
+
+/** The words with the typed "@letters" replaced by "@Name " (the box shows names; tokens are made on sending), and where the caret goes. */
+export function applyPick(text: string, caret: number, mention: Mention, name: string): { text: string; caret: number } {
+  const insert = `@${name} `;
+  return { text: text.slice(0, mention.start) + insert + text.slice(caret), caret: mention.start + insert.length };
 }

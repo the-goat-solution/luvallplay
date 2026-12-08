@@ -12,23 +12,35 @@
 // With no such column (an ordinary iPhone, a browser, an older build of the
 // shell) nothing is set and the capsules keep to their fixed places.
 import { plugin } from "./platform.ts";
+import { seatName, seatOf, type Seat } from "../window-class.ts";
 
-export type StatusReport = { frame: { x: number; y: number; width: number; height: number }; width: number; height: number };
-export type Status = { bottom: number | null };
+export type StatusReport = {
+  frame: { x: number; y: number; width: number; height: number };
+  width: number;
+  height: number;
+  /** The screen as it is turned now, and the app's window in it (points): where on a Duo display the window sits (lib/window-class.ts seatOf). */
+  screen?: { width: number; height: number };
+  window?: { x: number; y: number; width: number; height: number };
+};
+export type Status = { bottom: number | null; seat?: Seat | null };
 
 /** The bottom of the status column (px from the top), or null when the status isn't a column on the trailing side. */
 export function statusFrom(report: StatusReport): Status {
   const { frame: f, width, height } = report;
-  if (!(width > 0) || !(height > 0) || !(f.width > 0) || !(f.height > 0)) return { bottom: null };
-  // A column: on the trailing half, narrow and shorter than the screen. (A bar across the top is an ordinary iPhone's.)
-  const column = f.x >= width / 2 && f.width < width / 2 && f.height < height * 0.9;
-  return column ? { bottom: Math.round((f.y + f.height) * 100) / 100 } : { bottom: null };
+  const seat = seatOf(report.screen && report.window ? { screen: report.screen, window: report.window } : null);
+  if (!(width > 0) || !(height > 0) || !(f.width > 0) || !(f.height > 0)) return { bottom: null, seat };
+  // A column: on the trailing half of this window (so not in the leading half of a shared screen), narrow and shorter than it. (A bar across the top is an ordinary iPhone's.)
+  const column = f.x >= width / 2 && f.x + f.width <= width + 2 && f.width < width / 2 && f.height < height * 0.9;
+  return column ? { bottom: Math.round((f.y + f.height) * 100) / 100, seat } : { bottom: null, seat };
 }
 
 type Root = Pick<HTMLElement, "style" | "removeAttribute" | "setAttribute">;
 
 /** Puts the status on <html>, taking away what an earlier one left. */
 export function applyStatus(status: Status, root: Root = document.documentElement): void {
+  // Where the window sits on a Duo display ("inner-land-end": the trailing half of the inner display held sideways).
+  if (status.seat) root.setAttribute("data-seat", seatName(status.seat));
+  else root.removeAttribute("data-seat");
   if (status.bottom === null) {
     root.style.removeProperty("--status-bottom");
     root.removeAttribute("data-status");
@@ -51,3 +63,4 @@ export function startStatus(root: Root = document.documentElement, native: Statu
   void native.addListener("statusChange", show);
   void native.get().then(show).catch(() => {});
 }
+

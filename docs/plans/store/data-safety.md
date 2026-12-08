@@ -18,8 +18,9 @@ Social adds **user content: posts, photos and comments**. It is **linked to the 
 | "I am 18 or older" and the rules version accepted, each with its time | `social_profiles` | Nobody; kept as the record of consent | Yes |
 | Posts (≤500 characters), and automatic posts for a confirmed match or a rank-up | `social_posts` | As the profile | Yes |
 | Post photos | `player_photos` with `purpose = 'social'`, the file in our photo store | With the post, once the image check has approved it | Yes, the file too |
-| Comments (≤300) and kudos | `social_comments`, `social_kudos` | Whoever can see the post | Yes |
+| Comments (≤300), replies (one level, with which comment they answer) and kudos; whether and when an author edited their post or comment (the earlier words are not kept) | `social_comments`, `social_kudos`, `social_posts` | Whoever can see the post | Yes (a reply someone else wrote to you stays, with the link to your comment cleared) |
 | Follows | `social_follows` | Counts on a profile | Yes, both ways |
+| Tags (who is tagged in a post or comment) | `social_tags` | The tagged person and whoever can see the post | Yes (deleted with the account; export lists the tags you were given) |
 | Blocks | `user_blocks` | Only the person who blocked | Yes, both ways |
 | A club switching a person off in its space | `social_club_bans` | That club's admins | Yes (the row about them; a ban they made as an admin stays, without their id) |
 | Reports a person files: the reason, and optional details (≤1,000) | `content_reports`; the details are stored only sealed (`MODERATION_KEKS`) | Moderators | The report stays with no reporter and no details |
@@ -27,7 +28,7 @@ Social adds **user content: posts, photos and comments**. It is **linked to the 
 | A suspension, with keyed fingerprints of the email and phone (not the values) | `player_suspensions` | Platform moderators | **Kept**, so signing up again stays suspended |
 | For a child-safety report only: a sealed copy of the reported words and the author's account id | `moderation_evidence` | Opened only by a platform moderator | **Kept** |
 
-Not collected by Social: location, contacts, private messages (there are none), a profile photo (initials only), a date of birth (the 18+ answer is a yes, not a date).
+Not collected by Social: location, contacts, private messages (there are none), a new profile photo (Community shows the profile picture the person already set in their account, never a separate one), a date of birth (the 18+ answer is a yes, not a date).
 
 ## Google Play: Data safety rows
 
@@ -74,7 +75,7 @@ The app's privacy policy isn't published yet (the website's notice covers the we
 
 ## The Marketplace
 
-Added 30 Nov 2026 (Marketplace plan Task 7b), from the built screens (Task 7a), the tables (`0028`–`0031`) and the delete path (`forgetMarket`, Task 5). Re-check against the build before submitting.
+Added 30 Nov 2026 (Marketplace plan Task 7b), from the built screens (Task 7a), the tables (`0031`–`0035`, numbered `0028`–`0032` before the merge) and the delete path (`forgetMarket`, Task 5). Re-check against the build before submitting.
 
 **The short answer.** The Marketplace adds **user content: listings, listing photos, public questions and answers**, and **requests to buy**. All of it is **linked to the account**, **not used for tracking**, used for **app functionality** only, and nothing is sold. **No payment goes through the app.** One thing is new in kind: **a person's email address is given to one other person**, the buyer or seller they agreed a sale with, and only after both have acted (the buyer sends a request after reading "If the seller accepts, they'll get your email address, and you'll get theirs", and the seller accepts). On a club's listing the buyer's email goes to the club's owners and admins, and the buyer gets the club's contact address.
 

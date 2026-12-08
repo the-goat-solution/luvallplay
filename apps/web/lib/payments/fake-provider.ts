@@ -123,6 +123,9 @@ export function fakeProvider(options: { id?: string; capabilities?: PaymentCapab
     async get(subId, opts) {
       return view(sub(subId), opts?.billing);
     },
+    async openInvoiceUrl({ subscriptionId }) {
+      return { url: sub(subscriptionId).status === "past_due" ? `https://pay.example.test/invoice/${subscriptionId}` : null, mismatch: false };
+    },
     async setCancelAtPeriodEnd(subId, cancel) {
       sub(subId).cancelAtPeriodEnd = cancel;
     },

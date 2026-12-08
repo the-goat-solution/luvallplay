@@ -4,16 +4,18 @@
 // off is kept on this device.
 import { useEffect, useRef } from "react";
 import { RankIcon } from "../../components/RankIcon.tsx";
-import { pairTitle, type Challenge, type Pair } from "./data.ts";
+import { focus } from "../../lib/focus.ts";
+import { faces, isSingles, pairTitle, type Challenge, type Pair } from "./data.ts";
 export { useVersus } from "./versus-store.ts";
 import type { ArenaT } from "./words.ts";
+import { Picture } from "../../components/Picture.tsx";
 
 function Duo({ pair }: { pair: Pair }) {
   return (
     <div className="vs-duo">
-      {pair.players.map((p) => (
+      {faces(pair.players).map((p) => (
         <span key={p.id} className="vs-face">
-          <span className="avatar" aria-hidden="true">{p.initials}</span>
+          <Picture className="avatar" src={p.avatarUrl} initials={p.initials} />
           <RankIcon index={p.rank} px={28} className="vs-face-rank" />
         </span>
       ))}
@@ -29,6 +31,14 @@ export function Versus({ c, t, onGo, onLater }: { c: Challenge; t: ArenaT; onGo:
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onLater]);
+  // The splash is a whole screen of its own: the shell (and, on the iPhone app, the system's top bar and tabs,
+  // which sit above the web view) steps aside while it shows. Otherwise the bar hides "Later" and the tabs hide "Let's go".
+  const showing = !!c.accepting;
+  useEffect(() => {
+    if (!showing) return;
+    focus.set(true);
+    return () => focus.set(false);
+  }, [showing]);
   if (!c.accepting) return null;
   const offer = c.mySide === "accepting" ? c.offer : null;
   return (
@@ -50,6 +60,7 @@ export function Versus({ c, t, onGo, onLater }: { c: Challenge; t: ArenaT; onGo:
       <div className="vs-big" aria-hidden="true">{t("vs")}</div>
       <div className="vs-foot stack-tight">
         <h2 id="vs-title" className="vs-kicker">{t("vs_accepted")}</h2>
+        {isSingles(c) && <p className="vs-kicker">{t("singles_tag")}</p>}
         <p>{t("vs_body")}</p>
         {offer?.giantKiller && <p className="vs-kicker">{t("chip_gk")}</p>}
         <div>

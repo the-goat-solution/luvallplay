@@ -325,6 +325,18 @@ async function mergeAccounts(
     count(label, (await q(`UPDATE ${table} SET player_id = $1 WHERE player_id = $2;`, [k, d])).rowCount);
   }
 
+  // Sign in with Apple: the duplicate's Apple ID signs in to the kept account,
+  // unless that already has one (one Apple ID per account); a link that can't
+  // move goes, and that Apple ID starts again by its email next time.
+  if (await has("player_identities")) {
+    count("Sign in with Apple links", (await q(
+      `UPDATE player_identities i SET player_id = $1 WHERE i.player_id = $2
+         AND NOT EXISTS (SELECT 1 FROM player_identities o WHERE o.player_id = $1 AND o.provider = i.provider);`,
+      [k, d],
+    )).rowCount);
+    await q(`DELETE FROM player_identities WHERE player_id = $1;`, [d]);
+  }
+
   // ── Round robin results (keyed by the mini game name) ───────────────
   const keepName = keep.minigame_name;
   const dupeName = dupe.minigame_name;
@@ -346,6 +358,36 @@ async function mergeAccounts(
     );
     notes.push(`Round robin results under "${dupeName}" now count as "${keepName}".`);
   }
+
+  // How they said they play (build sheet item 1.1): the kept account's own answer for a sport wins; the duplicate's
+  // answer for a sport the kept account has none for moves over; the rest goes with the duplicate.
+  if (await has("player_sport_profiles")) {
+    count("playing profiles", (await q(
+      `UPDATE player_sport_profiles p SET player_id = $1 WHERE p.player_id = $2
+         AND NOT EXISTS (SELECT 1 FROM player_sport_profiles o WHERE o.player_id = $1 AND o.sport = p.sport);`,
+      [k, d],
+    )).rowCount);
+    await q(`DELETE FROM player_sport_profiles WHERE player_id = $1;`, [d]);
+  }
+
+  // Skill ratings (build sheet item 2.1): the duplicate's games in the ledger become the kept account's, and the
+  // duplicate's ratings and history go. Ratings are derived, so the nightly job (or the next result) rebuilds the
+  // kept account's from the ledger, from the kept account's own seed. A game with both accounts in it (the same
+  // person on both sides, or twice on one) is then refused by the replay and stays out (rating_matches
+  // excluded_reason "replay:bad_players").
+  if (await has("rating_matches")) {
+    count("rated games", (await q(
+      `UPDATE rating_matches SET side_a = array_replace(side_a, $2, $1), side_b = array_replace(side_b, $2, $1)
+         WHERE $2 = ANY(side_a) OR $2 = ANY(side_b);`,
+      [k, d],
+    )).rowCount);
+  }
+  if (await has("ratings")) {
+    await q(`DELETE FROM rating_history WHERE player_id = $1;`, [d]);
+    await q(`DELETE FROM ratings WHERE player_id = $1;`, [d]);
+  }
+  // The duplicate's opt-in to wider boards (N1) goes too; the kept account's own choice stands.
+  if (await has("rating_global_profiles")) await q(`DELETE FROM rating_global_profiles WHERE player_id = $1;`, [d]);
 
   // ── Retire the duplicate, then give the kept account what it lacked ─
   await q(`DELETE FROM player_sessions WHERE player_id = $1;`, [d]);

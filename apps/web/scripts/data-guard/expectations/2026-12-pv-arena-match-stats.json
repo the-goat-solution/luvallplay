@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-pv-arena-match-stats",
+  "description": "The preview deployments' copy of arena_match_stats (migration 0054_pv_arena_match_stats): one new, empty table (pv_arena_match_stats) mirroring arena_match_stats without tenant_id, as the other pv_ tables do. Created only if missing. No existing table is touched. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

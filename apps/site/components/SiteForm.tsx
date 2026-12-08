@@ -3,7 +3,7 @@
 import { t } from "@/lib/messages";
 import { REQUIRED, type Kind } from "@/lib/forms-shared";
 import { href } from "@/lib/site";
-import type { Content, Lang } from "@/lib/types";
+import { pick, type Content, type Lang } from "@/lib/types";
 
 export function SiteForm({ kind, lang, content }: { kind: Kind; lang: Lang; content: Content }) {
   const f = t(lang).form;
@@ -19,7 +19,7 @@ export function SiteForm({ kind, lang, content }: { kind: Kind; lang: Lang; cont
       <span>{f.sport}</span>
       <select name="sport" defaultValue="">
         <option value="">–</option>
-        {content.sports.map((s) => <option key={s.key} value={s.key}>{s.name[lang]}</option>)}
+        {content.sports.map((s) => <option key={s.key} value={s.key}>{pick(s.name, lang)}</option>)}
         <option value="other">{f.sportOther}</option>
       </select>
     </label>

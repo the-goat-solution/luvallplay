@@ -32,7 +32,7 @@ Chúng tôi muốn nói thẳng những gì chưa có:
 
 - **CLB mới.** Luvallplay chưa mở cho CLB mới. Bạn có thể [vào danh sách chờ](/help/start-your-club-waitlist), khi nào mở chúng tôi sẽ mời bạn.
 - **Các môn khác.** Luvallplay được làm cho mọi CLB có buổi chơi đều đặn. Các môn ngoài cầu lông sắp ra mắt.
-- **Ứng dụng trên kho.** Ứng dụng trên App Store và Google Play sắp ra mắt. Hiện các thành viên dùng Luvallplay ngay trên trình duyệt, tại trang riêng của CLB mình.
+- **Ứng dụng Android.** Ứng dụng iPhone đã có trên App Store. Ứng dụng Android sắp có trên Google Play; trong lúc chờ, người dùng Android dùng Luvallplay trên trình duyệt.
 - **Tìm CLB rộng hơn, mạng xã hội và chợ đồ thể thao.** Tất cả đều sắp ra mắt. Trang [tìm CLB](/find-a-club) hiện mới là một danh sách ngắn do chúng tôi tự chọn.
 - **Xếp hạng cho các môn khác.** Sắp ra mắt, mỗi môn một bảng riêng.
 
@@ -43,11 +43,13 @@ Chúng tôi muốn nói thẳng những gì chưa có:
 
 Xem thêm ở [trang bảng giá](/pricing).
 
-## Hai ngôn ngữ
+## Ngôn ngữ
 
 Luvallplay hỗ trợ tiếng Anh và tiếng Việt. Trang web này, trung tâm trợ giúp và ứng dụng của CLB đều dùng được cả hai. Bạn chỉ cần bấm nút đổi ngôn ngữ ở đầu trang, chúng tôi sẽ nhớ lựa chọn của bạn.
 
-Khi các CLB đăng ký được, mỗi CLB sẽ chọn được ngôn ngữ nào trong hai ngôn ngữ này dành cho thành viên của mình. Sau này có thể thêm ngôn ngữ khác, nhưng chúng tôi chưa hứa trước điều gì.
+Tiếng Trung (giản thể) đang được hoàn thiện. Đây là bản nháp đầu tiên vẫn đang được duyệt, nên một số trang và màn hình vẫn hiển thị tiếng Anh, và các trang pháp lý bằng tiếng Anh là bản có hiệu lực.
+
+Khi các CLB đăng ký được, mỗi CLB sẽ chọn được những ngôn ngữ dành cho thành viên của mình. Sau này có thể thêm ngôn ngữ khác, nhưng chúng tôi chưa hứa trước điều gì.
 
 ## Ai đứng sau Luvallplay
 

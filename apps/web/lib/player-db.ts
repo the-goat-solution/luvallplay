@@ -2,6 +2,7 @@ import { clubClock } from "./club";
 import { sql } from "./database";
 import { getClubToday } from "./dates";
 import type { Lang } from "./i18n";
+import { serverLang, type AccountLang } from "@luvallplay/i18n";
 import { toE164 } from "./phone";
 import { findVerifiedByPhone, phoneSealing, sealStoredPhone, sealedPhoneCleared, sealedPhoneUpdate, verifyPhone } from "./pii/contact";
 import { defaultTenantSlug, joinClub, mirrorClubMember } from "./tenant-members";
@@ -22,7 +23,10 @@ export type Player = {
   phone: string | null;
   phoneE164: string | null;
   phoneVerified: boolean;
+  /** The language server-sent text is in (emails, notices, the admin): never Chinese, which reads English there (docs/NOTIFICATIONS.md). */
   lang: Lang;
+  /** The language the account has chosen: `lang`, or "zh" (shown to the app, which reads it back). */
+  accountLang: AccountLang;
   stripeCustomerId: string | null;
   leaderboardVisible: boolean;
   minigameName: string | null;
@@ -83,7 +87,8 @@ export function mapPlayer(r: PlayerRow): Player {
     phone: r.phone,
     phoneE164: r.phone_e164,
     phoneVerified: Boolean(r.phone_verified_at),
-    lang: r.lang === "vi" ? "vi" : "en",
+    lang: serverLang(r.lang),
+    accountLang: r.lang === "zh" ? "zh" : serverLang(r.lang),
     stripeCustomerId: r.stripe_customer_id,
     leaderboardVisible: r.leaderboard_visible,
     minigameName: r.minigame_name,
@@ -220,10 +225,11 @@ export async function ensurePlayerForEmail(
     [email, firstName, lastName, phone, toE164(phone), options.details?.stripeCustomerId ?? null, options.via],
   );
   const id = rows[0]?.id as number | undefined;
-  // A new account made on the club's site is a member of that club. First:
+  // A new account made on the club's site is a member of that club (while it is public:
+  // a request-to-join or private club is joined through lib/club-join). First:
   // a second try finds the account and joins nobody, so nothing that can
   // fail may come between the insert and this.
-  if (id) await joinClub(sql, id);
+  if (id) await joinClub(sql, id, undefined, { onlyIfOpen: true });
   // The sealed copy is bound to the account's id, which exists only now. If
   // it can't be written just then the account stands with its plain number,
   // and the backfill (scripts/pii/backfill-phone.mjs) seals it later. Only
@@ -259,7 +265,7 @@ export async function linkMemberAccount(
 
 export async function updatePlayerProfile(
   id: number,
-  input: { firstName: string; lastName: string; displayName: string | null; phone: string | null; lang: Lang },
+  input: { firstName: string; lastName: string; displayName: string | null; phone: string | null; lang: AccountLang },
 ): Promise<void> {
   const phoneE164 = toE164(input.phone);
   const sealed = sealedPhoneUpdate(id, phoneE164, { e164Param: "$6", firstParam: 8 });
@@ -281,6 +287,24 @@ export async function updatePlayerProfile(
       input.lang,
       ...sealed.params,
     ],
+  );
+}
+
+/**
+ * The mobile number alone (the app's Settings; the website saves it with the
+ * rest of the details, above, by the same rules): null removes it. A changed
+ * number drops its confirmation, and its sealed copy and index change with it
+ * (lib/pii/contact.ts).
+ */
+export async function updatePlayerPhone(id: number, phone: string | null): Promise<void> {
+  const phoneE164 = toE164(phone);
+  const sealed = sealedPhoneUpdate(id, phoneE164, { e164Param: "$3", firstParam: 4 });
+  await sql.query(
+    `UPDATE players SET
+       phone_verified_at = CASE WHEN phone_e164 IS DISTINCT FROM $3 THEN NULL ELSE phone_verified_at END,
+       phone = $2, phone_e164 = $3${sealed.set}
+     WHERE id = $1;`,
+    [id, phone?.trim() || null, phoneE164, ...sealed.params],
   );
 }
 
@@ -328,7 +352,7 @@ export async function deletePlayerAccount(id: number): Promise<void> {
   // The sealed copy of the number and its index go too (lib/pii/contact.ts).
   await sql.query(
     `UPDATE players SET deleted_at = NOW(), email = 'deleted-' || id || '@deleted.invalid',
-      phone = NULL, phone_e164 = NULL, phone_verified_at = NULL, display_name = NULL,
+      phone = NULL, phone_e164 = NULL, phone_verified_at = NULL, display_name = NULL, minigame_name = NULL,
       first_name = '', last_name = '', leaderboard_visible = FALSE${sealedPhoneCleared()}
     WHERE id = $1;`,
     [id],

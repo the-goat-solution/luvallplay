@@ -10,6 +10,7 @@
 // from the touch, not through React: a drag is not a render. The ring that
 // fills as you pull is `.ptr`, drawn here.
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { appleTouch, holdsInput } from "../lib/pull.ts";
 
 type Options = {
   /** The shell: the variables and `data-pull` are set on it. */
@@ -23,6 +24,9 @@ type Options = {
   /** Off while a screen has the page to itself (the camera, a dialog's backdrop). */
   enabled: boolean;
   refresh: () => Promise<unknown>;
+  /** The screen's own box, and how to draw it anew once refreshed: skipped while it holds unsent words or a chosen file. */
+  page: RefObject<HTMLElement | null>;
+  redraw: () => void;
   /** Told when a refresh starts and ends (the screen-reader status line). */
   onBusy: (busy: boolean) => void;
 };
@@ -34,8 +38,14 @@ export default function PullToRefresh(props: Omit<Options, "onBusy"> & { label: 
   return <PullRing refreshing={refreshing} label={props.label} />;
 }
 
-function usePullToRefresh({ shell, scroller, head, side, enabled, refresh, onBusy }: Options) {
+function usePullToRefresh({ shell, scroller, head, side, enabled, refresh: refetch, page, redraw, onBusy }: Options) {
   // The latest values, read by the listeners (they are attached once per element).
+  // Everything is asked for again; then the screen is drawn anew, but never over a post's draft, a reply being typed
+  // or a chosen photo (lib/pull.ts holdsInput): those would be thrown away.
+  const refresh = async () => {
+    await refetch();
+    if (!holdsInput(page.current, document.activeElement)) redraw();
+  };
   const latest = useRef({ refresh, side, onBusy });
   latest.current = { refresh, side, onBusy };
 
@@ -46,8 +56,10 @@ function usePullToRefresh({ shell, scroller, head, side, enabled, refresh, onBus
     if (!root || !box || !enabled || !("ontouchstart" in window)) return;
     let off: (() => void) | null = null;
     let gone = false;
-    void import("../lib/pull-gesture.ts").then((m) => {
-      if (!gone) off = m.attachPull({ root, box, head, latest });
+    // Apple touch screens keep the system's own scrolling and bounce (lib/pull-native.ts); elsewhere the pull is drawn.
+    const apple = appleTouch(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+    void (apple ? import("../lib/pull-native.ts").then((m) => m.attachNativePull) : import("../lib/pull-gesture.ts").then((m) => m.attachPull)).then((attach) => {
+      if (!gone) off = attach({ root, box, head, latest });
     });
     return () => {
       gone = true;
@@ -66,6 +78,8 @@ function PullRing({ refreshing, label }: { refreshing: boolean; label: string })
           <circle className="ptr-fill" cx="12" cy="12" r="9" pathLength="1" />
         </svg>
       </div>
+      {/* The stretch past the bottom: a soft light along the edge that grows with it. */}
+      <div className="ptr-glow" aria-hidden="true" />
       <p className="visually-hidden" role="status">{refreshing ? label : ""}</p>
     </>
   );

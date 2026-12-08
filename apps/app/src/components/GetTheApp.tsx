@@ -8,6 +8,8 @@ import { useMode, useT } from "../hooks.tsx";
 import { themeVars } from "../lib/theme.ts";
 import type { Platform } from "../lib/get-app.ts";
 import { Icon, type IconName } from "./Icon.tsx";
+import { useDismissOutside } from "./Dialog.tsx";
+import "../styles/dialog.css";
 
 const POINTS: [IconName, "getapp_reminders" | "getapp_fast" | "getapp_clubs"][] = [
   ["bell", "getapp_reminders"],
@@ -20,6 +22,7 @@ export default function GetTheApp({ link, platform, onClose }: { link: string; p
   const mode = useMode();
   const ref = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  useDismissOutside(ref, onClose);
 
   // Luvallplay's tokens on the dialog itself; system.css derives the rest there ([data-look-scope]).
   useEffect(() => {
@@ -36,7 +39,7 @@ export default function GetTheApp({ link, platform, onClose }: { link: string; p
   }, []);
 
   return (
-    <dialog ref={ref} className="dialog get-app" data-look-scope aria-labelledby="get-app-title" onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className="dialog sheet get-app" data-look-scope aria-labelledby="get-app-title" onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <div className="get-app-hero">
         <button type="button" className="get-app-close" onClick={onClose}>
           <Icon name="close" size={20} label={t("getapp_close")} />

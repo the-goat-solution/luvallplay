@@ -3,7 +3,7 @@ title: "Dữ liệu và quyền riêng tư của bạn"
 summary: "Tóm tắt dễ hiểu về những gì trang web này thu thập, những gì không, và cách yêu cầu xoá thông tin của bạn."
 audience: everyone
 order: 14
-updated: 2026-11-24
+updated: 2026-12-02
 ---
 
 ## Nói ngắn gọn
@@ -12,9 +12,9 @@ Chúng tôi thu thập ít nhất có thể, không theo dõi bạn và không b
 
 Bài này là bản tóm tắt. Thông báo đầy đủ nằm ở [trang quyền riêng tư](/privacy), và đó mới là bản có giá trị.
 
-## Chỉ áp dụng cho trang web
+## Bài này nói về trang web
 
-Bài này nói về trang web Luvallplay. Ứng dụng và trang web của từng CLB có thông báo riêng. Điều khoản và chính sách quyền riêng tư riêng cho các ứng dụng Luvallplay sẽ được công bố trước khi các CLB đi vào hoạt động.
+Bài này nói về trang web Luvallplay. [Chính sách quyền riêng tư](/privacy) áp dụng cho cả các ứng dụng Luvallplay, và [điều khoản](/terms) áp dụng cho cả hai.
 
 Nếu bạn là thành viên của một CLB, chính CLB quyết định hỏi bạn những gì và vì sao. Muốn biết CLB đang giữ thông tin gì về mình, hãy hỏi ban tổ chức.
 
@@ -42,7 +42,7 @@ Chúng tôi cũng lưu 3 điều về chính biểu mẫu: nội dung đồng ý
 
 ## Cookie và trình duyệt của bạn
 
-- **Một cookie duy nhất.** Nó tên là "lang", dùng để nhớ bạn đã chọn tiếng Anh hay tiếng Việt. Nó tồn tại 1 năm.
+- **Một cookie duy nhất.** Nó tên là "lang", dùng để nhớ bạn đã chọn ngôn ngữ nào (tiếng Anh, tiếng Việt hay tiếng Trung). Nó tồn tại 1 năm.
 - **Giao diện sáng tối.** Nếu bạn chọn chế độ sáng hoặc tối, trình duyệt của bạn tự nhớ điều đó. Thông tin này không được gửi cho chúng tôi.
 
 Vì vậy trang này không có bảng hỏi về cookie. Chẳng có gì cần xin phép bạn cả.
@@ -68,7 +68,7 @@ Ngoài ra không còn gì khác.
 ## Chúng tôi giữ trong bao lâu
 
 - **Bạn chưa xác nhận email:** bị xoá sau 30 ngày.
-- **Bạn đã xác nhận:** được giữ cho đến khi bạn yêu cầu xoá, hoặc 24 tháng kể từ lần cuối chúng tôi liên hệ với bạn, tuỳ điều nào đến trước.
+- **Bạn đã xác nhận:** được giữ cho đến khi bạn yêu cầu xoá.
 
 ## Yêu cầu xoá thông tin
 
@@ -89,7 +89,7 @@ Hãy hỏi cha mẹ hoặc người giám hộ trước khi dùng các biểu m�
 
 ## Dữ liệu của CLB bạn
 
-Ý định của chúng tôi rất đơn giản: dữ liệu của CLB là của CLB. Khi các CLB đăng ký được, dự kiến người tổ chức sẽ xuất được dữ liệu của CLB mình và xử lý được yêu cầu xoá dữ liệu của thành viên. Chi tiết sẽ nằm trong các điều khoản chúng tôi công bố trước khi các CLB đi vào hoạt động.
+Ý định của chúng tôi rất đơn giản: dữ liệu của CLB là của CLB. Khi các CLB đăng ký được, dự kiến người tổ chức sẽ xuất được dữ liệu của CLB mình và xử lý được yêu cầu xoá dữ liệu của thành viên. [Chính sách quyền riêng tư](/privacy) nói rõ CLB thấy những gì và chúng tôi làm gì cho CLB.
 
 ## Chưa hài lòng với cách chúng tôi xử lý?
 

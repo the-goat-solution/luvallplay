@@ -1,0 +1,22 @@
+/* The Arena's buttons on another player's profile and rank card (screens/arena/PersonActions.tsx): a singles (1v1)
+   challenge with its short confirmation, and Team up. Loaded with that component only. Tokens only. */
+
+.person-arena { width: 100%; min-width: 0; }
+.person-arena .button { gap: 0.5rem; }
+/* The main action fills the width on a phone, so it can't be mistaken for a quiet link. */
+.person-arena-main { width: 100%; justify-content: center; }
+.person-arena p { margin: 0; }
+
+/* Something waiting between you two: the line, then its answer. */
+.person-arena-line { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); }
+.person-arena-line .button { justify-self: start; }
+.person-arena-incoming { border-color: var(--accent, var(--primary)); }
+
+/* The confirmation: you vs them, the format, what's at stake. */
+.person-confirm { padding: 0.875rem; border: 1.5px solid var(--primary); border-radius: var(--radius-md); background: var(--surface-raised); }
+.person-confirm-title { margin: 0; font-size: var(--text-md, 1rem); color: var(--heading); }
+.person-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.5rem; }
+.person-vs-side { display: grid; justify-items: center; gap: 0.25rem; min-width: 0; text-align: center; }
+.person-vs-side strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-format { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.person-confirm .actions .button { flex: 1 1 auto; justify-content: center; }

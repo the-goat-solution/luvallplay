@@ -61,8 +61,10 @@ export async function appleSignIn(body: AppleSignInBody): Promise<AppleSignInRes
       const refresh = await exchangeAppleCode(config, identity.aud, body.authorizationCode);
       if (refresh) await saveRefreshToken(db, resolved.playerId, identity.sub, sealAppleToken({ playerId: resolved.playerId, subject: identity.sub }, refresh));
     } catch (err) {
-      console.warn("[apple-signin] the refresh token wasn't kept:", err instanceof Error ? err.message : "unknown error");
+      console.error("[apple-signin] the refresh token wasn't kept (deleting this account won't revoke it with Apple):", err instanceof Error ? err.message : "unknown error");
     }
+  } else {
+    console.error("[apple-signin] no authorization code came with the sign-in, so no refresh token is kept");
   }
   return resolved;
 }
@@ -75,7 +77,11 @@ export async function forgetAppleSignIn(playerId: number): Promise<void> {
   try {
     const config = appleConfig();
     const removed = await forgetAppleIdentities(db, playerId, async ({ subject, clientId, sealed }) => {
-      if (!config || !sealed) return;
+      if (!config || !sealed) {
+        // Apple still lists the app as connected for this person: say so, so it is seen and can be followed up.
+        console.error(`[apple-signin] an Apple link was removed without telling Apple (${config ? "no refresh token was kept at sign-in" : "Sign in with Apple isn't configured"})`);
+        return;
+      }
       await revokeAppleToken(config, clientId, openAppleToken({ playerId, subject }, sealed));
     });
     if (removed) await recordPlayerEvent(playerId, "apple_unlinked", "account_deleted");

@@ -4,7 +4,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { API_SCOPES } from "@luvallplay/api/schemas";
 import type { AppKey } from "@luvallplay/i18n/app";
-import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
+import { useCurrentClub, useLang, useUiLang, useT } from "../../hooks.tsx";
 import { localeOf } from "../../lib/format.ts";
 import type { T } from "../../lib/messages.ts";
 import { useConnectedApps } from "./data.ts";
@@ -62,6 +62,7 @@ export function ConnectedApps() {
   const { config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
+  const dateLang = useUiLang();
   const id = useId();
   const { list, createToken, revokeToken, createWebhook, deleteWebhook } = useConnectedApps();
   const [name, setName] = useState("");
@@ -116,7 +117,7 @@ export function ConnectedApps() {
                     <strong>{k.name}</strong>
                     <span className="muted small">
                       {k.prefix}… · {k.scopes.join(", ")} ·{" "}
-                      {k.lastUsedAt ? t("ca_last_used", { date: new Date(k.lastUsedAt).toLocaleDateString(localeOf(lang, config?.club.country ?? "")) }) : t("ca_never_used")}
+                      {k.lastUsedAt ? t("ca_last_used", { date: new Date(k.lastUsedAt).toLocaleDateString(localeOf(dateLang, config?.club.country ?? "")) }) : t("ca_never_used")}
                     </span>
                   </span>
                   <ConfirmRemove label={`${t("ca_revoke")}: ${k.name}`} question={t("ca_revoke_confirm")} busy={revokeToken.isPending} onConfirm={() => revokeToken.mutate(k.id)} t={t} />

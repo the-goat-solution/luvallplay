@@ -3,7 +3,7 @@
 // The board refreshes every 5 seconds while the tab is on screen. A game
 // you're in that was just accepted opens with the "versus" splash.
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useArena, useArenaAction, errorCode, type Challenge } from "./arena/data.ts";
 import { useArenaT } from "./arena/words.ts";
 import { Live, Mine, Open, PairPanel, Requests, Side } from "./arena/Board.tsx";
@@ -11,7 +11,11 @@ import { TeamUp } from "./arena/TeamUp.tsx";
 import { AfterGame, RankUp, ScoreEntry } from "./arena/Dialogs.tsx";
 import { Versus, VersusPill, useVersus } from "./arena/Versus.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { PageSkeleton } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
+import { failed, firstLoad } from "../lib/load-state.ts";
 import { Stage } from "../components/Stage.tsx";
+import { useSafety } from "./safety/Safety.tsx";
 
 export default function ArenaScreen() {
   const { t, rank, lang } = useArenaT();
@@ -22,7 +26,11 @@ export default function ArenaScreen() {
   const [scoring, setScoring] = useState<Challenge | null>(null);
   const timer = useRef(0);
   const state = arena.data;
+  // First load only: a failed board stays an error while the polls try again (lib/load-state.ts failed).
+  const phase = useSkeleton(firstLoad(arena));
   const versus = useVersus(state);
+  // Report a note or a pair's name, block a player (Apple 1.2): every card's "···".
+  const safety = useSafety();
 
   const toast = (ok: boolean, text: string) => {
     setMessage({ ok, text });
@@ -37,16 +45,19 @@ export default function ArenaScreen() {
   };
 
   // An invite link (/arena?join=<code>) pairs you with whoever made it.
-  const joined = useRef(false);
+  // The code already handled, not just "one was": a second link, opened after a first that failed, is tried too.
+  const joined = useRef<string | null>(null);
+  // A link opened while the Arena is already on screen changes the address, not the board: the effect follows both.
+  const searchStr = useLocation({ select: (l) => l.searchStr });
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("join");
-    if (!code || joined.current || !state) return;
-    joined.current = true;
+    if (!code || joined.current === code || !state) return;
+    joined.current = code;
     void navigate({ to: "/arena", replace: true });
     if (!/^\d{12}$/.test(code)) return onError("bad_code");
     if (state.me?.pair && !window.confirm(t("replaces_pair"))) return;
     action.mutate({ action: "pair_join", code }, { onSuccess: () => toast(true, t("joined")), onError: (e) => onError(errorCode(e)) });
-  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state, searchStr]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // From a player's card (/arena?vs=<player id>): their open challenge, or a hint to post one they can accept.
   const vsRan = useRef(false);
@@ -60,20 +71,17 @@ export default function ArenaScreen() {
     if (!theirs) toast(true, t("vs_hint"));
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!state) {
+  if (!state && failed(arena)) {
     return (
       <Stage>
-        <div className="screen arena" data-screen="nav_arena" data-state={arena.isError ? "error" : "loading"}>
+        <div className="screen arena" data-screen="nav_arena" data-state="error">
           <header className="stage-hero stage-hero-big"><h1>{t("title")}</h1></header>
-          {arena.isError ? (
-            <LoadError onRetry={() => void arena.refetch()} />
-          ) : (
-            <div className="skeleton skeleton-tall" aria-busy="true" />
-          )}
+          <LoadError onRetry={() => void arena.refetch()} />
         </div>
       </Stage>
     );
   }
+  if (!state || phase === 1) return <PageSkeleton name="arena" />;
 
   const me = state.me;
   const stat = (n: number, one: Parameters<typeof t>[0], many: Parameters<typeof t>[0]) => (
@@ -88,7 +96,7 @@ export default function ArenaScreen() {
       <header className="stage-hero stage-hero-big">
         <p className="stage-kicker">{t("eyebrow")}</p>
         <h1>{t("title")}</h1>
-        <p className="stage-tagline">{t("tag1")} <em>{t("tag2")}</em> {t("tag3")}</p>
+        <p className="stage-tagline">{t("tag1")} <em>{t("tag2")}</em></p>
         <ul className="stage-stats">
           <li className="stage-stat stage-stat-flood">{stat(state.counts.up, "stat_up_1", "stat_up")}</li>
           <li className={`stage-stat${state.counts.live ? " stage-stat-live" : ""}`}>
@@ -113,12 +121,13 @@ export default function ArenaScreen() {
           ) : (
             me && <TeamUp t={t} onError={onError} onJoined={() => toast(true, t("joined"))} />
           )}
-          <Mine state={state} t={t} rank={rank} onError={onError} onScore={setScoring} />
-          <Live state={state} t={t} rank={rank} />
-          <Open state={state} t={t} rank={rank} onError={onError} />
+          <Mine state={state} t={t} rank={rank} onError={onError} onScore={setScoring} onAsk={safety.ask} />
+          <Live state={state} t={t} rank={rank} onAsk={safety.ask} />
+          <Open state={state} t={t} rank={rank} onError={onError} onAsk={safety.ask} />
         </div>
-        <Side state={state} t={t} rank={rank} lang={lang} />
+        <Side state={state} t={t} rank={rank} lang={lang} onAsk={safety.ask} />
       </div>
+      {safety.element}
       {scoring ? (
         <ScoreEntry c={scoring} t={t} onClose={() => setScoring(null)} onError={onError} />
       ) : after && me ? (

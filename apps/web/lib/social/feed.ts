@@ -1,5 +1,8 @@
 // The feed (Social plan, Task 4): posts by people the viewer follows, posts
-// in the viewer's clubs with Social on, and the viewer's own.
+// in the viewer's clubs with Social on, the viewer's own, and (Community,
+// migration 0038) posts their authors shared with everyone, from any club.
+// `scope: "club"` (the app's "My club" filter) keeps only posts in the
+// viewer's own clubs' spaces.
 //
 // - Who sees what is postVisibleSql (lib/social/posts.ts), the same rule as
 //   every by-id read; nothing here decides visibility again.
@@ -18,13 +21,15 @@
 //   null, and the card says "a pair from {club}".
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import type { PostKind } from "@luvallplay/core/social";
+import { readReaction, type PostKind, type Reaction, type SocialVisibility } from "@luvallplay/core/social";
 import { err, ok, type Result } from "../moderation/result.ts";
 import type { Env } from "../juniors/switch-rule.ts";
-import { socialAccess } from "./access.ts";
-import { commentVisibleSql, kudosCountedSql } from "./comments.ts";
-import { postPhotoJoinSql } from "./photos.ts";
+import { pictureSql, socialAccess, socialPicture } from "./access.ts";
+import { commentVisibleSql, kudosCountedSql, readReactionCounts } from "./comments.ts";
+import { morePostPhotos, postPhotoJoinSql, waitingPostPhotos, type ShownPhoto } from "./photos.ts";
 import { MATCH_REF, postVisibleSql, type Db } from "./posts.ts";
+import { attachTags, type ReadTag } from "./tags.ts";
+import { shownPreview, type LinkPreview } from "./link-previews.ts";
 import { loadVisibleProfile, profileVisibleSql, socialClubsParam } from "./visible.ts";
 
 /** Where the next page starts: the last row's time (to the microsecond, UTC) and id. */
@@ -46,23 +51,54 @@ export type FeedPost = {
   kind: PostKind;
   /** `held` and `hidden` only ever on the viewer's own. */
   state: "visible" | "held" | "hidden";
-  author: { publicId: string; displayName: string; avatarUrl: string | null };
+  /**
+   * `profile: false`: the author's profile isn't open to this viewer (a post
+   * shared with everyone by someone outside the viewer's clubs whose profile
+   * is for their clubs only), so the app shows the name without a link.
+   * Left out: it is open.
+   */
+  author: { publicId: string; displayName: string; avatarUrl: string | null; profile?: false };
   club: { slug: string; name: string };
+  /** Who the author shared it with (0038): "club" or "everyone". */
+  visibility: SocialVisibility;
   body: string | null;
   match?: FeedMatch;
   /** A rank-up post: the rank's place on the ladder (LADDER in @luvallplay/core/ranks). */
   rankIndex?: number;
+  /** The first photo the viewer may see (an older app shows only this one). */
   photoUrl?: string;
   photoWidth?: number | null;
   photoHeight?: number | null;
+  /**
+   * Every photo the viewer may see, in the author's order, when there are two or more (C8, the carousel): only
+   * approved ones, so a photo still waiting, refused, hidden or deleted is not in it. `photoUrl` is its first.
+   */
+  photos?: ShownPhoto[];
+  /** The viewer's own post: how many of its photos are still waiting for the image check or an admin. Left out: none. */
+  photosWaiting?: number;
   kudos: number;
   kudosByMe: boolean;
+  /** Up to two other people who gave kudos that count for the viewer, newest first (the line under the post). */
+  kudosBy?: string[];
+  /** The viewer's own reaction (C8a) when they gave one; `kudos` is the total of every type. */
+  myReaction?: Reaction;
+  /** How many of each type count for the viewer (only types given); left out when there are none. */
+  reactions?: Partial<Record<Reaction, number>>;
   comments: number;
   createdAt: string;
+  /** Its author changed the words after posting (C6). Left out when never. */
+  edited?: true;
   mine: boolean;
+  /** The people tagged in the post's words that this viewer may see (lib/social/tags.ts); left out when there are none. */
+  tags?: ReadTag[];
+  /** The preview of the link in its words (C8c): only on a visible post, never on a held or hidden one. Left out: none. */
+  link?: LinkPreview;
 };
 
 export type FeedPage = { posts: FeedPost[]; next: FeedCursor | null };
+
+/** Which posts the feed lists: "all" (the default), or only those in the viewer's own clubs ("club"). */
+export type FeedScope = "all" | "club";
 
 export const FEED_PAGE = 20;
 export const FEED_PAGE_MAX = 50;
@@ -78,7 +114,7 @@ function validCursor(c: unknown): c is FeedCursor {
 const pageSize = (limit: unknown) => (typeof limit === "number" && Number.isInteger(limit) && limit >= 1 ? Math.min(limit, FEED_PAGE_MAX) : FEED_PAGE);
 
 /** The names, among these accounts, that the viewer may see (the profile gate, asked once). */
-async function visibleNames(db: Db, viewerId: number, playerIds: number[], env: Env): Promise<Map<number, string>> {
+export async function visibleNames(db: Db, viewerId: number, playerIds: number[], env: Env): Promise<Map<number, string>> {
   const names = new Map<number, string>();
   if (playerIds.length === 0) return names;
   const { rows } = await db.query(
@@ -103,7 +139,8 @@ async function matches(db: Db, ids: number[]): Promise<Map<number, MatchRow>> {
     `SELECT id, p1, p2, a1, a2, score_posting, score_accepting, retired_by FROM arena_challenges WHERE id = ANY($1::int[]) AND status = 'completed'`,
     [ids],
   );
-  const people = (...v: unknown[]) => v.filter((x) => x !== null && x !== undefined).map(Number);
+  // A singles game's row names its one player twice (p2 = p1, a2 = a1): each person once.
+  const people = (...v: unknown[]) => [...new Set(v.filter((x) => x !== null && x !== undefined).map(Number))];
   for (const r of rows) {
     out.set(Number(r.id), {
       id: Number(r.id),
@@ -138,18 +175,19 @@ function matchOf(m: MatchRow, side: Side, authorId: number, names: Map<number, s
  */
 async function page(db: Db, viewerId: number, clubIds: number[], env: Env, source: string, sourceArg: unknown, cursor: FeedCursor | null, limit: number): Promise<FeedPage> {
   const { rows } = await db.query(
-    `SELECT p.id, p.kind, p.state, p.body, p.ref_key, p.author_id, p.created_at,
+    `SELECT p.id, p.kind, p.state, p.body, p.ref_key, p.author_id, p.club_id, p.visibility, p.created_at, (p.edited_at IS NOT NULL) AS edited,
+            CASE WHEN p.state = 'visible' THEN p.link_preview END AS link_preview,
             to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp,
-            sp.public_id, sp.display_name, t.slug, t.name,
+            sp.public_id, sp.display_name, ${pictureSql("a")} AS picture, t.slug, t.name,
             ph.display_url AS photo_url, ph.width AS photo_width, ph.height AS photo_height,
             (SELECT count(*)::int FROM social_kudos k WHERE k.post_id = p.id AND ${kudosCountedSql("$1")}) AS kudos,
-            EXISTS (SELECT 1 FROM social_kudos k WHERE k.post_id = p.id AND k.player_id = $1) AS kudos_by_me,
+            (SELECT k.reaction FROM social_kudos k WHERE k.post_id = p.id AND k.player_id = $1) AS my_reaction,
             (SELECT count(*)::int FROM social_comments c WHERE c.post_id = p.id AND ${commentVisibleSql("$1")}) AS comments
      FROM social_posts p
      JOIN players a ON a.id = p.author_id AND a.deleted_at IS NULL
      JOIN social_profiles sp ON sp.player_id = p.author_id
      JOIN tenants t ON t.id = p.club_id
-     ${postPhotoJoinSql("p", "ph")}
+     ${postPhotoJoinSql("p", "ph", "$1")}
      WHERE ${source}
        AND ${cursor ? `(p.created_at, p.id) < ($4::timestamptz, $5::bigint)` : `($4::timestamptz IS NULL AND $5::bigint IS NULL)`}
        AND ${postVisibleSql("$1", "$2", "$3")}
@@ -166,8 +204,42 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
     if (m) refs.set(Number(r.id), { challengeId: Number(m[1]), side: m[2] as Side });
   }
   const played = await matches(db, [...new Set([...refs.values()].map((x) => x.challengeId))]);
-  const names = await visibleNames(db, viewerId, [...new Set([...played.values()].flatMap((m) => [...m.posting, ...m.accepting]))], env);
+  // Authors met only through a post shared with everyone (none of the viewer's clubs is the post's): is their profile
+  // open to the viewer? Asked with the players in the page's matches, through the same profile gate, once.
+  const strangers = shown.filter((r) => r.visibility === "everyone" && Number(r.author_id) !== viewerId && !clubIds.includes(Number(r.club_id))).map((r) => Number(r.author_id));
+  const names = await visibleNames(db, viewerId, [...new Set([...[...played.values()].flatMap((m) => [...m.posting, ...m.accepting]), ...strangers])], env);
+  const closed = new Set(strangers.filter((id) => !names.has(id)));
 
+  // The two newest other people who gave kudos that count for the viewer, for the line under each post: one query for
+  // the page (its own, so the page's query above stays a walk of its index with no sort).
+  const kudosBy = new Map<number, string[]>();
+  const reactions = new Map<number, Record<string, number>>();
+  if (shown.length) {
+    const named = await db.query(
+      `SELECT post_id, display_name FROM (
+         SELECT k.post_id, ksp.display_name, row_number() OVER (PARTITION BY k.post_id ORDER BY k.created_at DESC, k.player_id DESC) AS n
+         FROM social_kudos k JOIN social_profiles ksp ON ksp.player_id = k.player_id
+         WHERE k.post_id = ANY($2::bigint[]) AND k.player_id <> $1 AND ${kudosCountedSql("$1")}) x
+       WHERE n <= 2 ORDER BY post_id, n`,
+      [viewerId, shown.map((r) => Number(r.id))],
+    );
+    for (const r of named.rows) kudosBy.set(Number(r.post_id), [...(kudosBy.get(Number(r.post_id)) ?? []), String(r.display_name)]);
+    // How many of each reaction type count for the viewer (C8a), the same rows as the count: one query for the page too.
+    const counted = await db.query(
+      `SELECT k.post_id, k.reaction, count(*)::int AS n FROM social_kudos k
+       WHERE k.post_id = ANY($2::bigint[]) AND ${kudosCountedSql("$1")} GROUP BY k.post_id, k.reaction`,
+      [viewerId, shown.map((r) => Number(r.id))],
+    );
+    for (const r of counted.rows) reactions.set(Number(r.post_id), { ...reactions.get(Number(r.post_id)), [String(r.reaction)]: Number(r.n) });
+  }
+
+  // The tags in the page's posts, read for this viewer once for the page.
+  const tagged = await attachTags(db, viewerId, { postIds: shown.map((r) => Number(r.id)) }, { env });
+  // The carousel's photos (C8) of the page's photo posts, read for this viewer once for the page; and, on the viewer's
+  // own, how many photos still wait for a check.
+  const photoPosts = shown.filter((r) => r.kind === "photo").map((r) => Number(r.id));
+  const morePhotos = await morePostPhotos(db, viewerId, photoPosts);
+  const waiting = await waitingPostPhotos(db, viewerId, shown.filter((r) => r.kind === "photo" && Number(r.author_id) === viewerId).map((r) => Number(r.id)));
   const posts: FeedPost[] = [];
   for (const r of shown) {
     const id = Number(r.id);
@@ -176,14 +248,19 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
       id,
       kind: r.kind as PostKind,
       state: r.state as FeedPost["state"],
-      author: { publicId: String(r.public_id), displayName: String(r.display_name), avatarUrl: null },
+      author: { publicId: String(r.public_id), displayName: String(r.display_name), avatarUrl: socialPicture(r.picture), ...(closed.has(authorId) ? { profile: false as const } : {}) },
       club: { slug: String(r.slug), name: String(r.name) },
+      visibility: r.visibility === "everyone" ? "everyone" : "club",
       body: r.body === null ? null : String(r.body),
       kudos: Number(r.kudos),
-      kudosByMe: r.kudos_by_me === true,
+      kudosByMe: r.my_reaction !== null && r.my_reaction !== undefined,
+      ...(kudosBy.has(id) ? { kudosBy: kudosBy.get(id) } : {}),
+      ...(r.my_reaction !== null && r.my_reaction !== undefined ? { myReaction: readReaction(r.my_reaction) } : {}),
+      ...(reactions.has(id) ? { reactions: readReactionCounts(reactions.get(id)) } : {}),
       comments: Number(r.comments),
       createdAt: new Date(r.created_at as string | Date).toISOString(),
       mine: authorId === viewerId,
+      ...(r.edited === true ? { edited: true as const } : {}),
     };
     if (r.kind === "match") {
       const ref = refs.get(id);
@@ -196,11 +273,23 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
       const rank = /^rank:(\d{1,3})$/.exec(String(r.ref_key));
       if (rank) post.rankIndex = Number(rank[1]);
     }
-    if (r.photo_url !== null) {
-      post.photoUrl = String(r.photo_url);
-      post.photoWidth = r.photo_width === null ? null : Number(r.photo_width);
-      post.photoHeight = r.photo_height === null ? null : Number(r.photo_height);
+    // Its photos the viewer may see, in order: the first (the page's join) and the carousel's (C8). The first that
+    // shows is `photoUrl`, for apps that show one photo; with two or more, `photos` lists them all.
+    const shownPhotos: ShownPhoto[] = [
+      ...(r.photo_url !== null ? [{ url: String(r.photo_url), width: r.photo_width === null ? null : Number(r.photo_width), height: r.photo_height === null ? null : Number(r.photo_height) }] : []),
+      ...(morePhotos.get(id) ?? []),
+    ];
+    if (shownPhotos[0]) {
+      post.photoUrl = shownPhotos[0].url;
+      post.photoWidth = shownPhotos[0].width;
+      post.photoHeight = shownPhotos[0].height;
+      if (shownPhotos.length > 1) post.photos = shownPhotos;
     }
+    if (waiting.has(id)) post.photosWaiting = waiting.get(id);
+    const tags = tagged.get(`post:${id}`);
+    if (tags) post.tags = tags;
+    const link = r.state === "visible" ? shownPreview(r.link_preview) : null;
+    if (link) post.link = link;
     posts.push(post);
   }
   const last = shown[shown.length - 1];
@@ -212,19 +301,26 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
  * `cursor` for the page after it; `next` is null on the last page. Someone
  * who may not use Social, and a cursor that isn't one, get an empty page.
  *
+ * `scope` (Community, 0038): "all" (the default) is everything above, posts
+ * shared with everyone from every club included; "club" (the app's "My club"
+ * filter) is only the posts in the viewer's own clubs' spaces: no follows
+ * from elsewhere, nothing from other clubs.
+ *
  * `clubs` (club ids) narrows the feed to posts in those clubs' spaces, for
- * Home's "Club feed" card. It only ever narrows: a club where the viewer has
- * no Social is dropped, so it gives an empty page exactly as a club with no
- * posts does (and an empty list gives an empty page, never the whole feed).
+ * Home's Community card when it is filtered to the club. It only ever
+ * narrows: a club where the viewer has no Social is dropped, so it gives an
+ * empty page exactly as a club with no posts does (and an empty list gives
+ * an empty page, never the whole feed). With `clubs`, `scope` changes nothing.
  */
 export async function feed(
   db: Db,
   viewerId: number,
   cursor?: FeedCursor | null,
   limit: number = FEED_PAGE,
-  { env = process.env, clubs }: { env?: Env; clubs?: number[] } = {},
+  { env = process.env, clubs, scope = "all" }: { env?: Env; clubs?: number[]; scope?: FeedScope } = {},
 ): Promise<FeedPage> {
   if (cursor !== undefined && cursor !== null && !validCursor(cursor)) return EMPTY;
+  if (scope !== "all" && scope !== "club") return EMPTY;
   const access = await socialAccess(db, viewerId, env);
   if (!access.ok) return EMPTY;
   if (clubs !== undefined) {
@@ -232,12 +328,13 @@ export async function feed(
     if (only.length === 0) return EMPTY;
     return page(db, viewerId, access.clubIds, env, `p.club_id = ANY($6::int[])`, only, cursor ?? null, pageSize(limit));
   }
+  if (scope === "club") return page(db, viewerId, access.clubIds, env, `($6::int IS NULL AND p.club_id = ANY($2::int[]))`, null, cursor ?? null, pageSize(limit));
   return page(
     db,
     viewerId,
     access.clubIds,
     env,
-    `($6::int IS NULL AND (p.club_id = ANY($2::int[]) OR p.author_id = $1 OR p.author_id IN (SELECT f.followee_id FROM social_follows f WHERE f.follower_id = $1)))`,
+    `($6::int IS NULL AND (p.club_id = ANY($2::int[]) OR p.author_id = $1 OR p.visibility = 'everyone' OR p.author_id IN (SELECT f.followee_id FROM social_follows f WHERE f.follower_id = $1)))`,
     null,
     cursor ?? null,
     pageSize(limit),

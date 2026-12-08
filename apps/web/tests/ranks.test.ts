@@ -6,7 +6,12 @@ import {
   LEAGUE_START,
   TOP_INDEX,
   WOODEN_INDEX,
+  ACHIEVEMENTS,
+  ACHIEVEMENT_WP_TOTAL,
+  achievementEvents,
+  achievementWp,
   achievementsFrom,
+  achievementProgressFrom,
   assignSeats,
   crownStillHeld,
   indexForWp,
@@ -186,6 +191,27 @@ test("achievements from history", () => {
   assert.equal(a["social-wolf"], undefined);
 });
 
+test("achievement bonus: every badge pays a small one-off WP, harder ones more", () => {
+  for (const a of ACHIEVEMENTS) assert.ok(Number.isInteger(a.wp) && a.wp > 0, a.key);
+  // Easy (one win) pays least, long ones pay most; all ten together stay well under one league.
+  assert.ok(achievementWp("first-blood") < achievementWp("golden-point"));
+  assert.ok(achievementWp("loyal-partner") >= Math.max(...ACHIEVEMENTS.map((a) => a.wp)));
+  assert.equal(ACHIEVEMENT_WP_TOTAL, ACHIEVEMENTS.reduce((s, a) => s + a.wp, 0));
+  assert.ok(ACHIEVEMENT_WP_TOTAL < LADDER[LEAGUE_START[3]].wp - LADDER[LEAGUE_START[2]].wp);
+});
+
+test("achievement bonus: one event per badge held, on the day it was earned, never twice", () => {
+  const held = { "first-blood": "2027-01-02", "nail-biter": "2027-01-02", "iron-wolf": "2027-02-10" } as const;
+  const ev = achievementEvents(held);
+  assert.equal(ev.length, 3);
+  assert.ok(ev.every((e) => e.source === "achievement"));
+  assert.deepEqual(ev.find((e) => e.date === "2027-02-10"), { date: "2027-02-10", points: achievementWp("iron-wolf"), source: "achievement" });
+  assert.equal(ev.reduce((s, e) => s + e.points, 0), achievementWp("first-blood") + achievementWp("nail-biter") + achievementWp("iron-wolf"));
+  // The same history read again gives the same events: the bonus is derived, so it can't stack.
+  assert.deepEqual(achievementEvents(held), ev);
+  assert.deepEqual(achievementEvents({}), []);
+});
+
 test("caps: revenge is allowed, the same four can't trade wins without end", () => {
   const today = "2027-03-10";
   assert.equal(repeatMatchupBlocker([], today), null);
@@ -203,4 +229,26 @@ test("caps: revenge is allowed, the same four can't trade wins without end", () 
 
 test("caps: there is no per-player daily limit any more", () => {
   assert.deepEqual(Object.keys(CAPS).sort(), ["sameFourPer30Days", "sameFourPerDay"]);
+});
+
+test("achievement progress: counted-up badges say how far on, and stop short of the goal", () => {
+  const g = (i: number, won: boolean, extra: Partial<{ partner: number; opp: string; retired: boolean }> = {}) => ({
+    challengeId: i,
+    date: `2027-02-${String(i).padStart(2, "0")}`,
+    won,
+    retired: extra.retired ?? false,
+    own: 21,
+    other: 10,
+    partnerId: extra.partner ?? 2,
+    opponentPairKey: extra.opp ?? `o${i}`,
+    giantKiller: false,
+    crownBounty: false,
+  });
+  const p = achievementProgressFrom([g(1, true), g(2, false), g(3, true), g(4, true, { opp: "o3" }), g(5, true, { retired: true }), g(6, true, { partner: 9 })]);
+  assert.deepEqual(p["hot-streak"], { have: 3, need: 5 }, "wins since the last loss; a retired game counts for nothing");
+  assert.deepEqual(p["social-wolf"], { have: 4, need: 10 }, "different pairs met");
+  assert.deepEqual(p["loyal-partner"], { have: 4, need: 20 }, "games with the most frequent partner");
+  assert.deepEqual(achievementProgressFrom([]), { "social-wolf": { have: 0, need: 10 }, "loyal-partner": { have: 0, need: 20 }, "hot-streak": { have: 0, need: 5 } });
+  const long = Array.from({ length: 8 }, (_, i) => g(i + 1, true));
+  assert.equal(achievementProgressFrom(long)["hot-streak"]?.have, 4, "at the goal it is earned, so the bar never reads full");
 });

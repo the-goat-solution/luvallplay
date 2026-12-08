@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-notify-channels",
+  "description": "Notification choices (migration 0028_notify_channels): one new, empty, platform-wide table, notify_channels (a person's email and in-app message choices; no row means both on). Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

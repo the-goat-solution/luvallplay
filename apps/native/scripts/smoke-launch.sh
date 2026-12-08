@@ -5,7 +5,7 @@
 # come in a later step; this proves the bundle installs, starts and stays up.
 set -euo pipefail
 APK="${1:-apps/native/android/app/build/outputs/apk/debug/app-debug.apk}"
-PKG=com.luvallplay.app
+PKG="${APP_PACKAGE:-com.luvallplay.app}"
 
 adb install -r "$APK"
 adb logcat -c
@@ -19,6 +19,8 @@ if ! adb shell pidof "$PKG" >/dev/null; then
 fi
 if adb logcat -d | grep -E "FATAL EXCEPTION|ANR in $PKG|Process: $PKG.*(died|crash)"; then
   echo "::error title=Smoke::the app crashed or stopped responding"
+  # Say which process and why, so the failure can be read from the log.
+  adb logcat -d | grep -E -A 25 "FATAL EXCEPTION|ANR in $PKG" | head -n 120
   exit 1
 fi
 adb exec-out screencap -p > smoke-launch.png || true

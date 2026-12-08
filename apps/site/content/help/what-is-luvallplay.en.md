@@ -32,7 +32,7 @@ We'd rather tell you plainly what isn't here yet:
 
 - **New clubs.** Luvallplay isn't open for new clubs yet. You can [join the waitlist](/help/start-your-club-waitlist) and we'll invite you when it is.
 - **Other sports.** Luvallplay is built for any club that runs regular sessions. Sports beyond badminton are coming soon.
-- **Store apps.** Apps for the App Store and Google Play are coming soon. Today members use Luvallplay in their browser, on their club's own site.
+- **Android app.** The iPhone app is on the App Store now. The Android app is coming soon to Google Play; until then Android users use Luvallplay in their browser.
 - **A wider club finder, social and marketplace.** All coming soon. The [club finder](/find-a-club) is a short, hand-picked list for now.
 - **Rankings for other sports.** Coming soon, kept separately for each sport.
 
@@ -43,11 +43,13 @@ We'd rather tell you plainly what isn't here yet:
 
 There's more on the [pricing page](/pricing).
 
-## Two languages
+## Languages
 
 Luvallplay supports English and Vietnamese. This website, the help centre and the club's app all work in both. Use the language switch at the top of any page, and we'll remember your choice.
 
-When clubs can sign up, each club will be able to choose which of the two languages it offers its members. More languages may follow later, but we're not promising any yet.
+Chinese (Simplified) is on its way. It is a first draft that is still being reviewed, so some pages and screens still show English, and the English legal pages are the ones that count.
+
+When clubs can sign up, each club will be able to choose which languages it offers its members. More languages may follow later, but we're not promising any yet.
 
 ## Who's behind it
 

@@ -7,10 +7,12 @@ import {
   DEFAULT_WORD_LISTS,
   POST_KINDS,
   POST_STATES,
+  REPORT_DUE_HOURS,
   REPORT_REASONS,
   SOCIAL_LIMITS,
   SOCIAL_VISIBILITIES,
   TARGET_TYPES,
+  CLUB_TARGET_TYPES,
   canSeePost,
   cleanText,
   dueBy,
@@ -20,6 +22,8 @@ import {
   type CanSeePostInput,
 } from "@luvallplay/core/social";
 import { foldForSearch } from "@luvallplay/core/text-fold";
+import { social } from "@luvallplay/i18n/social";
+import { AFTERWARDS, APPEAL_DAYS, HANDLED_DAYS, SUSPENSION_DAYS } from "../lib/moderation/queue.ts";
 
 // ── Limits and cleaning ─────────────────────────────────────────────────────
 
@@ -29,7 +33,9 @@ test("the limits and the rules version are the plan's", () => {
   assert.deepEqual(POST_STATES, ["visible", "held", "hidden", "removed"]);
   assert.deepEqual(POST_KINDS, ["match", "rank_up", "photo", "text"]);
   assert.deepEqual(SOCIAL_VISIBILITIES, ["club", "everyone"]);
-  assert.deepEqual(TARGET_TYPES, ["profile", "post", "comment", "listing", "question", "answer"]);
+  assert.deepEqual(TARGET_TYPES, ["profile", "post", "comment", "listing", "question", "answer", "arena_note", "pair_name", "avatar", "gallery_photo", "tag", "club_cover"]);
+  // Outside Social (store launch U7): a club's own content, reported from the club's screens.
+  assert.deepEqual(CLUB_TARGET_TYPES, ["arena_note", "pair_name", "avatar", "gallery_photo"]);
 });
 
 test("cleanText trims, collapses spaces, and counts characters not bytes", () => {
@@ -353,20 +359,37 @@ test("visibility: someone banned in the post's club sees none of that club's pos
   assert.equal(see({ bannedInPostClub: true, authorVisibility: "club" }), false);
 });
 
+test("visibility: a post shared with everyone is seen from every club, while its author is still in its club", () => {
+  const stranger = { authorVisibility: "club" as const, follows: false, sharesPostClub: false };
+  assert.equal(see({ ...stranger }), false, "a post for the club, seen from outside it");
+  assert.equal(see({ ...stranger, postVisibility: "everyone" }), true);
+  assert.equal(see({ ...stranger, postVisibility: "everyone", postClubLive: true }), true);
+  assert.equal(see({ ...stranger, postVisibility: "everyone", postClubLive: false }), false, "its author left its club, or Social is off there");
+  assert.equal(see({ ...stranger, postVisibility: "club" }), false);
+  // Left out is "club": every post before Community.
+  assert.equal(see({ ...stranger, postVisibility: undefined }), false);
+  // Every other rule still holds, both ways.
+  for (const over of [{ blockedEitherWay: true }, { authorSuspended: true }, { bannedInPostClub: true }, { postState: "held" as const }, { postState: "hidden" as const }, { postState: "removed" as const }, { authorDeleted: true }])
+    assert.equal(see({ ...stranger, postVisibility: "everyone", ...over }), false, JSON.stringify(over));
+  // The post's club sees it as before, whatever its author's club status says.
+  assert.equal(see({ ...stranger, sharesPostClub: true, postVisibility: "everyone", postClubLive: false }), true);
+});
+
 test("visibility: every combination agrees with the rules written out", () => {
   const bools = [false, true];
   let seen = 0;
   for (const postState of POST_STATES) for (const authorVisibility of SOCIAL_VISIBILITIES) for (const own of bools)
     for (const authorSuspended of bools) for (const authorDeleted of bools) for (const blockedEitherWay of bools)
-      for (const follows of bools) for (const sharesPostClub of bools) for (const bannedInPostClub of bools) {
-        const input: CanSeePostInput = { viewerId: own ? 2 : 1, authorId: 2, authorSuspended, authorDeleted, authorVisibility, postState, blockedEitherWay, follows, sharesPostClub, bannedInPostClub };
-        const expected = authorDeleted || postState === "removed" ? false
-          : own ? true
-          : postState === "visible" && !blockedEitherWay && !authorSuspended && !bannedInPostClub
-            && (sharesPostClub || (authorVisibility === "everyone" && follows));
-        assert.equal(canSeePost(input), expected, JSON.stringify(input));
-        if (expected) seen++;
-      }
+      for (const follows of bools) for (const sharesPostClub of bools) for (const bannedInPostClub of bools)
+        for (const postVisibility of [undefined, ...SOCIAL_VISIBILITIES]) for (const postClubLive of [undefined, ...bools]) {
+          const input: CanSeePostInput = { viewerId: own ? 2 : 1, authorId: 2, authorSuspended, authorDeleted, authorVisibility, postState, blockedEitherWay, follows, sharesPostClub, bannedInPostClub, postVisibility, postClubLive };
+          const expected = authorDeleted || postState === "removed" ? false
+            : own ? true
+            : postState === "visible" && !blockedEitherWay && !authorSuspended && !bannedInPostClub
+              && (sharesPostClub || (postVisibility === "everyone" && postClubLive !== false) || (authorVisibility === "everyone" && follows));
+          assert.equal(canSeePost(input), expected, JSON.stringify(input));
+          if (expected) seen++;
+        }
   assert.ok(seen > 0);
 });
 
@@ -388,4 +411,55 @@ test("serious reasons are due in 12 hours, others in 24", () => {
   const created = new Date("2026-12-31T20:30:00Z");
   assert.equal(dueBy(created, "serious").toISOString(), "2027-01-01T08:30:00.000Z");
   assert.equal(created.toISOString(), "2026-12-31T20:30:00.000Z");
+});
+
+// ── The community rules promise only what moderation does ───────────────────
+// The in-app rules (packages/i18n social.ts) are published promises. These
+// pin their numbers and lists to the code that keeps them.
+
+test("the community rules' times, serious reasons, suspension lengths and appeal window are the code's", () => {
+  // Which reports are serious (12 hours, Luvallplay's moderators): the rules name exactly these.
+  const named: Record<string, [string, string]> = {
+    child_safety: ["a child's safety", "an toàn của trẻ em"],
+    sexual: ["sexual content", "nội dung tình dục"],
+    violence: ["violence", "bạo lực"],
+    self_harm: ["self-harm", "tự làm hại bản thân"],
+    hate: ["hate", "thù ghét"],
+  };
+  assert.deepEqual(REPORT_REASONS.filter((r) => severityOf(r) === "serious").sort(), Object.keys(named).sort());
+  for (const [en, vi] of Object.values(named)) {
+    assert.ok(social.en.rules_times.toLowerCase().includes(en), `en rules_times names ${en}`);
+    assert.ok(social.vi.rules_times.toLowerCase().includes(vi), `vi rules_times names ${vi}`);
+  }
+  for (const n of [REPORT_DUE_HOURS.serious, REPORT_DUE_HOURS.normal]) {
+    assert.ok(social.en.rules_times.includes(`within ${n} hours`), `en: within ${n} hours`);
+    assert.ok(social.vi.rules_times.includes(`trong vòng ${n} giờ`), `vi: trong vòng ${n} giờ`);
+  }
+  // The hours drive the deadlines and alerts, but nobody guarantees weekend cover (owner, 1 Dec
+  // 2026): every published time is a goal, and says it can take longer at weekends.
+  assert.match(social.en.rules_times, /We aim to/);
+  assert.match(social.en.rules_times, /weekends and on public holidays it can take longer/);
+  assert.match(social.vi.rules_times, /cố gắng/);
+  assert.match(social.vi.rules_times, /cuối tuần và ngày lễ/);
+  for (const lang of ["en", "vi"] as const) {
+    for (const [k, v] of Object.entries(social[lang])) {
+      if (/within \d+ hours|trong vòng \d+ giờ/.test(v)) assert.match(v, /\baim|cố gắng/, `${lang}.${k} gives a time as a guarantee`);
+    }
+  }
+  // How long a suspension lasts: what a platform moderator can choose (queue.ts, act).
+  const [a, b] = SUSPENSION_DAYS;
+  assert.ok(social.en.rules_enforce.includes(`for ${a} days, ${b} days or for good`), "en: the suspension lengths");
+  assert.ok(social.vi.rules_enforce.includes(`${a} ngày, ${b} ngày hoặc vĩnh viễn`), "vi: the suspension lengths");
+  // Asking again: the rules give APPEAL_DAYS. A decision can be put right while its report is in
+  // the handled list (HANDLED_DAYS), which runs well past it, so an appeal sent on the last day can
+  // still be acted on when it is read days later.
+  for (const key of ["rules_appeal", "rules_appeal_plain"] as const) {
+    assert.ok(social.en[key].includes(`within ${APPEAL_DAYS} days`), `en ${key}: ${APPEAL_DAYS} days`);
+    assert.ok(social.vi[key].includes(`trong vòng ${APPEAL_DAYS} ngày`), `vi ${key}: ${APPEAL_DAYS} ngày`);
+  }
+  assert.equal(APPEAL_DAYS, 14);
+  assert.ok(HANDLED_DAYS >= APPEAL_DAYS + 14, `the handled list (${HANDLED_DAYS} days) runs at least two weeks past the appeal window (${APPEAL_DAYS} days)`);
+  // What the rules say an appeal can undo (put back what was hidden, lift a suspension)
+  // is exactly what can still be done once a report is closed.
+  assert.deepEqual([...AFTERWARDS].sort(), ["restore", "unsuspend"]);
 });

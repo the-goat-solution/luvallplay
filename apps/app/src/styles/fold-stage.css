@@ -7,9 +7,13 @@
     column-gap: 0;
     grid-template-areas: "head head head head" "nav main main main";
   }
-  .shell:has([data-fold-split]) .shell-nav { width: var(--nav-size); padding: 0.75rem 0; }
-  .shell:has([data-fold-split]) .shell-nav ul { flex-direction: column; }
-  .shell:has([data-fold-split]) .tab { flex-direction: column; justify-content: center; gap: 0.25rem; min-height: 4rem; padding: 0.25rem 0.125rem; font-size: 0.6875rem; }
+  /* With the side bar on the trailing edge (a Duo opened like a book, held sideways) the first screen has no bar: it is
+     all the stage's, and the capsules float over the far edge of the second. */
+  .shell[data-nav="side"]:has([data-fold-split]) { --nav-size: 0px; }
+  .shell[data-nav="side"]:has([data-fold-split]) .shell-main { padding-right: var(--side-column); }
+  .shell:not([data-nav="side"]):has([data-fold-split]) .shell-nav { width: var(--nav-size); padding: 0.75rem 0; }
+  .shell:not([data-nav="side"]):has([data-fold-split]) .shell-nav ul { flex-direction: column; }
+  .shell:not([data-nav="side"]):has([data-fold-split]) .tab { flex-direction: column; justify-content: center; gap: 0.25rem; min-height: 4rem; padding: 0.25rem 0.125rem; font-size: 0.6875rem; }
   .shell:has([data-fold-split]) .shell-main {
     grid-column: 2 / -1; display: grid; grid-template-columns: subgrid; align-content: start; row-gap: 1rem;
     padding: 1rem 0 max(1rem, env(safe-area-inset-bottom));

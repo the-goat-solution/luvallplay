@@ -9,17 +9,33 @@
 # Signing is automatic through the App Store Connect API key (Admin role: Apple's
 # cloud signing refuses App Manager keys); no certificate or profile files are kept in the repository. Secrets
 # (set by the owner): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the AuthKey .p8
-# file's contents). Variable: NATIVE_API_BASE, shared with the Android build.
+# file's contents), and for push notifications GOOGLE_SERVICE_INFO_PLIST (the
+# Firebase iOS app's GoogleService-Info.plist; without it the build has no push). Variable: NATIVE_API_BASE, shared with the Android build.
+# Variable: SENTRY_DSN_APP (crash reports; not secret; unset = the luvallplay-app project's DSN below), shared too.
 #
-# server "test" (default "production"): a TEST build for previewing what is
-# still off in production (Social, the Marketplace). The app talks to the
-# test copy of the clubs (the 5 Foxes test club and Three Wolves' copy, docs/
-# plans/five-foxes-test-club.md), never to the live clubs; every screen shows
-# a TEST ribbon, and TestFlight's "What to Test" note starts with "(test)".
-# Same app and bundle id, so its build number follows the run number like
-# every other build.
+# variant (default "production"): which app this is.
+#   production  com.luvallplay.app, "Luvallplay": the store app, talking to the live clubs.
+#   preview     com.luvallplay.app.preview, "Luvallplay Preview": for TestFlight only. It
+#               installs NEXT TO the store app (a store install never replaces it, nor it
+#               the store app) and is LOCKED to the test copy of the clubs (the 5 Foxes
+#               test club and Three Wolves' copy, docs/plans/five-foxes-test-club.md), never
+#               the live clubs: every screen shows a TEST ribbon, and TestFlight's
+#               "What to Test" note starts with "(test)". Its own App Store Connect app
+#               record, App ID and Firebase iOS app are needed once (apps/native/README.md →
+#               "Preview app"); its push file is the GOOGLE_SERVICE_INFO_PLIST_PREVIEW secret.
+# test_crash (default off): the one-off build for checking Sentry crash reports on
+# a real phone (docs/store/OWNER-CHECKLIST.md B3 step 4). Its app has "Send a test
+# crash" in Settings → About. It can never be a store build: the build number gets
+# a ".1" ending (1230.1: Apple allows dots), TestFlight's "What to Test" note says
+# "TEST CRASH BUILD — do not submit", the release check refuses the flag anywhere
+# else (release:check, scripts/test-crash.mjs), and the build is only ever sent to
+# TestFlight, where it stays until someone adds it to a store submission by hand:
+# don't. Delete it from TestFlight afterwards.
+#
+# Same app and bundle id, so its build number is the run number * 10 plus the
+# attempt like every other build (a re-run never repeats a number).
 name: iOS release
-run-name: iOS release (${{ inputs.server || 'production' }}${{ inputs.upload && ', upload' || '' }})
+run-name: iOS release (${{ inputs.variant || 'production' }}${{ inputs.upload && ', upload' || '' }}${{ inputs.test_crash && ', TEST CRASH BUILD' || '' }})
 
 on:
   workflow_dispatch:
@@ -28,11 +44,15 @@ on:
         description: "Upload to TestFlight (off means only build and sign)"
         type: boolean
         default: false
-      server:
-        description: "Which clubs the app talks to: production (the live clubs) or test (the test copy, with a TEST ribbon)"
+      variant:
+        description: "Which app: production (the store app, live clubs) or preview (Luvallplay Preview: its own app next to the store one, test clubs only, with a TEST ribbon)"
         type: choice
-        options: [production, test]
+        options: [production, preview]
         default: production
+      test_crash:
+        description: "TEST CRASH BUILD, never for the store: adds Send a test crash to Settings → About, to check Sentry reports. TestFlight only"
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-release
@@ -43,7 +63,9 @@ permissions:
 
 env:
   TEAM_ID: 75XLUPLLJ9
+  # The store app's id and the preview app's (the "The app's identity" step picks one: APP_BUNDLE_ID).
   BUNDLE_ID: com.luvallplay.app
+  BUNDLE_ID_PREVIEW: com.luvallplay.app.preview
   # The test copy's hosts (Vercel previews of preview/test-three-wolves and preview/test-five-foxes).
   TEST_API_BASE: https://tw-test.luvallplay.com
   TEST_API_HOSTS: https://foxes-test.luvallplay.com
@@ -54,13 +76,29 @@ jobs:
     # GitHub's Xcode 27 image (Xcode 27.1 and 27.2, arm64): iPhone Duo needs the iOS 27.1 SDK or later. IOS_RUNNER overrides it.
     runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 45
+    env:
+      TEST_CRASH: ${{ inputs.test_crash && '1' || '' }}
     steps:
       # When this job started: the development certificate this run's signing
       # makes is revoked at the end (asc-revoke-dev-certs.mjs).
       - name: Start time
         run: echo "JOB_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      # The run number * 10 plus the attempt (GitHub expressions have no
+      # arithmetic, so the shell works it out). A test-crash build ends in ".1" (never a store build's number).
+      - name: The build number
+        run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))${TEST_CRASH:+.1}" >> "$GITHUB_ENV"
+      # Which app this is: the preview app has its own bundle id and name, and talks to the test clubs only.
+      - name: The app's identity (production or preview)
+        env:
+          VARIANT: ${{ inputs.variant || 'production' }}
+        run: |
+          if [ "$VARIANT" = "preview" ]; then
+            { echo "NATIVE_VARIANT=preview"; echo "SERVER=test"; echo "APP_BUNDLE_ID=$BUNDLE_ID_PREVIEW"; echo "APP_DISPLAY_NAME=Luvallplay Preview"; } >> "$GITHUB_ENV"
+          else
+            { echo "NATIVE_VARIANT=production"; echo "SERVER=production"; echo "APP_BUNDLE_ID=$BUNDLE_ID"; echo "APP_DISPLAY_NAME=Luvallplay"; } >> "$GITHUB_ENV"
+          fi
       - uses: actions/checkout@v4
-      # The newest Xcode on the runner (26 or later, as App Store Connect needs);
+      # The newest Xcode on the runner (27 or later, as App Store Connect needs from April 2027);
       # with the iOS 27.1 SDK the build is also made for iPhone Duo (FOLD_API).
       - name: The newest Xcode on the runner
         run: apps/native/scripts/select-xcode.sh
@@ -70,11 +108,38 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter native typecheck && pnpm --filter native test
+      # The tests check the store app's identity: not under the preview variant the build is made with.
+      - run: env -u NATIVE_VARIANT pnpm --filter native typecheck && env -u NATIVE_VARIANT pnpm --filter native test
+      # Push notifications: the Firebase project's iOS file, written from the
+      # GOOGLE_SERVICE_INFO_PLIST secret (a file for another app stops the build;
+      # no secret means a build without push, said in the log). The same file is
+      # what makes the web build below turn push on (NATIVE_PLATFORM=ios).
+      - name: The Firebase file for push notifications, from its secret
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ inputs.variant == 'preview' && secrets.GOOGLE_SERVICE_INFO_PLIST_PREVIEW || secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: pnpm --filter native google-service-info
+      # The shell's marketing version is the version in apps/native/package.json.
+      - name: The marketing version
+        run: echo "VERSION=$(node -p "require('./apps/native/package.json').version")" >> "$GITHUB_ENV"
+      # The release check looks for the Firebase file (the Android push setup), so it is written here too.
+      - name: The Firebase file, from its secret
+        run: pnpm --filter native google-services
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      - name: Release checks
+        if: ${{ !inputs.test_crash }}
+        run: pnpm --filter native release:check
+      - name: Release checks (a TEST CRASH build, never for the store)
+        if: ${{ inputs.test_crash }}
+        run: pnpm --filter native release:check --test-crash-build
       - name: The players' app, built for the shell
         env:
-          SERVER: ${{ inputs.server || 'production' }}
+          NATIVE_PLATFORM: ios
+          NATIVE_TEST_CRASH: ${{ inputs.test_crash && '1' || '' }}
           PRODUCTION_API_BASE: ${{ vars.NATIVE_API_BASE }}
+          SENTRY_DSN_APP: ${{ vars.SENTRY_DSN_APP || 'https://58b0d7bc16bff49a23bed6ca3fb66f8f@o4512523692736512.ingest.us.sentry.io/4512528327704576' }}
+          # Updates over the air (docs/OTA-UPDATES.md): the public Blob store the app looks in. Unset: the app never looks.
+          NATIVE_OTA_BASE: ${{ vars.OTA_BASE_URL }}
         run: |
           if [ "$SERVER" = "test" ]; then
             export NATIVE_API_BASE="$TEST_API_BASE" NATIVE_API_HOSTS="$TEST_API_HOSTS" NATIVE_TEST_BUILD=1
@@ -86,7 +151,22 @@ jobs:
             exit 1
           fi
           pnpm --filter native web
+      # The built app has the test-crash item exactly when this is a test-crash build.
+      - name: The built app is the kind of build that was asked for
+        run: pnpm --filter native release:check --built-web ${TEST_CRASH:+--test-crash-build}
       - run: pnpm --filter native sync:ios
+      # The Swift packages (Capacitor's frameworks, from GitHub releases), kept between runs and fetched with retries
+      # (scripts/resolve-packages.sh): a download that fails for a moment no longer ends the run. After sync, which
+      # writes CapApp-SPM/Package.swift; `restore-keys` reuses the last run's files when a plugin changes.
+      - name: The Swift packages, kept between runs
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/spm
+          key: spm-ios-${{ hashFiles('apps/native/ios/App/CapApp-SPM/Package.swift') }}
+          restore-keys: spm-ios-
+      - name: The Swift packages, fetched (with retries)
+        working-directory: apps/native/ios/App
+        run: ../../scripts/resolve-packages.sh "$RUNNER_TEMP/spm"
       - name: The API key, from its secret
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -109,15 +189,21 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
+          # $(inherited) is Xcode's, not the shell's: kept literal on purpose.
+          # shellcheck disable=SC2016
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            PRODUCT_BUNDLE_IDENTIFIER="$APP_BUNDLE_ID" \
+            APP_DISPLAY_NAME="$APP_DISPLAY_NAME" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             ${FOLD_API:+'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) FOLD_API'} \
             archive
       - name: The signed app carries its entitlements
@@ -185,7 +271,11 @@ jobs:
     if: ${{ inputs.upload }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      TEST_CRASH: ${{ inputs.test_crash && '1' || '' }}
     steps:
+      - name: The build number
+        run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))${TEST_CRASH:+.1}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -195,11 +285,13 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          BUILD_NUMBER: ${{ github.run_number }}
-          SERVER: ${{ inputs.server || 'production' }}
+          BUNDLE_ID: ${{ inputs.variant == 'preview' && 'com.luvallplay.app.preview' || 'com.luvallplay.app' }}
+          SERVER: ${{ inputs.variant == 'preview' && 'test' || 'production' }}
         run: |
-          if [ "$SERVER" = "test" ]; then
-            NOTE="(test) Test build. It talks to the test clubs (Three Wolves' test copy and 5 Foxes), not the live app, and shows a TEST ribbon on every screen. Preview the new Home and the club feed here. From $GITHUB_REF_NAME ($GITHUB_SHA)."
+          if [ -n "$TEST_CRASH" ]; then
+            NOTE="TEST CRASH BUILD — do not submit. For checking Sentry crash reports only (Settings → About → Send a test crash); delete it from TestFlight afterwards. From $GITHUB_REF_NAME ($GITHUB_SHA)."
+          elif [ "$SERVER" = "test" ]; then
+            NOTE="(test) Test build. It talks to the test clubs (Three Wolves' test copy and 5 Foxes), not the live app, and shows a TEST ribbon on every screen. Preview the new Home and Community here. From $GITHUB_REF_NAME ($GITHUB_SHA)."
           else
             NOTE="Production build from $GITHUB_REF_NAME ($GITHUB_SHA)."
           fi

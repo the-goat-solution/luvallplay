@@ -15,9 +15,9 @@ const MAX_ROW_ID = 9007199254740991;
 const MAX_INT = 2147483647;
 
 /** A listing's (or a question's, a commitment's, a notice's) number in the path. */
-export const marketIdParams = z.object({ id: z.coerce.number().int().positive().max(MAX_ROW_ID) });
+export const marketIdParams = z.object({ id: z.coerce.number<number>().int().positive().max(MAX_ROW_ID) });
 /** The club a listing photo is for travels in the path (the store's handshake has no room for it). */
-export const marketPhotoParams = z.object({ clubId: z.coerce.number().int().positive().max(MAX_INT) });
+export const marketPhotoParams = z.object({ clubId: z.coerce.number<number>().int().positive().max(MAX_INT) });
 
 /** How a member is shown, to others and to themselves. */
 export const marketMember = z.object({ publicId: z.string(), displayName: z.string(), joinedAt: z.string() });
@@ -140,7 +140,7 @@ export const marketBrowseQuery = z.object({
   text: z.string().max(400).optional(),
   city: z.string().max(100).optional(),
   before: z.string().max(40).optional(),
-  beforeId: z.coerce.number().int().positive().max(MAX_ROW_ID).optional(),
+  beforeId: z.coerce.number<number>().int().positive().max(MAX_ROW_ID).optional(),
 });
 export const marketBrowseResponse = z.object({
   listings: z.array(marketListingCard),

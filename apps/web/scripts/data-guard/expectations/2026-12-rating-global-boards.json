@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-rating-global-boards",
+  "description": "Wider skill-rating boards, opt-in (build sheet item N1; migration 0068_rating_global_boards): one new, empty, platform-wide table (rating_global_profiles: a person's opt-in, a row is 'on') with no tenant_id and no row-level security; UPDATE taken back from the app's role on it; one new SECURITY DEFINER function (rating_global_rows) callable by the app's role only. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

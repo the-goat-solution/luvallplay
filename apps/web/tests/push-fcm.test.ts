@@ -46,9 +46,36 @@ test("the message: the club's name, a short line, and only a path inside the app
     token: "tok",
     notification: { title: "Three Wolves", body: "Friday is on" },
     data: { path: "/inbox/12?club=three-wolves" },
-    android: { priority: "high" },
+    android: { priority: "high", notification: { color: "#0E6B4F" } },
+    apns: { headers: { "apns-priority": "10" }, payload: { aps: { alert: { title: "Three Wolves", body: "Friday is on" }, sound: "default" } } },
   });
   for (const path of [undefined, "", "https://evil.example", "//evil.example", "inbox"]) assert.equal("data" in fcmMessage(note([], path), "tok"), false, String(path));
+  // The app icon's count goes in aps.badge only when it is a count; none is sent otherwise.
+  const aps = (m: Record<string, unknown>) => ((m.apns as { payload: { aps: Record<string, unknown> } }).payload.aps);
+  assert.equal(aps(fcmMessage({ ...note([], "/inbox"), badge: 3 }, "tok")).badge, 3);
+  assert.equal(aps(fcmMessage({ ...note([], "/inbox"), badge: 0 }, "tok")).badge, 0);
+  assert.equal("badge" in aps(fcmMessage(note([], "/inbox"), "tok")), false);
+  assert.equal("badge" in aps(fcmMessage({ ...note([], "/inbox"), badge: Number.NaN }, "tok")), false);
+});
+
+test("a rich notice: subtitle, what happened and who, a group that replaces, a picture only over https", () => {
+  const m = fcmMessage(
+    { ...note([], "/community/posts/7"), title: "Linh commented on your post", body: "See you Friday!", subtitle: "Three Wolves", kind: "social", type: "comment", actor: "Linh", group: "kudos:post:7", image: "https://cdn.example/p.jpg" },
+    "tok",
+  ) as { notification: Record<string, unknown>; data: Record<string, string>; android: { notification: Record<string, string> }; apns: { headers: Record<string, string>; payload: { aps: Record<string, unknown> } } };
+  assert.deepEqual(m.notification, { title: "Linh commented on your post", body: "See you Friday!", image: "https://cdn.example/p.jpg" });
+  // Everything the app's own banner needs while the app is open, as strings.
+  assert.deepEqual(m.data, { path: "/community/posts/7", kind: "social", type: "comment", actor: "Linh", subtitle: "Three Wolves", group: "kudos:post:7", image: "https://cdn.example/p.jpg" });
+  assert.equal(m.android.notification.tag, "kudos:post:7");
+  assert.equal(m.apns.headers["apns-collapse-id"], "kudos:post:7");
+  assert.deepEqual(m.apns.payload.aps, { alert: { title: "Linh commented on your post", body: "See you Friday!", subtitle: "Three Wolves" }, sound: "default", "thread-id": "kudos:post:7", "mutable-content": 1 });
+
+  // A picture from anywhere but https, and a group that isn't plain, are dropped rather than sent.
+  const bad = fcmMessage({ ...note([], "/x"), image: "http://cdn.example/p.jpg", group: "a b/c" }, "tok") as { notification: Record<string, unknown>; data: Record<string, string>; apns: { headers: Record<string, string> } };
+  assert.equal("image" in bad.notification, false);
+  assert.equal("group" in bad.data, false);
+  assert.equal("apns-collapse-id" in bad.apns.headers, false);
+  assert.equal("image" in (fcmMessage({ ...note([], "/x"), image: "javascript:alert(1)" }, "tok").notification as object), false);
 });
 
 test("one notification goes to each device; it is sent when at least one took it", async () => {

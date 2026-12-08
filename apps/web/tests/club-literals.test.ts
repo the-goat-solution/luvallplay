@@ -22,7 +22,8 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 
 test("the club's time zone is written once (lib/constants.ts), not typed into pages and helpers", () => {
   const dirs = ["app", "lib", "components", "context", "hooks"].map((d) => join(WEB, d)).concat(join(ROOT, "packages"));
-  const allowed = new Set(["apps/web/lib/constants.ts"]);
+  // The new-club wizard's country list names each country's time zones (a choice offered, not a club's own).
+  const allowed = new Set(["apps/web/lib/constants.ts", "packages/core/src/onboarding/countries.ts"]);
   const offenders: string[] = [];
   for (const dir of dirs) {
     for (const file of sourceFiles(dir)) {
@@ -84,10 +85,10 @@ const ALLOWED: Record<string, { lines: number; why: string }> = {
   "lib/welcome-email-template.ts": { lines: 2, why: "Three Wolves' own launch email (its jersey, its price); becomes a stored template per club (lane W)" },
   "lib/jersey.ts": { lines: 1, why: "Three Wolves' jersey campaign's bank account name; becomes the club's payout details (lane W, Payments)" },
   "lib/jersey-server.ts": { lines: 1, why: "the jersey hashes' fallback secret; changing it would orphan existing duplicate checks" },
-  "lib/notify.ts": { lines: 1, why: "the default alert sender on Three Wolves' domain when ALERT_FROM_EMAIL is unset; a club's sender comes with its email domain (lane W)" },
-  "lib/redirects.ts": { lines: 2, why: "Three Wolves' website's /studio redirect to its Sanity studio (decision D moves content per club, lane W)" },
+  "lib/redirects.ts": { lines: 4, why: "Three Wolves' website's /studio redirect to its Sanity studio (decision D moves content per club, lane W), and the old URL of its renamed logo file (unit U17)" },
   "lib/setup-check.ts": { lines: 1, why: "an operator hint naming Three Wolves' site address; per-club addresses come with custom domains (lane W)" },
   "lib/sms.ts": { lines: 1, why: "an operator hint naming Three Wolves' domains for Firebase; per-club domains come with custom domains (lane W)" },
+  "lib/cutover-emails.ts": { lines: 1, why: "the owner's choice (D5, 2 Dec 2026) of the sender name and reply-to Gmail for Three Wolves' own move to the app; any other club gets its own name and inbox" },
   // Another lane's files: the owner makes the change (§9.4 rule 2). Each entry goes when its lane cleans the file.
   "lib/app-membership.ts": { lines: 1, why: "lane W: one membership path (H5) replaces this list" },
   "lib/membership-self-service.ts": { lines: 9, why: "lane W: the Stripe description strings, the renewal email and its days" },

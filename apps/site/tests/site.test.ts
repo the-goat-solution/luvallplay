@@ -1,13 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { ctaTarget, fold, indexingAllowed, originFor, safetyContact } from "../lib/site.ts";
+import { appStoreId } from "../lib/store.ts";
+import { appUrl, ctaTarget, fold, indexingAllowed, originFor, safetyContact } from "../lib/site.ts";
 import { pickLang } from "../proxy.ts";
 import { parseSubmission, rateBucket } from "../lib/forms.ts";
 import { emailAllowed } from "../lib/email.ts";
 import { markdownToBlocks } from "../lib/markdown.ts";
 import { assemble } from "../lib/content.ts";
 import { validSignature } from "../app/api/revalidate/route.ts";
+import { t } from "../lib/messages.ts";
 import { settings } from "../content/site-content.ts";
 import type { Doc } from "../lib/types.ts";
 
@@ -21,7 +23,7 @@ test("language: saved choice, then .vn, then the browser, then English", () => {
 });
 
 test("launch mode flips the calls to action", () => {
-  const soon = { ...settings };
+  const soon = { ...settings, appStoreUrl: "" };
   assert.equal(ctaTarget("startClub", "en", soon).href, "/en/waitlist");
   assert.deepEqual(ctaTarget("appStore", "vi", soon), { href: "/vi/get-the-app", external: false, soon: true });
   const live = { ...settings, launchMode: "live" as const, wizardUrl: "https://app.luvallplay.com/start", appStoreUrl: "https://apps.apple.com/app/x" };
@@ -128,4 +130,58 @@ test("the child-safety contact: its own setting, else the general contact, else 
   assert.equal(safetyContact(s, { SAFETY_CONTACT_EMAIL: "see the website" }), "hello@example.test");
   assert.equal(safetyContact(s, { SAFETY_CONTACT_EMAIL: "a@b.test, c@d.test" }), "hello@example.test");
   assert.equal(safetyContact({}, {}), undefined);
+  // The site's own safety address (Site settings) comes before the general contact.
+  const both = { contactEmail: "hello@example.test", safetyEmail: "safety@example.test" };
+  assert.equal(safetyContact(both, {}), "safety@example.test");
+  assert.equal(safetyContact(both, { SAFETY_CONTACT_EMAIL: "lead@example.test" }), "lead@example.test");
+  assert.equal(safetyContact({ contactEmail: "hello@example.test", safetyEmail: "not an address" }, {}), "hello@example.test");
+});
+
+test("the seeded contacts are Luvallplay's role mailboxes", () => {
+  assert.equal(settings.contactEmail, "hello@luvallplay.com");
+  assert.equal(settings.safetyEmail, "safety@luvallplay.com");
+  assert.equal(safetyContact(settings, {}), "safety@luvallplay.com");
+});
+
+test("the Log in / Sign up button leads to the players' app, with a safe default", () => {
+  assert.equal(appUrl({}), "https://app.luvallplay.com");
+  assert.equal(appUrl({ NEXT_PUBLIC_APP_URL: "  " }), "https://app.luvallplay.com");
+  assert.equal(appUrl({ NEXT_PUBLIC_APP_URL: "javascript:alert(1)" }), "https://app.luvallplay.com");
+  assert.equal(appUrl({ NEXT_PUBLIC_APP_URL: "http://evil.example" }), "https://app.luvallplay.com");
+  assert.equal(appUrl({ NEXT_PUBLIC_APP_URL: "https://staging.luvallplay.com/" }), "https://staging.luvallplay.com");
+  assert.equal(appUrl({ NEXT_PUBLIC_APP_URL: "http://localhost:5173" }), "http://localhost:5173");
+});
+
+test("the nav says What’s live (not What’s inside) and has the login button, in both languages", () => {
+  assert.equal(t("en").availability.nav, "What’s live");
+  assert.equal(t("en").nav.logIn, "Log in / Sign up");
+  assert.equal(t("vi").nav.logIn, "Đăng nhập / Đăng ký");
+  assert.ok(!("inside" in t("en").nav) && !("inside" in t("vi").nav));
+});
+
+test("the App Store link works whatever the launch mode, and only Apple's own https links count", () => {
+  const url = "https://apps.apple.com/nz/app/luvallplay/id1234567890";
+  assert.deepEqual(ctaTarget("appStore", "en", { ...settings, appStoreUrl: url }), { href: url, external: true, soon: false });
+  assert.equal(ctaTarget("getApp", "en", { ...settings, appStoreUrl: url }).soon, false);
+  for (const bad of ["http://apps.apple.com/app/id1", "https://example.com/app/id1", "not a url"]) {
+    assert.equal(ctaTarget("appStore", "en", { ...settings, appStoreUrl: bad }).soon, true, bad);
+  }
+});
+
+test("the seeded settings let search engines in (production only, see indexingAllowed)", () => {
+  assert.equal(settings.searchIndexing, true);
+  assert.equal(indexingAllowed(settings, { VERCEL_ENV: "production" }), true);
+  assert.equal(indexingAllowed(settings, { VERCEL_ENV: "preview" }), false);
+});
+
+test("the Smart App Banner id comes from the link or NEXT_PUBLIC_APPLE_APP_ID", () => {
+  assert.equal(appStoreId({ appStoreUrl: "https://apps.apple.com/nz/app/luvallplay/id1234567890" }, {}), "1234567890");
+  assert.equal(appStoreId({ appStoreUrl: "" }, { NEXT_PUBLIC_APPLE_APP_ID: "987654321" }), "987654321");
+  assert.equal(appStoreId({ appStoreUrl: "" }, {}), null);
+});
+
+test("the seeded App Store link is Luvallplay's listing, so the badge and Smart App Banner are on", () => {
+  assert.equal(settings.appStoreUrl, "https://apps.apple.com/nz/app/luvallplay/id6840187077");
+  assert.equal(appStoreId(settings, {}), "6840187077");
+  assert.equal(ctaTarget("appStore", "en", settings).external, true);
 });

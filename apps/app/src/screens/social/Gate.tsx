@@ -3,11 +3,12 @@
 // have does (router.tsx); not joined yet (or joined under older rules) goes
 // to Join; suspended says so.
 import type { ReactNode } from "react";
-import { Link, Navigate } from "@tanstack/react-router";
+import { Link, Navigate, useRouter } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useSocialMe } from "./data.ts";
 import type { SocialMe } from "./logic.ts";
 import { useSocialT } from "./words.ts";
+import { goesBack } from "../../lib/back.ts";
 import "../../styles/social.css";
 
 export function SocialGate({ need, skeleton, children }: { need: "access" | "joined"; skeleton: ReactNode; children: (me: SocialMe) => ReactNode }) {
@@ -55,27 +56,14 @@ export function Suspended({ me }: { me: SocialMe }) {
 
 /** Something the person can't see, or that isn't there: the two read the same (Review Focus 6). */
 export function Missing({ text }: { text: string }) {
+  const router = useRouter();
   const { t } = useSocialT();
   return (
     <section className="screen stack social" data-screen="nav_community" data-state="missing">
       <div className="card stack empty-state">
         <h1 className="title">{text}</h1>
-        <Link to="/community" className="button button-primary">{t("back_to_feed")}</Link>
+        <Link to="/community" onClick={goesBack(router, "/community")} className="button button-primary">{t("back_to_feed")}</Link>
       </div>
-    </section>
-  );
-}
-
-/** The loading shape of a Social page: its heading, then cards the size of posts. */
-export function SocialSkeleton({ title, cards = 3 }: { title: string; cards?: number }) {
-  const { t } = useSocialT();
-  return (
-    <section className="screen stack social" data-screen="nav_community" data-state="loading" aria-busy="true">
-      <h1>{title}</h1>
-      <p className="visually-hidden" role="status">{t("loading")}</p>
-      {Array.from({ length: cards }, (_, i) => (
-        <div key={i} className="card skeleton social-post-skeleton" />
-      ))}
     </section>
   );
 }

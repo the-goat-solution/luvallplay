@@ -11,7 +11,8 @@
 //   moderation wins over the deal.
 // - A club's listing is the club's (Task 3 after review). Its buyer is given
 //   the CLUB's contact address (tenants.terms.contact_email, as the club's
-//   emails use it) and the club's name, never the personal login email of
+//   emails use it; for the built-in club without one, its built-in address:
+//   club-contact.ts) and the club's name, never the personal login email of
 //   the admin who created the listing (who never agreed to share it, and may
 //   since have been demoted or left). A club with no valid address gives
 //   nothing (`not_found`). The reveal row names the club (other_club_id),
@@ -33,11 +34,9 @@ import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import type { Db } from "./members.ts";
 import { loadVisibleListing } from "./visible.ts";
+import { BUILT_IN_CONTACT, CLUB_EMAIL, clubContactSql } from "./club-contact.ts";
 
 export type Contact = { email: string; subject: string; name: string };
-
-/** A club's contact address as parseClubConfig (@luvallplay/core/club-config) accepts one: no spaces, angle brackets or quotes. */
-const CLUB_EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 
 /** The subject line, from where the person stands: the buyer writes about "your listing", the seller about "my listing". */
 export const contactSubject = (title: string, asSeller: boolean): string => `${asSeller ? "About my listing" : "About your listing"}: ${title}`;
@@ -57,7 +56,7 @@ export async function contactFor(db: Db, viewerId: number, listingId: unknown, {
   // the club's own address; and the log row, written only when all hold.
   const { rows } = await db.query(
     `WITH deal AS (
-       SELECT l.id AS listing_id, l.title, l.club_id, l.seller_club_id, t.name AS club_name, t.terms->>'contact_email' AS club_email,
+       SELECT l.id AS listing_id, l.title, l.club_id, l.seller_club_id, t.name AS club_name, ${clubContactSql("t", "$3", "$4", "$5")} AS club_email,
               CASE WHEN l.seller_club_id IS NOT NULL THEN NULL WHEN l.seller_player_id = $1 THEN c.buyer_id ELSE l.seller_player_id END AS other_id
        FROM market_listings l
        JOIN market_commitments c ON c.listing_id = l.id AND c.state = 'confirmed'
@@ -74,12 +73,12 @@ export async function contactFor(db: Db, viewerId: number, listingId: unknown, {
        UNION ALL
        SELECT d.listing_id, d.title, d.seller_club_id, d.club_name, NULL, d.seller_club_id, d.club_email, NULL
        FROM deal d
-       WHERE d.seller_club_id IS NOT NULL AND d.club_email ~ $3
+       WHERE d.seller_club_id IS NOT NULL AND d.club_email IS NOT NULL
      ), logged AS (
        INSERT INTO market_contact_reveals (listing_id, viewer_id, other_id, other_club_id) SELECT listing_id, $1, other_id, other_club_id FROM other RETURNING listing_id
      )
      SELECT o.title, o.email, o.display_name, o.club_name, o.seller_club_id FROM other o JOIN logged ON logged.listing_id = o.listing_id`,
-    [viewerId, listing.id, CLUB_EMAIL.source],
+    [viewerId, listing.id, CLUB_EMAIL.source, BUILT_IN_CONTACT.slug, BUILT_IN_CONTACT.email],
   );
   const r = rows[0];
   if (!r) return err("not_found");

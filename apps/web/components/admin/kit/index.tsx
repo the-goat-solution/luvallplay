@@ -58,12 +58,17 @@ export function Badge({ tone = "default", children }: { tone?: BadgeTone; childr
   return <span className={`${k.badge} ${TONE[tone]}`}>{children}</span>;
 }
 
-/** Small red count next to a tab label (unread, to review). */
-export function CountBadge({ n }: { n: number }) {
+/**
+ * Small red count next to a tab label (unread, to review). `label` words the
+ * count for a screen reader in the page's language ("3 new"); without it the
+ * bare number is read after the label it sits beside.
+ */
+export function CountBadge({ n, label }: { n: number; label?: (n: number) => string }) {
   if (n <= 0) return null;
   return (
-    <span className={k.count} aria-label={`${n} new`}>
-      {n > 99 ? "99+" : n}
+    <span className={k.count}>
+      <span aria-hidden={label ? true : undefined}>{n > 99 ? "99+" : n}</span>
+      {label ? <span className={k.srOnly}>{label(n)}</span> : null}
     </span>
   );
 }

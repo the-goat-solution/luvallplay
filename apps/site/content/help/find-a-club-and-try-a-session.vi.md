@@ -50,7 +50,7 @@ Chúng tôi chưa có mặt ở chỗ bạn, nhưng bạn có thể giúp thay �
 
 - **Mời một CLB.** Bạn biết một CLB hợp với Luvallplay? Dùng mục **Mời một CLB** ở trang [tìm CLB](/find-a-club) và kể cho chúng tôi về họ.
 - **Nói với người tổ chức của bạn.** Nếu bạn đang chơi ở đâu đó, hãy gửi cho họ bài [Luvallplay là gì?](/help/what-is-luvallplay). Bài này trả lời 5 câu đầu tiên họ sẽ hỏi.
-- **Nhận tin về ứng dụng.** Ứng dụng trên kho sắp ra mắt. Dùng mục **Tải ứng dụng** trên trang này, khi nào có chúng tôi sẽ gửi email cho bạn.
+- **Tải ứng dụng.** Ứng dụng iPhone đã có trên App Store. Dùng mục **Tải ứng dụng** trên trang này. Ứng dụng Android sắp ra mắt, khi nào có chúng tôi sẽ gửi email cho bạn.
 
 ## Lần đầu đến bất kỳ CLB nào
 
@@ -70,7 +70,7 @@ Luvallplay miễn phí cho người chơi. CLB có thể thu phí buổi chơi h
 
 **Đặt một buổi chơi lẻ có cần tài khoản không?** Ở CLB này, đặt buổi lẻ chỉ cần tên, email và số điện thoại. Hội viên thì đăng nhập để quản lý các buổi của mình. Xem [đăng nhập bằng mã gửi qua email](/help/signing-in-with-an-email-code).
 
-**Có ứng dụng để tải không?** Ứng dụng trên kho sắp ra mắt. Hiện trang của CLB chạy ngay trên trình duyệt điện thoại của bạn.
+**Có ứng dụng để tải không?** Có, cho iPhone: ứng dụng đã có trên App Store. Ứng dụng Android sắp ra mắt; trong lúc chờ, trang của CLB chạy ngay trên trình duyệt điện thoại của bạn.
 
 **Còn các môn khác?** Hiện cầu lông là môn đang hoạt động. Các môn khác sắp ra mắt.
 

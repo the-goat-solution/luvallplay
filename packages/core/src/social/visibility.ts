@@ -18,6 +18,17 @@ export type CanSeePostInput = {
   sharesPostClub: boolean;
   /** The viewer is banned from Social in the club the post was made in. */
   bannedInPostClub: boolean;
+  /**
+   * Who the author shared this post with (Community, migration 0038):
+   * "club" (the default, every post before it) or "everyone". Left out: "club".
+   */
+  postVisibility?: SocialVisibility;
+  /**
+   * The author is still in the post's club and Social is still on there, so
+   * that club's moderators still answer for it. A post shared with everyone
+   * is seen across clubs only while this holds. Left out: true.
+   */
+  postClubLive?: boolean;
 };
 
 /**
@@ -29,10 +40,15 @@ export type CanSeePostInput = {
  * 3. Everyone else sees only `visible` posts, never across a block, never
  *    from a suspended author.
  * 4. A viewer banned in the post's club sees none of that club's posts, not
- *    even through a follow: the ban closes the club's space to them.
- * 5. A `club` author is seen only by people in the post's club. An
- *    `everyone` author is also seen by their followers. Anything that isn't
- *    `everyone` is read as `club`.
+ *    even through a follow or a post shared with everyone: the ban closes the
+ *    club's space to them.
+ * 5. People in the post's club see it.
+ * 6. A post shared with `everyone` is seen by anyone with Community (that is
+ *    checked before this), while its author is still in its club with Social
+ *    on there.
+ * 7. Otherwise (a `club` post, seen from outside its club): an `everyone`
+ *    author is also seen by their followers. Anything that isn't `everyone`
+ *    is read as `club`.
  */
 export function canSeePost(input: CanSeePostInput): boolean {
   if (input.authorDeleted || input.postState === "removed") return false;
@@ -41,5 +57,6 @@ export function canSeePost(input: CanSeePostInput): boolean {
   if (input.blockedEitherWay || input.authorSuspended) return false;
   if (input.bannedInPostClub) return false;
   if (input.sharesPostClub) return true;
+  if (input.postVisibility === "everyone" && input.postClubLive !== false) return true;
   return input.authorVisibility === "everyone" && input.follows;
 }

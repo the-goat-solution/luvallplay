@@ -53,3 +53,16 @@ apps/app/public/mediapipe
 .turbo/
 next-env.d.ts
 *.tsbuildinfo
+
+# Launch polish screenshots: only the iPhone set is kept in git (shots.mjs regenerates the rest)
+docs/design/launch-polish/*/before/*.png
+docs/design/launch-polish/*/after/*.png
+!docs/design/launch-polish/*/after/*-iphone-*.png
+!docs/design/launch-polish/*/before/*-iphone-light-en.png
+
+# Store screenshots are captured right before submission (apps/native/scripts/store-screenshots.mjs), not committed
+/docs/store/screenshots/
+
+# Sanity Studio build output and runtime (local only)
+apps/site-studio/dist/
+apps/site-studio/.sanity/

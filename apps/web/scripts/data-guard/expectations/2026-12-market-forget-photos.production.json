@@ -1,6 +1,6 @@
 {
   "change": "2026-12-market-forget-photos (production run)",
-  "description": "Marketplace plan Task 5 after review (lane S; migration 0031_market_forget_photos): one function, market_forget_listing_photos(player_id, listing_ids) (SECURITY DEFINER, callable by the app's role only), which deleting an account calls to remove the photo list and the player_photos rows of that person's listings in any club, giving back the photo ids and file URLs so the files can be removed after the commit. No table or column is added or removed and no row changes. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "description": "Marketplace plan Task 5 after review (lane S; migration 0034_market_forget_photos): one function, market_forget_listing_photos(player_id, listing_ids) (SECURITY DEFINER, callable by the app's role only), which deleting an account calls to remove the photo list and the player_photos rows of that person's listings in any club, giving back the photo ids and file URLs so the files can be removed after the commit. No table or column is added or removed and no row changes. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
   "volatile": [
     "player_sessions",
     "players.claimed_at",

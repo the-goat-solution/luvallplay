@@ -35,7 +35,9 @@ export function HandoverScreen() {
   }, [router, queryClient]);
   return (
     <SignedOutPage club={null}>
-      <p className="muted" role="status" aria-live="polite" data-screen="handover">{t("handover_signing_in")}</p>
+      <div className="card">
+        <p role="status" aria-live="polite" data-screen="handover">{t("handover_signing_in")}</p>
+      </div>
     </SignedOutPage>
   );
 }

@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Vietnamese resource set, so the phone's Vietnamese setting is honoured. The name stays Luvallplay. -->
+    <string name="app_name">Luvallplay</string>
+    <string name="title_activity_main">Luvallplay</string>
+</resources>

@@ -1,5 +1,7 @@
 # Rehearsal: the Marketplace's tables (`0028_marketplace`)
 
+> **Renumbered on merge (1 Dec 2026).** This page records the runs as they were made, under the branch's numbers `0028`–`0032`. Merged after main's `0028_notify_channels`, `0029_club_content_reports` and `0030_player_identities`, the five migrations are now **`0031_marketplace`, `0032_market_notices`, `0033_market_after_review`, `0034_market_forget_photos` and `0035_market_security_review`**, with journal dates after `0030`'s. One change of substance: `0033` keeps the four club kinds `0029` added to the two `target_type` checks (`arena_note`, `pair_name`, `avatar`, `gallery_photo`) besides adding `answer`; as written on the branch it would have dropped them. None of them is on production. The `five-foxes-test` copy ran the old numbers: rebuild it from production rather than migrating it again. The local rehearsal was repeated after the merge (fresh database, `0000`–`0035`, the whole web suite against it); the run on a copy of production with Postgres 18 is still to do.
+
 Marketplace plan, Task 2 (lane S). One migration.
 
 - **Change:** six new, empty tables, two functions and one extension. Nothing existing is altered.

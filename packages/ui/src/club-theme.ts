@@ -14,6 +14,12 @@ export type ResolvedClubTheme = {
   /** Which artwork set (rank art and so on) the club uses. */
   artSet: string;
   logoUrl: string | null;
+  /**
+   * The club's cover picture and what it shows in words (set by a club admin in the admin portal, build sheet C3).
+   * Both are absent when the club has none: the app then draws the court-line motif.
+   */
+  coverUrl?: string;
+  coverAlt?: string;
   light: Theme & ThemeExtras;
   dark: Theme & ThemeExtras;
   /** The files for the club's own font families (none: the families fall back to the next in their stacks). */
@@ -64,6 +70,16 @@ function safeUrl(v: unknown): string | null {
   return /^https:\/\/[^\s"'<>]+$/.test(v) || /^\/[^/\s"'<>][^\s"'<>]*$/.test(v) ? v : null;
 }
 
+// A club that gave font files but named no stack for a role wears its first family there: the files are no use unused.
+function wearing(tokens: Theme & ThemeExtras, stored: unknown, family: string | undefined): Theme & ThemeExtras {
+  if (!family) return tokens;
+  const out = { ...tokens };
+  for (const token of ["font-display", "font-text"] as const) {
+    if (!isObj(stored) || typeof stored[token] !== "string") out[token] = `'${family}', ${tokens[token]}`;
+  }
+  return out;
+}
+
 /**
  * `stored` is tenants.theme: `{ scheme?, light?, dark?, logoUrl?, artSet?, fonts? }`.
  * - a known `scheme` gives that scheme's tokens;
@@ -75,18 +91,24 @@ export function resolveClubTheme(stored: unknown, slug: string): ResolvedClubThe
   const known = typeof t.scheme === "string" && COLOR_SCHEMES.some((s) => s.id === t.scheme) ? t.scheme : null;
   const imported = isObj(t.light) || isObj(t.dark);
   const logoUrl = safeUrl(t.logoUrl);
+  // A cover needs both its address (https only) and its alt text: a picture with no words is not shown.
+  const coverUrl = typeof t.coverUrl === "string" && /^https:\/\/[^\s"'<>()]+$/.test(t.coverUrl) && t.coverUrl.length <= 500 ? t.coverUrl : null;
+  const coverAlt = typeof t.coverAlt === "string" && t.coverAlt.trim().length >= 3 && t.coverAlt.length <= 140 ? t.coverAlt.trim() : null;
+  const cover = coverUrl && coverAlt ? { coverUrl, coverAlt } : {};
   const artSet = typeof t.artSet === "string" && /^[a-z0-9-]{1,40}$/.test(t.artSet) ? t.artSet : null;
 
   if (!known && !imported && slug === "three-wolves") {
-    return { scheme: null, artSet: artSet ?? "three-wolves", logoUrl: logoUrl ?? "/uploads/Three%20wolves%20logo%20transparent.svg", light: threeWolvesTheme("light"), dark: threeWolvesTheme("dark"), fonts: THREE_WOLVES_FONTS };
+    return { scheme: null, artSet: artSet ?? "three-wolves", logoUrl: logoUrl ?? "/uploads/three-wolves-logo-transparent.svg", ...cover, light: threeWolvesTheme("light"), dark: threeWolvesTheme("dark"), fonts: THREE_WOLVES_FONTS };
   }
   const base = known ?? DEFAULT_SCHEME;
+  const fonts = fontsOf(t.fonts);
   return {
     scheme: imported ? null : base,
     artSet: artSet ?? "luvallplay",
     logoUrl,
-    light: overlay(schemeTheme(base, "light"), t.light),
-    dark: overlay(schemeTheme(base, "dark"), t.dark),
-    fonts: fontsOf(t.fonts),
+    ...cover,
+    light: wearing(overlay(schemeTheme(base, "light"), t.light), t.light, fonts[0]?.family),
+    dark: wearing(overlay(schemeTheme(base, "dark"), t.dark), t.dark, fonts[0]?.family),
+    fonts,
   };
 }

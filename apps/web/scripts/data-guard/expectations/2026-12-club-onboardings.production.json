@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-club-onboardings (production run)",
+  "description": "New clubs set up from the platform console (migration 0036_club_onboardings, production run): one new, empty, platform-wide table, club_onboardings, and its sequence, with the app role's grants; and ten expression indexes on lower(trim(email)), built CONCURRENTLY so the tables keep taking writes, on attendance, bookings, casual_play_profiles, day_requests, donations, jersey_registrations, memberships, player_absences, session_fill_ins and waitlist. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

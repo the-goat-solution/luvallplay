@@ -1,4 +1,5 @@
 import { clubContactEmail, clubEmailLogoPath, clubName, clubPlace, clubShortName } from "./club-brand";
+import { emailStoreLinksHtml, emailStoreLinksText } from "./store-links";
 // The member welcome email (Admin → Players → Welcome emails). Same design
 // as the launch note in docs/release-notes/2026-11-player-accounts-email.html,
 // personalised: first name, a login link with their email filled in, and a
@@ -241,7 +242,7 @@ export function renderWelcomeEmail(input: { to: string; firstName: string; optOu
             <tr>
               <td style="background:#0e2c3f;padding:22px 32px;text-align:center;font-family:'Montserrat',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.7;color:#b4ccd9">
                 ${clubName()} · ${clubPlace()}<br />
-                <a href="${site}" style="color:#e2ae60;text-decoration:none">${siteLabel}</a>
+                <a href="${site}" style="color:#e2ae60;text-decoration:none">${siteLabel}</a>${emailStoreLinksHtml("#e2ae60")}
               </td>
             </tr>
 
@@ -275,6 +276,7 @@ export function renderWelcomeEmail(input: { to: string; firstName: string; optOu
     "",
     "See you on court,",
     `The ${clubShortName()} team`,
+    ...(emailStoreLinksText() ? ["", emailStoreLinksText()] : []),
   ].join("\n");
 
   return { subject: WELCOME_SUBJECT, html, text };

@@ -30,7 +30,10 @@ export const shareSchema = z.object({
         email: z.string().trim().toLowerCase().email().max(200).optional(),
       }),
     )
-    .length(4),
+    // Four players (doubles) or two (singles, one a side).
+    .min(2)
+    .max(4)
+    .refine((a) => a.length !== 3, "two or four players"),
 });
 
 function playedAt(): string {

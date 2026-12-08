@@ -27,7 +27,9 @@ export const CLUB_OWNED_TABLES = [
   "cancellation_feedback",
   "casual_play_profiles",
   "casual_play_sessions",
+  "club_covers", // the cover pictures an admin tried to set, and their check (0049)
   "club_forms",
+  "club_join_requests", // a person asking to join a request-to-join club (0044)
   "club_members",
   "club_plans",
   "club_roles",
@@ -49,15 +51,37 @@ export const CLUB_OWNED_TABLES = [
   "junior_payment_records",
   "junior_safety_checks",
   "junior_profiles",
+  "membership_cash_requests", // a member asking to join or renew paying in cash, until an admin confirms (0051)
   "membership_reminders_sent",
   "memberships",
   "message_threads",
+  "match_result_players", // who played on each side of a recorded game result (0047)
+  "match_results", // a played game's result: entered, validated, disputed or void (0047)
+  "ladder_challenges", // a challenge between two ladder pairs and how it was settled (0061)
+  "ladder_pairs", // two club members registered as a standing pair on the club's ladder (0061)
+  "ladder_pauses", // one holiday pause of a ladder pair, the history behind "twice in 12 months" (0067)
+  "ladder_season_results", // a season's final table: each pair's position and points when it ended (0067)
+  "ladder_seasons", // a club's ended ladder season (0067)
   "messages",
   "mini_game_draws",
   "mini_game_scores",
+  "open_match_players", // who is in an open match, the poster included (0046)
+  "open_matches", // a game a member posted that needs more players (0046)
   "player_absences",
+  "player_blocks", // one player hides another's notes, pair name and photo, in one club (0029)
   "player_photos",
+  "poll_lineup_entries", // a person playing, waiting or withdrawn on a lineup (0042)
+  "poll_lineups", // the lineup built from a poll for one time (0042)
+  "poll_options", // an availability poll's times (0040)
+  "poll_votes", // a member's answer for one time (0040)
+  "polls", // an availability poll (0040)
   "pricing_plans",
+  "rotation_byes", // who sits a round out in a rotating-partner night (0057)
+  "rotation_event_players", // who is playing a rotating-partner night (0057)
+  "rotation_events", // a rotating-partner social night: format, courts, points, status (0057)
+  "rotation_match_players", // who is on each side of a night's match (0057)
+  "rotation_matches", // a match of a round, on a court, with its side scores (0057)
+  "rotation_rounds", // a round of a night: pending, live or done (0057)
   "rr_results",
   "session_alert_state",
   "session_fill_ins",
@@ -87,6 +111,9 @@ export const CLUB_OWNED_TABLES = [
 export const PLATFORM_TABLES = [
   "admin_handoffs", // single-use sign-in handoff for an account
   "auth_codes", // sign-in codes
+  "bug_reports", // a person's own bug or error report from inside the app (platform staff handle it; 0060)
+  "club_onboardings", // a new club being set up from the platform console (club_id once created, not tenant_id)
+  "link_previews", // link previews' cache: public pages' titles by normalised link; names no person, post or club (0064)
   "content_reports", // a report about a profile, post or comment (club_id, not tenant_id; the reporter's words sealed)
   "market_commitments", // a buyer's "I want to buy" on a listing
   "market_contact_reveals", // each time the contact button gave someone an email (insert only)
@@ -98,23 +125,33 @@ export const PLATFORM_TABLES = [
   "moderation_actions", // what a moderator did, by id (insert only)
   "moderation_evidence", // a sealed copy of the content of a child-safety report (insert only)
   "plans", // what Luvallplay offers, per country and sport
+  "notify_channels", // how a person is notified: email and in-app messages (account-wide)
   "platform_admins",
   "player_events", // account events (sign-in, install)
+  "player_identities", // which Apple ID belongs to which account (the refresh token sealed)
   "player_sessions",
+  "player_sport_profiles", // how a person plays, per sport; private to them (0045)
   "push_devices", // a person's phones that asked for notifications (the address sealed)
   "push_prefs", // which kinds of notification a person asked for
   "player_settings", // platform switches (SMS on/off, alert timestamps)
   "players", // the global identity
   "rate_limits", // shared rate-limit counters (hashed keys)
+  "rating_history", // a person's rated weeks per sport and discipline; theirs only (0051)
+  "rating_global_profiles", // a person's opt-in to wider rating boards: a row is "on", no row is "off" (0068)
+  "rating_matches", // the ledger of verified games that count towards ratings (club_id, not tenant_id; 0051)
+  "ratings", // a person's skill rating per sport and discipline, across clubs (0051)
   "schema_runs", // unused since Phase 2; dropped in a later release
   "player_suspensions", // a moderator's decisions about a person; they outlive the account (insert only)
   "sms_sends", // sign-in texts
   "social_club_bans", // a club switches a person off in its own space (club_id, not tenant_id)
+  "social_club_recaps", // a club's weekly recap post, one per club and ISO week (club_id, not tenant_id; 0058)
   "social_comments",
   "social_follows",
   "social_kudos",
+  "social_post_photos", // a post's photos after its first, positions 2 to 6 (the post names the club; 0065)
   "social_posts", // a post in one club's space (club_id); the queries name the club
   "social_profiles", // a person's opt-in social profile, one across clubs
+  "social_tags", // a person tagged in a post or comment (the words name them by public id; 0048)
   "stripe_events", // Stripe events already handled
   "tenants",
   "user_blocks", // one person blocks another (Social and the Marketplace)
@@ -123,6 +160,7 @@ export const PLATFORM_TABLES = [
   "pv_arena_challenges",
   "pv_arena_code_attempts",
   "pv_arena_codes",
+  "pv_arena_match_stats", // 0054: the copy no earlier migration made
   "pv_arena_pair_members",
   "pv_arena_pairs",
   "pv_arena_player_ranks",

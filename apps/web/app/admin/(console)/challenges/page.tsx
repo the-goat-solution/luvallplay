@@ -7,6 +7,10 @@ import { SubmitButton } from "@/components/admin/SubmitButton";
 import { Badge, EmptyState, InfoDisclosure, Notice, PageHeader, Section, Tabs, kit, type BadgeTone } from "@/components/admin/kit";
 import { ARENA_SANDBOX, adminResolve, loadWorld, type AdminOutcome, type ChallengeRow, type World } from "@/lib/arena-db";
 import { LADDER, LEAGUES, rankName } from "@/lib/ranks";
+import { adminText } from "@/lib/admin-lang";
+import type { AdminKey } from "@luvallplay/i18n/admin";
+
+type T = Awaited<ReturnType<typeof adminText>>["t"];
 
 export const dynamic = "force-dynamic";
 
@@ -14,42 +18,38 @@ async function resolve(id: number, outcome: AdminOutcome, tab: string, formData:
   "use server";
   await adminResolve(id, outcome, String(formData.get("reason") ?? ""));
   revalidatePath("/admin/challenges");
-  const label =
-    outcome === "void"
-      ? "Voided: no points for anyone."
-      : outcome === "as_entered"
-        ? "Confirmed as entered."
-        : outcome === "swap"
-          ? "Score swapped. Winner and points updated."
-          : "Winner set. Points updated.";
+  const { t } = await adminText();
+  const label = t(
+    outcome === "void" ? "ch_done_void" : outcome === "as_entered" ? "ch_done_as_entered" : outcome === "swap" ? "ch_done_swap" : "ch_done_winner",
+  );
   redirect(`/admin/challenges?${tab === "disputes" ? "" : `tab=${tab}&`}toast=${encodeURIComponent(label)}`);
 }
 
-const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
-  completed: { label: "Result confirmed", tone: "good" },
-  disputed: { label: "Disputed", tone: "bad" },
-  live: { label: "Being played", tone: "warn" },
-  awaiting: { label: "Score to confirm", tone: "warn" },
-  accepted: { label: "Accepted, not played yet", tone: "default" },
-  open: { label: "Open challenge", tone: "default" },
-  void: { label: "Voided", tone: "default" },
+const STATUS: Record<string, { label: AdminKey; tone: BadgeTone }> = {
+  completed: { label: "ch_st_completed", tone: "good" },
+  disputed: { label: "ch_st_disputed", tone: "bad" },
+  live: { label: "ch_st_live", tone: "warn" },
+  awaiting: { label: "ch_st_awaiting", tone: "warn" },
+  accepted: { label: "ch_st_accepted", tone: "default" },
+  open: { label: "ch_st_open", tone: "default" },
+  void: { label: "ch_st_void", tone: "default" },
 };
 
-function names(world: World, ids: [number, number] | null): string {
+function names(world: World, ids: readonly number[] | null): string {
   if (!ids) return "—";
   return ids.map((id) => world.players.get(id)?.name ?? `#${id}`).join(" & ");
 }
 
-function score(world: World, c: ChallengeRow): string {
-  if (c.retiredBy) return `${names(world, c.retiredBy === "posting" ? c.postingPlayers : c.acceptingPlayers)} retired`;
+function score(world: World, c: ChallengeRow, t: T): string {
+  if (c.retiredBy) return t("ch_retired", { names: names(world, c.retiredBy === "posting" ? c.postingPlayers : c.acceptingPlayers) });
   if (c.scorePosting === null || c.scoreAccepting === null) return "—";
   return `${c.scorePosting}–${c.scoreAccepting}`;
 }
 
 /** The score the other way round, winners first, for the swap confirmation. */
-function swapped(world: World, c: ChallengeRow): string {
+function swapped(world: World, c: ChallengeRow, t: T): string {
   const winners = c.scorePosting! < c.scoreAccepting! ? c.postingPlayers : c.acceptingPlayers;
-  return `${names(world, winners)} win ${Math.max(c.scorePosting!, c.scoreAccepting!)}–${Math.min(c.scorePosting!, c.scoreAccepting!)}`;
+  return t("ch_swapped", { names: names(world, winners), hi: Math.max(c.scorePosting!, c.scoreAccepting!), lo: Math.min(c.scorePosting!, c.scoreAccepting!) });
 }
 
 const canSwap = (c: ChallengeRow) => !c.retiredBy && c.scorePosting !== null && c.scoreAccepting !== null;
@@ -58,12 +58,13 @@ type Tab = "disputes" | "results" | "ladder";
 
 export default async function ChallengesAdminPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab: tabParam } = await searchParams;
+  const { t, lang } = await adminText();
   const tab: Tab = tabParam === "results" || tabParam === "ladder" ? tabParam : "disputes";
   if (!process.env.POSTGRES_URL) {
     return (
       <div className={adminStyles.page}>
-        <PageHeader title="Arena" />
-        <EmptyState>Database is not configured.</EmptyState>
+        <PageHeader title={t("nav_arena")} />
+        <EmptyState>{t("ch_no_db")}</EmptyState>
       </div>
     );
   }
@@ -76,52 +77,55 @@ export default async function ChallengesAdminPage({ searchParams }: { searchPara
   const withPoints = [...world.ranks.entries()].filter(([, r]) => r.wpTotal > 0);
   for (const [, r] of withPoints) counts.set(r.earned, (counts.get(r.earned) ?? 0) + 1);
   const top = withPoints.sort((a, b) => b[1].wpTotal - a[1].wpTotal).slice(0, 25);
-  const tabHref = (t: Tab) => (t === "disputes" ? "/admin/challenges" : `/admin/challenges?tab=${t}`);
+  const tabHref = (k: Tab) => (k === "disputes" ? "/admin/challenges" : `/admin/challenges?tab=${k}`);
+  const points = pointsName(lang);
+  const alpha = alphaName(lang);
+  const silver = silverName(lang);
 
   return (
     <div className={adminStyles.page}>
       <PageHeader
-        title="Arena"
+        title={t("nav_arena")}
         subtitle={
           <>
-            Pairs challenge each other in the Arena (<a href="/profile/arena">Profile → Arena</a>). Settle disputed scores here, swap a score entered the wrong way round, void a result if needed, and see
-            the ladder. Points and ranks update straight away.
+            {t("ch_subtitle_a")}
+            <a href="/profile/arena">{t("ch_profile_arena")}</a>
+            {t("ch_subtitle_b")}
           </>
         }
       />
       {ARENA_SANDBOX && (
         <Notice>
-          <strong>Preview sandbox.</strong> On this preview the Arena uses its own test tables: test pairs and games never reach the real Arena. Play days and
-          round robin results are the real ones (read only).
+          <strong>{t("ch_sandbox_title")}</strong> {t("ch_sandbox_body")}
         </Notice>
       )}
 
       <Tabs
-        label="Arena"
+        label={t("nav_arena")}
         current={tab}
         items={[
-          { key: "disputes", label: "Disputes", href: tabHref("disputes"), count: disputes.length },
-          { key: "results", label: "Results", href: tabHref("results") },
-          { key: "ladder", label: "Ladder", href: tabHref("ladder") },
+          { key: "disputes", label: t("ch_tab_disputes"), href: tabHref("disputes"), count: disputes.length },
+          { key: "results", label: t("ch_tab_results"), href: tabHref("results") },
+          { key: "ladder", label: t("ch_tab_ladder"), href: tabHref("ladder") },
         ]}
       />
 
       {tab === "disputes" &&
         (disputes.length === 0 ? (
-          <EmptyState>No disputed scores. Nothing to settle.</EmptyState>
+          <EmptyState>{t("ch_none_disputes")}</EmptyState>
         ) : (
           disputes.map((c) => {
             const a = names(world, c.postingPlayers);
             const b = names(world, c.acceptingPlayers);
             const hasScore = c.scorePosting !== null || Boolean(c.retiredBy);
             return (
-              <Section key={c.id} title={`${a} vs ${b}`}>
+              <Section key={c.id} title={t("ch_a_vs_b", { a, b })}>
                 <p style={{ margin: "0 0 4px", fontSize: 14 }}>
-                  Score entered: <strong>{score(world, c)}</strong> by {world.players.get(c.enteredBy ?? 0)?.name ?? "someone"}
-                  {c.playedOn ? `, played ${formatNz(c.playedOn)}` : ""}.
+                  {t("ch_score_entered")} <strong>{score(world, c, t)}</strong> {t("ch_entered_by", { name: world.players.get(c.enteredBy ?? 0)?.name ?? t("ch_someone") })}
+                  {c.playedOn ? t("ch_played_on", { date: formatNz(c.playedOn) }) : ""}.
                 </p>
                 <p style={{ margin: "0 0 10px", fontSize: 14 }}>
-                  Disputed by {world.players.get(c.disputedBy ?? 0)?.name ?? "someone"}
+                  {t("ch_disputed_by", { name: world.players.get(c.disputedBy ?? 0)?.name ?? t("ch_someone") })}
                   {c.disputeNote ? (
                     <>
                       : <em>“{c.disputeNote}”</em>
@@ -133,36 +137,36 @@ export default async function ChallengesAdminPage({ searchParams }: { searchPara
                 <div className={kit.rowActions}>
                   {hasScore && (
                     <form action={resolve.bind(null, c.id, "as_entered", "disputes")}>
-                      <SubmitButton className={kit.btn} loadingText="Saving…" confirmMessage={`Keep ${score(world, c)} as the result?`}>
-                        Keep the score as entered
+                      <SubmitButton className={kit.btn} loadingText={t("common_saving")} confirmMessage={t("ch_keep_confirm", { score: score(world, c, t) })}>
+                        {t("ch_keep")}
                       </SubmitButton>
                     </form>
                   )}
                   {canSwap(c) && (
                     <form action={resolve.bind(null, c.id, "swap", "disputes")}>
-                      <SubmitButton className={kit.btnSecondary} loadingText="Swapping…" confirmMessage={`Swap the score? ${swapped(world, c)}.`}>
-                        Swap the score
+                      <SubmitButton className={kit.btnSecondary} loadingText={t("ch_swapping")} confirmMessage={t("ch_swap_confirm", { what: swapped(world, c, t) })}>
+                        {t("ch_swap")}
                       </SubmitButton>
                     </form>
                   )}
                   <form action={resolve.bind(null, c.id, "posting", "disputes")}>
-                    <SubmitButton className={kit.btnSecondary} loadingText="Saving…" confirmMessage={`Make ${a} the winners?`}>
-                      {a} won
+                    <SubmitButton className={kit.btnSecondary} loadingText={t("common_saving")} confirmMessage={t("ch_make_winners", { name: a })}>
+                      {t("ch_won", { name: a })}
                     </SubmitButton>
                   </form>
                   <form action={resolve.bind(null, c.id, "accepting", "disputes")}>
-                    <SubmitButton className={kit.btnSecondary} loadingText="Saving…" confirmMessage={`Make ${b} the winners?`}>
-                      {b} won
+                    <SubmitButton className={kit.btnSecondary} loadingText={t("common_saving")} confirmMessage={t("ch_make_winners", { name: b })}>
+                      {t("ch_won", { name: b })}
                     </SubmitButton>
                   </form>
                 </div>
                 <form action={resolve.bind(null, c.id, "void", "disputes")} className={kit.toolbar} style={{ marginTop: 12, marginBottom: 0 }}>
                   <label className={kit.field} style={{ flex: "1 1 260px" }}>
-                    Or void the match (no points for anyone): why?
-                    <input name="reason" required placeholder="e.g. couldn't agree on the score" className={kit.input} />
+                    {t("ch_void_why")}
+                    <input name="reason" required placeholder={t("ch_void_ph")} className={kit.input} />
                   </label>
-                  <SubmitButton className={kit.btnDanger} loadingText="Voiding…" confirmMessage="Void this match? Nobody gets points for it.">
-                    Void match
+                  <SubmitButton className={kit.btnDanger} loadingText={t("ch_voiding")} confirmMessage={t("ch_void_match_confirm")}>
+                    {t("ch_void_match")}
                   </SubmitButton>
                 </form>
               </Section>
@@ -172,38 +176,38 @@ export default async function ChallengesAdminPage({ searchParams }: { searchPara
 
       {tab === "results" &&
         (recent.length === 0 ? (
-          <EmptyState>No challenges played yet.</EmptyState>
+          <EmptyState>{t("ch_none_results")}</EmptyState>
         ) : (
           <div className={kit.tableWrap}>
             <table className={kit.table}>
-              <caption className={kit.srOnly}>Recent challenges</caption>
+              <caption className={kit.srOnly}>{t("ch_recent")}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Posted</th>
-                  <th scope="col">Pairs</th>
-                  <th scope="col">Score</th>
-                  <th scope="col">Status</th>
+                  <th scope="col">{t("ch_col_posted")}</th>
+                  <th scope="col">{t("ch_col_pairs")}</th>
+                  <th scope="col">{t("ch_col_score")}</th>
+                  <th scope="col">{t("ch_col_status")}</th>
                   <th scope="col">
-                    <span className={kit.srOnly}>Actions</span>
+                    <span className={kit.srOnly}>{t("fin_col_actions")}</span>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {recent.map((c) => {
-                  const st = STATUS[c.status] ?? { label: c.status, tone: "default" as BadgeTone };
+                  const st = STATUS[c.status] ? { label: t(STATUS[c.status].label), tone: STATUS[c.status].tone } : { label: c.status, tone: "default" as BadgeTone };
                   return (
                     <tr key={c.id}>
-                      <td data-label="Posted" style={{ whiteSpace: "nowrap" }}>
+                      <td data-label={t("ch_col_posted")} style={{ whiteSpace: "nowrap" }}>
                         {formatNz(c.postedAt, true)}
                       </td>
-                      <td data-label="Pairs">
-                        {names(world, c.postingPlayers)} <span className={kit.muted}>vs</span> {names(world, c.acceptingPlayers)}
+                      <td data-label={t("ch_col_pairs")}>
+                        {names(world, c.postingPlayers)} <span className={kit.muted}>{t("ch_vs")}</span> {names(world, c.acceptingPlayers)}
                       </td>
-                      <td data-label="Score">
-                        {score(world, c)}
-                        {c.autoConfirmed ? <span className={kit.sub}>confirmed automatically</span> : null}
+                      <td data-label={t("ch_col_score")}>
+                        {score(world, c, t)}
+                        {c.autoConfirmed ? <span className={kit.sub}>{t("ch_auto")}</span> : null}
                       </td>
-                      <td data-label="Status">
+                      <td data-label={t("ch_col_status")}>
                         <div>
                           <Badge tone={st.tone}>{st.label}</Badge>
                           {c.voidReason ? <span className={kit.sub}>{c.voidReason}</span> : null}
@@ -216,17 +220,17 @@ export default async function ChallengesAdminPage({ searchParams }: { searchPara
                               <form action={resolve.bind(null, c.id, "swap", "results")}>
                                 <SubmitButton
                                   className={kit.btnSecondary}
-                                  loadingText="Swapping…"
-                                  confirmMessage={`Swap the score? ${swapped(world, c)}. Points and ranks update.`}
+                                  loadingText={t("ch_swapping")}
+                                  confirmMessage={t("ch_swap_confirm2", { what: swapped(world, c, t) })}
                                 >
-                                  Swap score
+                                  {t("ch_swap_short")}
                                 </SubmitButton>
                               </form>
                             )}
                             <form action={resolve.bind(null, c.id, "void", "results")}>
                               <input type="hidden" name="reason" value="Voided by an admin" />
-                              <SubmitButton className={kit.btnDanger} loadingText="Voiding…" confirmMessage="Void this result? Both pairs lose the points it gave.">
-                                Void
+                              <SubmitButton className={kit.btnDanger} loadingText={t("ch_voiding")} confirmMessage={t("ch_void_result_confirm")}>
+                                {t("ch_void")}
                               </SubmitButton>
                             </form>
                           </div>
@@ -242,12 +246,12 @@ export default async function ChallengesAdminPage({ searchParams }: { searchPara
 
       {tab === "ladder" && (
         <>
-          <InfoDisclosure summary={`How ${pointsName()} and ranks work`}>
-            <p>Players earn {pointsName()} (WP): 1 per play day, 2 per round robin win, and 2 per challenge win plus bonuses. Their points set their rank.</p>
-            <p>Seats go by {pointsName()} in the last 90 days: the top player is the {alphaName()}, and each of the next three is a {silverName()}.</p>
-            <p>The top ranks need regular play: without enough points in the last 60 days the rank &ldquo;tarnishes&rdquo; and slips one rank per 30 days (never below the start of its league). Points are never taken away, so playing again restores it.</p>
+          <InfoDisclosure summary={t("ch_how", { points })}>
+            <p>{t("ch_how_1", { points })}</p>
+            <p>{t("ch_how_2", { points, alpha, silver })}</p>
+            <p>{t("ch_how_3")}</p>
           </InfoDisclosure>
-          <Section title={`Players per rank (${withPoints.length} with points)`}>
+          <Section title={t("ch_per_rank", { n: withPoints.length })}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 6, fontSize: 13 }}>
               {LADDER.map((r) => (
                 <div
@@ -255,26 +259,26 @@ export default async function ChallengesAdminPage({ searchParams }: { searchPara
                   style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 10px", borderRadius: 8, background: counts.get(r.index) ? "#eef4f8" : "#fafafa" }}
                 >
                   <span>
-                    <span className={kit.muted}>{LEAGUES[r.league].en} · </span>
-                    {rankName(r, "en")} <span className={kit.muted}>({r.wp} WP)</span>
+                    <span className={kit.muted}>{LEAGUES[r.league][lang]} · </span>
+                    {rankName(r, lang)} <span className={kit.muted}>({r.wp} WP)</span>
                   </span>
                   <strong>{counts.get(r.index) ?? 0}</strong>
                 </div>
               ))}
             </div>
           </Section>
-          <Section title={`Top 25 by ${pointsName()}`}>
+          <Section title={t("ch_top", { points })}>
             {top.length === 0 ? (
-              <EmptyState>Nobody has {pointsName()} yet.</EmptyState>
+              <EmptyState>{t("ch_nobody", { points })}</EmptyState>
             ) : (
               <ol style={{ fontSize: 14, margin: 0, paddingLeft: 22, lineHeight: 1.7 }}>
                 {top.map(([id, r]) => (
                   <li key={id}>
-                    {world.players.get(id)?.name}: <strong>{r.wpTotal} WP</strong>, {rankName(LADDER[r.earned], "en")}
-                    {r.seat ? ` · ${r.seat === "alpha" ? alphaName() : silverName()}` : ""}
-                    {r.tarnishing ? " · tarnishing" : ""}
+                    {world.players.get(id)?.name}: <strong>{r.wpTotal} WP</strong>, {rankName(LADDER[r.earned], lang)}
+                    {r.seat ? ` · ${r.seat === "alpha" ? alpha : silver}` : ""}
+                    {r.tarnishing ? ` · ${t("ch_tarnishing")}` : ""}
                     <span className={kit.sub}>
-                      play days {r.wpPlayDays} · round robin {r.wpRoundRobin} · challenges {r.wpChallenges + r.wpBonuses}
+                      {t("ch_split", { a: r.wpPlayDays, b: r.wpRoundRobin, c: r.wpChallenges + r.wpBonuses })}
                     </span>
                   </li>
                 ))}

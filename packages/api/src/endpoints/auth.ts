@@ -33,6 +33,12 @@ export const authEndpoints = defineEndpoints("auth", {
     response: S.signInMethodsResponse,
     rateLimit: { limit: 60, windowMs: MIN },
   },
+  // The oldest store app version that may run, and the newest one, per store (the update nudge and the update gate).
+  "auth.appVersions": {
+    method: "GET", path: "/auth/app-versions", auth: "public", scope: "account",
+    response: S.appVersionPolicyResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
   "auth.apple": {
     method: "POST", path: "/auth/apple", auth: "public", scope: "account",
     body: S.appleSignInRequest, response: S.sessionCreatedResponse,

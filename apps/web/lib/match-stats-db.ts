@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ArenaError, T, loadWorld, type World } from "./arena-db";
 
 // Match Analyzer stats saved against an Arena challenge. One of the game's
-// four players films it with Wolf Vision (/profile/wolf-vision), tags the
+// players (four in doubles, two in singles) films it with Wolf Vision (/profile/wolf-vision), tags the
 // players and taps the hits; the totals land here. The video stays on their
 // phone: only these numbers are stored.
 //
@@ -14,10 +14,14 @@ import { ArenaError, T, loadWorld, type World } from "./arena-db";
 
 /** A player in the analyzer's order: posting pair first, then the accepting pair. */
 export type MatchPlayer = { id: number; name: string; avatarUrl?: string | null };
+/** A side: a pair in doubles, one player in singles. */
+export type MatchTeam = { name: string; players: [MatchPlayer, MatchPlayer] | [MatchPlayer] };
 export type MatchSetup = {
   challengeId: number;
   status: string;
-  teams: [{ name: string; players: [MatchPlayer, MatchPlayer] }, { name: string; players: [MatchPlayer, MatchPlayer] }];
+  /** What is being played: the tracker picks its mode from this (and the teams' sizes agree with it). */
+  format: "doubles" | "singles";
+  teams: [MatchTeam, MatchTeam];
   score: { posting: number | null; accepting: number | null } | null;
 };
 
@@ -36,7 +40,8 @@ export const saveStatsSchema = z.object({
   longestRally: z.number().int().min(0).max(1000),
   avgRallyShots: z.number().min(0).max(1000),
   fastestShotKmh: z.number().min(0).max(500).nullable(),
-  players: z.array(playerStats).length(4),
+  /** Four players (posting pair, then accepting pair) in doubles; two (posting, accepting) in singles. */
+  players: z.array(playerStats).min(2).max(4),
   /** Automatic tracking details (Wolf Vision): quality and how hits were found. */
   auto: z
     .object({
@@ -66,18 +71,27 @@ const RECORDABLE = new Set(["live", "awaiting", "disputed", "completed"]);
 
 function setupFrom(world: World, challengeId: number): MatchSetup {
   const c = world.challenges.find((x) => x.id === challengeId);
-  if (!c || !c.acceptingPlayers || !c.acceptingPair) throw new ArenaError("not_found");
+  if (!c || !c.acceptingPlayers) throw new ArenaError("not_found");
   const player = (id: number): MatchPlayer => ({ id, name: world.players.get(id)?.name ?? "Wolf", avatarUrl: world.players.get(id)?.avatarUrl ?? null });
-  const pairName = (pairId: number, ids: [number, number]) =>
+  const score = c.scorePosting != null || c.scoreAccepting != null ? { posting: c.scorePosting, accepting: c.scoreAccepting } : null;
+  if (c.format === "singles") {
+    // One player a side (the challenge row keeps p2 = p1; postingPlayers/acceptingPlayers already hold one id each).
+    const side = (id: number) => ({ name: player(id).name, players: [player(id)] as [MatchPlayer] });
+    return { challengeId: c.id, status: c.status, format: "singles", teams: [side(c.postingPlayers[0]), side(c.acceptingPlayers[0])], score };
+  }
+  // Doubles: two teams of two.
+  if (!c.acceptingPair || c.postingPair === null) throw new ArenaError("not_found");
+  const pairName = (pairId: number, ids: readonly number[]) =>
     world.pairs.get(pairId)?.name || ids.map((id) => world.players.get(id)?.firstName ?? "Wolf").join(" & ");
   return {
     challengeId: c.id,
     status: c.status,
+    format: "doubles",
     teams: [
       { name: pairName(c.postingPair, c.postingPlayers), players: [player(c.postingPlayers[0]), player(c.postingPlayers[1])] },
       { name: pairName(c.acceptingPair, c.acceptingPlayers), players: [player(c.acceptingPlayers[0]), player(c.acceptingPlayers[1])] },
     ],
-    score: c.scorePosting != null || c.scoreAccepting != null ? { posting: c.scorePosting, accepting: c.scoreAccepting } : null,
+    score,
   };
 }
 
@@ -96,12 +110,12 @@ export async function saveMatchStats(recorder: { id: number }, input: SaveStatsI
   const world = await loadWorld({ skipSync: true });
   const c = world.challenges.find((x) => x.id === input.challengeId);
   if (!c || !c.acceptingPlayers) throw new ArenaError("not_found");
-  // The four players of this game, in analyzer order; the recorder is one of them.
+  // The players of this game, in analyzer order (four in doubles, two in singles); the recorder is one of them.
   const expected = [...c.postingPlayers, ...c.acceptingPlayers];
   if (!expected.includes(recorder.id)) throw new ArenaError("not_your_game");
   if (!RECORDABLE.has(c.status)) throw new ArenaError("not_recordable");
   if (!c.checkedInAt || Date.now() - Date.parse(c.checkedInAt) > RECORD_WINDOW_HOURS * 3_600_000) throw new ArenaError("too_late");
-  if (input.players.some((p, i) => p.playerId !== expected[i])) throw new ArenaError("wrong_players");
+  if (input.players.length !== expected.length || input.players.some((p, i) => p.playerId !== expected[i])) throw new ArenaError("wrong_players");
 
   const saved: SavedMatchStats = {
     ...input,

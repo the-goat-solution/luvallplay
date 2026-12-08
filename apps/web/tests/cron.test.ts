@@ -82,3 +82,20 @@ test("a module switched off stops its own jobs and no other module's (audit H2)"
   const reminders = fs.readFileSync(path.join(root, "app/api/cron/membership-reminders/route.ts"), "utf8");
   assert.doesNotMatch(reminders, /retryWebhookDeliveries|runShopDailyUpkeep|recordRosterAttendance/);
 });
+
+test("the reminders job reminds people before it talks to Stripe", () => {
+  // The Stripe sync takes as long as the club is big and the function stops
+  // after 60 seconds: run first, a slow sync meant nobody was reminded.
+  const source = fs.readFileSync(path.join(root, "app/api/cron/membership-reminders/route.ts"), "utf8");
+  const at = (call: string) => {
+    const i = source.indexOf(call);
+    assert.ok(i > 0, `${call} is called`);
+    assert.equal(source.indexOf(call, i + 1), -1, `${call} is called once`);
+    return i;
+  };
+  const stripeWork = Math.min(at("await syncMembershipsWithStripe()"), at("await auditMembershipStatuses()"));
+  for (const send of ["await sendRenewalReminders()", "await playDayReminders()"]) assert.ok(at(send) < stripeWork, `${send} comes before the Stripe sync and the status audit`);
+  // The play-day emails are sent inside playDayReminders, nowhere after it.
+  const body = source.slice(source.indexOf("const playDayReminders = async"), at("await playDayReminders()"));
+  for (const send of ["sendMembershipReminderEmail(", "sendCasualBookingReminderEmail("]) assert.ok(body.includes(send), send);
+});

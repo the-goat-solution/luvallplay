@@ -105,3 +105,22 @@ test("brand colours are valid hex in both themes", () => {
     for (const theme of luvallplay.themes) assert.match(v[theme], /^#[0-9a-f]{6}$/i, name);
   }
 });
+
+test("D0.9: the app's tokens carry the brand's values, not their own (on-primary, on-rally-coral, court-line)", () => {
+  const C = luvallplay.color;
+  for (const mode of luvallplay.themes) {
+    // The default scheme's text on its primary is the brand's on-court-green, and it passes AA on the primary it sits on.
+    const t = schemeTheme("court-green", mode);
+    assert.equal(t["on-primary"], C["on-court-green"][mode], `on-primary (${mode})`);
+    assert.ok(ratio(t["on-primary"], t.primary) >= 4.5, `on-primary on primary (${mode})`);
+  }
+  // The two brand names with no semantic token live in system.css, with the brand's own values in both themes.
+  const system = read("../../../packages/ui/src/system.css");
+  const decl = (name: string) => system.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6});`))?.[1];
+  assert.equal(decl("on-brand-heart"), C["on-rally-coral"].light);
+  assert.equal(C["on-rally-coral"].light, C["on-rally-coral"].dark);
+  assert.equal(decl("court-line"), C["court-line"].light);
+  assert.equal(C["court-line"].light, C["court-line"].dark);
+  assert.equal(decl("brand-heart"), C["rally-coral"].light);
+  assert.ok(ratio(C["on-rally-coral"].light, C["rally-coral"].light) >= 4.5, "text on the heart");
+});

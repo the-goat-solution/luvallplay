@@ -2,7 +2,9 @@
 
 // Wolf Vision labelling tool. Load a match video, play it slowly, and press
 // 1–4 at the moment of each hit (who hit it, as the camera sees them:
-// 1 near-left, 2 near-right, 3 far-left, 4 far-right). R starts a new rally,
+// 1 near-left, 2 near-right, 3 far-left, 4 far-right; singles: 1 near, 2 far).
+// A video has no challenge to say which game it is, so the game (doubles or
+// singles) is chosen here and saved with the labels. R starts a new rally,
 // Backspace removes the last hit, ←/→ step a frame, Shift+←/→ half a second,
 // Space plays/pauses. Labels are saved to the labelling set (signed in) and
 // can be downloaded as JSON for offline training.
@@ -11,13 +13,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import s from "./analyzer.module.css";
 
 type LabelHit = { t: number; player: number; rally: number };
-const SLOTS = ["Near left", "Near right", "Far left", "Far right"];
-const COLORS = ["#ff6b57", "#ffb4a6", "#2fd4b5", "#a4f2e2"];
+type Game = "doubles" | "singles";
+const SLOTS: Record<Game, string[]> = { doubles: ["Near left", "Near right", "Far left", "Far right"], singles: ["Near", "Far"] };
+const COLORS: Record<Game, string[]> = { doubles: ["#ff6b57", "#ffb4a6", "#2fd4b5", "#a4f2e2"], singles: ["#ff6b57", "#2fd4b5"] };
 
 export function LabelTool() {
   const { transport, links, visionName } = useVisionHost();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [name, setName] = useState<string | null>(null);
+  const [game, setGame] = useState<Game>("doubles");
   const [hits, setHits] = useState<LabelHit[]>([]);
   const [rally, setRally] = useState(0);
   const [rate, setRate] = useState(0.5);
@@ -51,7 +55,7 @@ export function LabelTool() {
     const onKey = (e: KeyboardEvent) => {
       const v = videoRef.current;
       if (!v || !name || (e.target as HTMLElement)?.tagName === "INPUT") return;
-      if (["1", "2", "3", "4"].includes(e.key)) mark(Number(e.key) - 1);
+      if (["1", "2", "3", "4"].slice(0, SLOTS[game].length).includes(e.key)) mark(Number(e.key) - 1);
       else if (e.key === "r" || e.key === "R") setRally((r) => r + 1);
       else if (e.key === "Backspace") setHits((h) => h.slice(0, -1));
       else if (e.key === " ") {
@@ -67,7 +71,7 @@ export function LabelTool() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mark, name]);
+  }, [mark, name, game]);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.playbackRate = rate;
@@ -83,7 +87,7 @@ export function LabelTool() {
     if (videoRef.current) videoRef.current.src = urlRef.current;
   };
 
-  const payload = () => ({ videoName: name ?? "video", duration: videoRef.current?.duration ?? 0, hits });
+  const payload = () => ({ videoName: name ?? "video", duration: videoRef.current?.duration ?? 0, mode: game, hits });
 
   const save = async () => {
     setStatus("Saving…");
@@ -117,9 +121,23 @@ export function LabelTool() {
         <section className={s.card}>
           <span className={s.aiBadge}>✦ Trains the AI-enhanced tracker</span>
           <p>
-            Play the match slowly and press <b>1–4</b> the moment each player hits the shuttle (1 near left, 2 near right, 3 far left, 4 far right, as the camera sees
-            them). <b>R</b> new rally · <b>Backspace</b> undo · <b>←/→</b> one frame · <b>Shift+←/→</b> half a second · <b>Space</b> play/pause.
+            Play the match slowly and press <b>{game === "singles" ? "1–2" : "1–4"}</b> the moment each player hits the shuttle (
+            {game === "singles" ? "1 near, 2 far" : "1 near left, 2 near right, 3 far left, 4 far right, as the camera sees them"}). <b>R</b> new rally · <b>Backspace</b> undo · <b>←/→</b> one frame · <b>Shift+←/→</b> half a second · <b>Space</b> play/pause.
           </p>
+          <div className={s.seg} role="group" aria-label="Game">
+            {(["doubles", "singles"] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                aria-pressed={game === g}
+                disabled={hits.length > 0 && game !== g}
+                onClick={() => setGame(g)}
+                data-testid={`label-game-${g}`}
+              >
+                {g === "doubles" ? "Doubles" : "Singles"}
+              </button>
+            ))}
+          </div>
           <input type="file" accept="video/*" data-testid="label-file" onChange={(e) => e.target.files?.[0] && open(e.target.files[0])} />
         </section>
         <div className={s.stage} hidden={!name}>
@@ -128,8 +146,8 @@ export function LabelTool() {
         {name ? (
           <section className={s.card}>
             <div className={s.row}>
-              {SLOTS.map((label, i) => (
-                <button key={label} type="button" className={s.btnGhost} onClick={() => mark(i)} style={{ borderColor: COLORS[i] }} data-testid={`label-${i + 1}`}>
+              {SLOTS[game].map((label, i) => (
+                <button key={label} type="button" className={s.btnGhost} onClick={() => mark(i)} style={{ borderColor: COLORS[game][i] }} data-testid={`label-${i + 1}`}>
                   {i + 1} · {label}
                 </button>
               ))}
@@ -153,7 +171,7 @@ export function LabelTool() {
             <ol className={s.hint} style={{ maxHeight: 200, overflow: "auto" }}>
               {hits.map((h, i) => (
                 <li key={`${h.t}-${i}`}>
-                  {h.t.toFixed(2)} s · rally {h.rally + 1} · <span style={{ color: COLORS[h.player] }}>{SLOTS[h.player]}</span>
+                  {h.t.toFixed(2)} s · rally {h.rally + 1} · <span style={{ color: COLORS[game][h.player] }}>{SLOTS[game][h.player]}</span>
                 </li>
               ))}
             </ol>

@@ -5,7 +5,7 @@ import type { Messages } from "./format.ts";
 
 const en = {
   // Sign-in
-  login_title: "Sign in to Three Wolves",
+  login_title: "Sign in to {clubName}",
   login_sub: "No password needed. We'll send you a 6-digit code.",
   login_email: "Email",
   login_phone: "Mobile number",
@@ -42,7 +42,7 @@ const en = {
   login_back_home: "Back to the website",
   login_secure_note: "Signing in keeps you signed in on this device for 90 days.",
 
-  details_title: "Welcome to Three Wolves",
+  details_title: "Welcome to {clubName}",
   details_sub: "Tell us your name so the club knows who you are.",
   first_name: "First name",
   last_name: "Last name",
@@ -80,6 +80,11 @@ const en = {
   av_bad_photo: "That photo couldn't be read. Try a JPG or PNG.",
   av_not_configured: "Picture uploads aren't switched on yet. Please tell an admin.",
   back_to_site: "Club site",
+  app_banner_title: "{clubName} is moving to the Luvallplay app",
+  app_banner_line: "Everything here is in the app too. You stay signed in.",
+  app_banner_open: "Open in the app",
+  app_banner_dismiss: "Not today",
+  app_banner_stores: "Get the app",
   match_waiting: "Your challenge is on · open the Arena",
   app_title: "My Three Wolves",
   member_since: "Member since {date}",
@@ -116,7 +121,7 @@ const en = {
   acc_leaderboard_hint: "Your display name, play days and round robin points appear on the public leaderboard.",
   acc_download: "Download my data",
   acc_delete: "Delete my account",
-  acc_delete_confirm: "Delete your account? You'll be signed out everywhere. Payment records stay with the club as the law requires.",
+  acc_delete_confirm: "Delete your account? You'll be signed out everywhere. Payment records stay with the club as the law requires. A membership that renews automatically keeps renewing until you or your club cancel it, so cancel it first under Membership.",
   acc_delete_type: "Type DELETE to confirm",
   acc_devices: "Signed-in devices",
   acc_devices_hint: "Lost a phone? Sign out everywhere, then sign in again here.",
@@ -492,7 +497,7 @@ const en = {
 export type ProfileKey = keyof typeof en;
 
 const vi: Messages<ProfileKey> = {
-  login_title: "Đăng nhập Three Wolves",
+  login_title: "Đăng nhập {clubName}",
   login_sub: "Không cần mật khẩu. Chúng tôi sẽ gửi cho bạn mã 6 số.",
   login_email: "Email",
   login_phone: "Số điện thoại",
@@ -529,7 +534,7 @@ const vi: Messages<ProfileKey> = {
   login_back_home: "Về trang web",
   login_secure_note: "Bạn sẽ được giữ đăng nhập trên thiết bị này trong 90 ngày.",
 
-  details_title: "Chào mừng đến Three Wolves",
+  details_title: "Chào mừng đến {clubName}",
   details_sub: "Cho CLB biết tên của bạn nhé.",
   first_name: "Tên",
   last_name: "Họ",
@@ -566,6 +571,11 @@ const vi: Messages<ProfileKey> = {
   av_bad_photo: "Không đọc được ảnh này. Hãy thử JPG hoặc PNG.",
   av_not_configured: "Chức năng tải ảnh chưa được bật. Vui lòng báo admin.",
   back_to_site: "Trang CLB",
+  app_banner_title: "{clubName} đang chuyển sang ứng dụng Luvallplay",
+  app_banner_line: "Mọi thứ ở đây đều có trong ứng dụng. Bạn vẫn được đăng nhập.",
+  app_banner_open: "Mở trong ứng dụng",
+  app_banner_dismiss: "Để sau",
+  app_banner_stores: "Tải ứng dụng",
   match_waiting: "Trận thách đấu đang chờ · mở Đấu Trường",
   app_title: "Three Wolves của tôi",
   member_since: "Thành viên từ {date}",
@@ -600,7 +610,7 @@ const vi: Messages<ProfileKey> = {
   acc_leaderboard_hint: "Tên hiển thị, số buổi chơi và điểm vòng tròn của bạn sẽ xuất hiện trên bảng xếp hạng công khai.",
   acc_download: "Tải dữ liệu của tôi",
   acc_delete: "Xoá tài khoản",
-  acc_delete_confirm: "Xoá tài khoản? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Hồ sơ thanh toán vẫn được CLB lưu theo quy định pháp luật.",
+  acc_delete_confirm: "Xoá tài khoản? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Hồ sơ thanh toán vẫn được CLB lưu theo quy định pháp luật. Gói thành viên tự động gia hạn sẽ tiếp tục gia hạn cho đến khi bạn hoặc CLB huỷ, nên hãy huỷ trước trong mục Thành viên.",
   acc_delete_type: "Gõ DELETE để xác nhận",
   acc_devices: "Thiết bị đã đăng nhập",
   acc_devices_hint: "Mất điện thoại? Đăng xuất khỏi mọi nơi rồi đăng nhập lại tại đây.",

@@ -38,10 +38,16 @@ export function readAcknowledgement(settings: unknown): SafeguardingAcknowledgem
 // previews.
 // Nothing else switches these on: not a role, not the club's own settings.
 
-export type PilotModule = "social" | "marketplace";
+// Availability polls (item 1.3) are a club module piloted the same way:
+// POLLS_PILOT_TENANTS / POLLS_AVAILABILITY. So are skill ratings (item 2.1):
+// RATINGS_PILOT_TENANTS / RATINGS_AVAILABILITY.
+
+export type PilotModule = "social" | "marketplace" | "polls" | "ratings";
 const PILOT_SETTINGS: Record<PilotModule, { list: string; availability: string }> = {
   social: { list: "SOCIAL_PILOT_TENANTS", availability: "SOCIAL_AVAILABILITY" },
   marketplace: { list: "MARKET_PILOT_TENANTS", availability: "MARKET_AVAILABILITY" },
+  polls: { list: "POLLS_PILOT_TENANTS", availability: "POLLS_AVAILABILITY" },
+  ratings: { list: "RATINGS_PILOT_TENANTS", availability: "RATINGS_AVAILABILITY" },
 };
 
 /**
@@ -105,14 +111,14 @@ export function pilotModuleOn(id: PilotModule, clubId: number | null | undefined
  * own guard says so; a row that merely says `enabled` isn't enough.
  * Juniors: the deployment offers it AND an owner's acknowledgement is stored.
  * Forms & waivers (hidden with it): the deployment offers Juniors.
- * Social, Marketplace: the club is in the pilot list (or, outside
+ * Social, Marketplace, Availability polls, Skill ratings: the club is in the pilot list (or, outside
  * production, the availability setting opens it). `clubId` is the club asked
  * about (tenants.id).
  * Moderation (the queue both share): when either of those two is.
  * Any other hidden module: never.
  */
 export function hiddenModuleOn(id: string, settings: unknown, env: Env = process.env, clubId?: number | null): boolean {
-  if (id === "social" || id === "marketplace") return pilotModuleOn(id, clubId, env);
+  if (id === "social" || id === "marketplace" || id === "polls" || id === "ratings") return pilotModuleOn(id, clubId, env);
   if (id === "moderation") return pilotModuleOn("social", clubId, env) || pilotModuleOn("marketplace", clubId, env);
   if (id !== "juniors" && id !== "forms-waivers") return false;
   if (juniorsAvailability(env) === "hidden") return false;

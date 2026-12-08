@@ -44,6 +44,9 @@ for sid,name,desc,p,a in SCHEMES:
         else:
             while cr(INK, pd) < 4.5 and t < 1: t += 0.02; pd = mix(p, WHITE, t)
     on_pd = WHITE if cr(WHITE,pd)>=4.5 else INK
+    # Luvallplay's own scheme wears the brand's on-court-green (tokens.json), Shuttle White, not pure white:
+    # 6.21:1 on the light primary and 4.76:1 on the dark one, both above AA (D0.9).
+    if sid == "court-green": on_p = on_pd = LIGHT_BG
     on_a = INK
     checks={"on-primary/primary":cr(on_p,p),"primary/light-bg":cr(p,LIGHT_BG),"on-primary-dark/primary-dark":cr(on_pd,pd),
             "primary-dark/dark-grounds":worst(pd,(DARK_BG,DARK_RAISED)),"ink/accent":cr(on_a,a),"accent/dark-grounds":worst(a,(DARK_BG,DARK_RAISED)),"primary-text-link/light-grounds":worst(p,(LIGHT_BG,LIGHT_RAISED))}

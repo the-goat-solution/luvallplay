@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { ImageResponse } from "next/og";
 import { getContent } from "@/lib/content";
-import { LANGS, type Lang } from "@/lib/types";
+import { pick, LANGS, type Lang } from "@/lib/types";
 
 export const alt = "Luvallplay. Love all, play.";
 export const size = { width: 1200, height: 630 };
@@ -14,7 +14,10 @@ const font = (file: string) => readFile(`${process.cwd()}/public/fonts/${file}`)
 
 // The social preview, one per language: Court Green, court lines, the mark.
 export default async function Image({ params }: { params: Promise<{ lang: string }> }) {
-  const lang = (await params).lang as Lang;
+  const requested = (await params).lang as Lang;
+  // The card's faces (Barlow Condensed, Be Vietnam Pro) have no Chinese characters, and no CJK web font is allowed:
+  // the Chinese card carries the English words until a system-font-free solution exists.
+  const lang: Lang = requested === "zh" ? "en" : requested;
   const { home } = await getContent();
   const [d1, d2, t1, t2, mark] = await Promise.all([
     font("barlow-condensed-latin-700-normal.woff"),
@@ -32,11 +35,11 @@ export default async function Image({ params }: { params: Promise<{ lang: string
         <img src={logo} alt="" width={364} height={70} />
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ display: "flex", fontFamily: "Display", fontSize: lang === "vi" ? 92 : 120, lineHeight: 1, fontWeight: 700 }}>
-            {`${home.hero.title[lang]} ${home.hero.titleAccent[lang]}`}
+            {`${pick(home.hero.title, lang)} ${pick(home.hero.titleAccent, lang)}`}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 20, fontFamily: "Text", fontSize: 30 }}>
             <span style={{ background: "#d4f23c", color: "#0b1b2b", padding: "8px 22px", borderRadius: 999, display: "flex" }}>Love all, play.</span>
-            <span style={{ display: "flex" }}>{home.sports.intro[lang].split(". ")[0]}.</span>
+            <span style={{ display: "flex" }}>{pick(home.sports.intro, lang).split(". ")[0]}.</span>
           </div>
         </div>
       </div>

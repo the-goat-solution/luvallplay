@@ -89,7 +89,7 @@ export default function VisionLabelScreen() {
   const store = () => {
     setStatus({ ok: true, text: t("label_saving") });
     save.mutate(payload(), {
-      onSuccess: () => setStatus({ ok: true, text: t("label_saved", { n: hits.length }) }),
+      onSuccess: () => setStatus({ ok: true, text: hits.length === 1 ? t("label_saved_one") : t("label_saved", { n: hits.length }) }),
       onError: () => setStatus({ ok: false, text: t("label_save_failed") }),
     });
   };
@@ -105,7 +105,6 @@ export default function VisionLabelScreen() {
 
   return (
     <div className="screen vision-label" data-screen="vision-label">
-      <Link to="/vision" className="back"><Icon name="chevronLeft" size={20} />{t("nav_vision")}</Link>
       <h1>{t("label_title")}</h1>
       <section className="card stack">
         <span className="tag"><Icon name="sparkles" size={14} />{t("label_badge")}</span>

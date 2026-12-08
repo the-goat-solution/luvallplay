@@ -1,7 +1,9 @@
 // The membership card (what they have) and the join card (the way in), as on
-// the website. Managing or joining opens the Membership screen (/membership).
-// On Home the way in is one line in the status card (JoinLine); the plans
+// the website, in My profile. Managing or joining opens the Membership screen
+// (/membership). On Home the way in is one line in the status card
+// (JoinLine.tsx, its own file so Home doesn't carry these cards); the plans
 // themselves are on /membership.
+import { standingKind } from "./standing.ts";
 import type { Me } from "./data.ts";
 import { dayLabel, money } from "../../lib/format.ts";
 import { Link } from "@tanstack/react-router";
@@ -24,11 +26,12 @@ export function MembershipCard({ m }: { m: Membership }) {
   const { t, locale } = usePlace();
   const id = useId();
   const enter = useEnterClub();
+  const kind = standingKind(m);
   const when =
-    m.status === "upcoming"
+    kind === "starts"
       ? t("mem_starts_on", { date: dayLabel(m.periodStart, locale) })
-      : m.autoRenews
-        ? t("mem_renews_on", { date: dayLabel(m.periodEnd, locale) })
+      : kind === "renews"
+        ? dayLabel(m.periodEnd, locale)
         : t("mem_ends_on", { date: dayLabel(m.periodEnd, locale) });
   return (
     <section className="card stack membership" aria-labelledby={id}>
@@ -36,10 +39,12 @@ export function MembershipCard({ m }: { m: Membership }) {
       <div className="card-head">
         <div className="stack-tight">
           <h2 className="title" id={id}>{t("mem_plan_line", { plan: planName(t, m.plan), day: daysName(t, m.day) })}</h2>
-          <p className="muted small">
-            {m.autoRenews ? t("mem_auto_renews") : t("mem_one_time")}
-            {m.method === "cash" ? ` · ${t("mem_cash")}` : m.method === "bank_transfer" ? ` · ${t("mem_bank_transfer")}` : ""}
-          </p>
+          {(kind === "past_due" || !m.autoRenews || m.method === "cash" || m.method === "bank_transfer") && (
+            <p className="muted small">
+              {kind === "past_due" ? t("mem_past_due_note") : m.autoRenews ? "" : t("mem_one_time")}
+              {m.method === "cash" ? `${m.autoRenews ? "" : " · "}${t("mem_cash")}` : m.method === "bank_transfer" ? `${m.autoRenews ? "" : " · "}${t("mem_bank_transfer")}` : ""}
+            </p>
+          )}
         </div>
         <span className={`status status-${m.status}`}>{t(STATUS[m.status])}</span>
       </div>
@@ -48,10 +53,10 @@ export function MembershipCard({ m }: { m: Membership }) {
           <dt>{t("mem_days_left")}</dt>
           <dd className="stat-value">{m.daysLeft}</dd>
         </div>
-        <div className="stat">
-          <dt>{m.autoRenews ? t("mem_auto_renews") : t("mem_period", { start: dayLabel(m.periodStart, locale), end: dayLabel(m.periodEnd, locale) })}</dt>
+        {kind !== "past_due" && <div className="stat">
+          <dt>{kind === "renews" ? t("mem_renews") : t("mem_period", { start: dayLabel(m.periodStart, locale), end: dayLabel(m.periodEnd, locale) })}</dt>
           <dd className="stat-when">{when}</dd>
-        </div>
+        </div>}
       </dl>
       {m.next && <p className="muted small icon-line"><Icon name="check" size={16} />{t("mem_continuation", { plan: planName(t, m.next.plan), date: dayLabel(m.next.periodStart, locale, true) })}</p>}
       <div><Link to="/membership" className="button" onClick={enter}>{t("me_manage")}</Link></div>
@@ -68,7 +73,6 @@ export function JoinCard({ join }: { join: NonNullable<Me["join"]> }) {
       <ScopeTag />
       <div className="stack-tight">
         <h2 className="title" id={id}>{t("mem_join_title")}</h2>
-        <p className="muted">{t("mem_join_sub")}</p>
       </div>
       <ul className="plans">
         <li className="plan">
@@ -89,24 +93,5 @@ export function JoinCard({ join }: { join: NonNullable<Me["join"]> }) {
       {join.days.length > 0 && <p className="muted small">{join.days.map((d) => daysName(t, d)).join(" · ")}</p>}
       <div><Link to="/membership" className="button button-accent" onClick={enter}>{t("me_join")}</Link></div>
     </section>
-  );
-}
-
-/** Home's status card: "Membership from $48 / 4 weeks · Fridays" and Join (the plans are on /membership). */
-export function JoinLine({ join }: { join: NonNullable<Me["join"]> }) {
-  const { t, currency } = usePlace();
-  const enter = useEnterClub();
-  const days = join.days.map((d) => daysName(t, d)).join(" · ");
-  return (
-    <div className="notice alert-inline join join-line">
-      <ScopeTag quiet />
-      <p className="alert-text">
-        {t("home_join_line", { price: money(join.monthly, currency) })}
-        {days ? ` · ${days}` : ""}
-      </p>
-      <div>
-        <Link to="/membership" className="button button-small button-primary" onClick={enter}>{t("home_join")}</Link>
-      </div>
-    </div>
   );
 }

@@ -99,18 +99,20 @@ export async function sendWelcomeEmail(input: {
   await getResend().emails.send({ from: from(), to: input.to, subject: email.subject, html: email.html, text: email.text });
 }
 
-/** Short notice to the club admins (ALERT_ADMIN_EMAILS, else the club inbox). */
+/** Short notice to the club admins (ALERT_ADMIN_EMAILS, else the club inbox), or to `to` when given. */
 export async function sendAdminAlertEmail(input: {
   subject: string;
   heading: string;
   lines: string[];
   /** `path` on the website; `appPath`, the app's screen for it once the app's address is set (lib/player-links.ts). */
   cta?: { label: string; path: string; appPath?: string };
+  /** Other recipients than the club's admins (the platform admins, for the cutover job). */
+  to?: string[];
 }): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return;
-  const to = adminAlertRecipients();
+  const to = input.to?.length ? input.to : adminAlertRecipients();
   if (to.length === 0) return;
-  const ctaUrl = input.cta ? (input.cta.appPath ? playerLink(input.cta.appPath, `${getSiteUrl()}${input.cta.path}`, { club: true }) : `${getSiteUrl()}${input.cta.path}`) : "";
+  const ctaUrl = input.cta ? (input.cta.appPath ? await playerLink(input.cta.appPath, `${getSiteUrl()}${input.cta.path}`, { club: true }) : `${getSiteUrl()}${input.cta.path}`) : "";
   const bodyHtml = `
     ${heading(input.heading)}
     ${input.lines.map((l) => paragraph(escapeHtml(l))).join("")}
@@ -135,7 +137,7 @@ export async function sendPlayerNoticeEmail(input: {
   cta?: { label: string; path: string; appPath?: string };
 }): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return;
-  const ctaUrl = input.cta ? (input.cta.appPath ? playerLink(input.cta.appPath, `${getSiteUrl()}${input.cta.path}`, { club: true }) : `${getSiteUrl()}${input.cta.path}`) : "";
+  const ctaUrl = input.cta ? (input.cta.appPath ? await playerLink(input.cta.appPath, `${getSiteUrl()}${input.cta.path}`, { club: true }) : `${getSiteUrl()}${input.cta.path}`) : "";
   const bodyHtml = `
     ${heading(input.heading)}
     ${input.lines.map((l) => paragraph(escapeHtml(l))).join("")}

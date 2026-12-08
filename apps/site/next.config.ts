@@ -6,6 +6,8 @@ const production = process.env.VERCEL_ENV === "production";
 
 // The site loads nothing from other origins except Sanity's image CDN, Vercel
 // Web Analytics (cookieless) and, when keys are set, Cloudflare Turnstile.
+// The delete-account page signs in and deletes through the players' app API from the browser.
+const apiOrigin = new URL(process.env.NEXT_PUBLIC_APP_API_BASE?.trim() || "https://www.threewolvesbadminton.org").origin;
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://va.vercel-scripts.com",
@@ -13,7 +15,7 @@ const csp = [
   "img-src 'self' data: https://cdn.sanity.io",
   "font-src 'self'",
   "frame-src https://challenges.cloudflare.com",
-  "connect-src 'self' https://challenges.cloudflare.com https://va.vercel-scripts.com",
+  `connect-src 'self' ${apiOrigin} https://challenges.cloudflare.com https://va.vercel-scripts.com`,
   "form-action 'self'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
@@ -23,6 +25,10 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: REPO_ROOT,
   turbopack: { root: REPO_ROOT },
   poweredByHeader: false,
+  // Browsers ask for /favicon.ico whatever the page says; the site's icon is the SVG.
+  async redirects() {
+    return [{ source: "/favicon.ico", destination: "/icon.svg", permanent: false }];
+  },
   async headers() {
     return [
       {

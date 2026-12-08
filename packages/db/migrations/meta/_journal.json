@@ -201,36 +201,267 @@
     {
       "idx": 28,
       "version": "7",
-      "when": 1796039642397,
-      "tag": "0028_marketplace",
+      "when": 1796082373172,
+      "tag": "0028_notify_channels",
       "breakpoints": true
     },
     {
       "idx": 29,
       "version": "7",
-      "when": 1796040747648,
-      "tag": "0029_market_notices",
+      "when": 1796089236741,
+      "tag": "0029_club_content_reports",
       "breakpoints": true
     },
     {
       "idx": 30,
       "version": "7",
-      "when": 1796042260691,
-      "tag": "0030_market_after_review",
+      "when": 1796158277689,
+      "tag": "0030_player_identities",
       "breakpoints": true
     },
     {
       "idx": 31,
       "version": "7",
-      "when": 1796048315771,
-      "tag": "0031_market_forget_photos",
+      "when": 1796158337689,
+      "tag": "0031_marketplace",
       "breakpoints": true
     },
     {
       "idx": 32,
       "version": "7",
-      "when": 1796054527375,
-      "tag": "0032_market_security_review",
+      "when": 1796158397689,
+      "tag": "0032_market_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796158457689,
+      "tag": "0033_market_after_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796158517689,
+      "tag": "0034_market_forget_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796158577689,
+      "tag": "0035_market_security_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796165272437,
+      "tag": "0036_club_onboardings",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796165392437,
+      "tag": "0038_social_post_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796260800000,
+      "tag": "0040_polls",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796268000000,
+      "tag": "0041_push_social_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796272800000,
+      "tag": "0042_poll_lineups",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796280000000,
+      "tag": "0044_club_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796282000000,
+      "tag": "0045_player_sport_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796284000000,
+      "tag": "0046_open_matches",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796288000000,
+      "tag": "0047_match_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796320300000,
+      "tag": "0048_social_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796321000000,
+      "tag": "0049_club_covers",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796327000000,
+      "tag": "0050_social_replies_edits",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796328000000,
+      "tag": "0051_ratings",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796330000000,
+      "tag": "0052_membership_cash_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796334000000,
+      "tag": "0053_arena_singles",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796338000000,
+      "tag": "0054_pv_arena_match_stats",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796340000000,
+      "tag": "0055_moderation_tags_covers",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796350000000,
+      "tag": "0056_open_match_slot_freed",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796352000000,
+      "tag": "0057_rotation_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796354000000,
+      "tag": "0058_social_club_recaps",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796430000000,
+      "tag": "0059_rotation_king_of_court",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796440800000,
+      "tag": "0060_bug_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796451600000,
+      "tag": "0061_pairs_ladder",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796455200000,
+      "tag": "0062_playing_sides",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796466000000,
+      "tag": "0063_reaction_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796469600000,
+      "tag": "0064_link_previews",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796473200000,
+      "tag": "0065_post_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796476800000,
+      "tag": "0066_ladder_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796480400000,
+      "tag": "0067_ladder_pause_season",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796484000000,
+      "tag": "0068_rating_global_boards",
       "breakpoints": true
     }
   ]

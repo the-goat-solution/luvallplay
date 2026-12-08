@@ -39,7 +39,9 @@ test("a public id is 12 letters and digits, random each time", () => {
 });
 
 test("the SQL fragments take a parameter and a column, and nothing else", () => {
-  assert.match(notBlockedSql("$1", "p.author_id"), /^NOT EXISTS \(SELECT 1 FROM user_blocks /);
+  assert.match(notBlockedSql("$1", "p.author_id"), /^\(NOT EXISTS \(SELECT 1 FROM user_blocks /);
+  // A block made from a player's card in a club (player_blocks) is part of the same gate, both ways.
+  assert.match(notBlockedSql("$1", "p.author_id"), /AND NOT EXISTS \(SELECT 1 FROM player_blocks cb WHERE \(cb\.blocker_id = \$1 AND cb\.blocked_id = p\.author_id\) OR \(cb\.blocker_id = p\.author_id AND cb\.blocked_id = \$1\)\)\)$/);
   assert.match(notSuspendedSql("p.author_id", "social"), /player_suspensions/);
   for (const [param, column] of [["1", "p.author_id"], ["$1; DROP TABLE players", "p.author_id"], ["$1", "p.author_id OR true"], ["$1", "author_id)--"], ["$1", ""], ["", "author_id"], ["$1", "a.b.c"]]) {
     assert.throws(() => notBlockedSql(param, column), /not a parameter|not a column/, `${param} / ${column}`);
@@ -245,7 +247,7 @@ describe("blocks, suspensions and the social tables", { skip: !BASE_URL && !REQU
         db = { query: (text, params) => database.sql.query(text, params), connect: () => database.sql.connect() };
       });
       beforeEach(async () => {
-        await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE social_post_photos, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
         await admin.query(`DELETE FROM tenant_modules WHERE module_id = 'social'`);
         await admin.query(`UPDATE club_members SET status = 'active'`);
         publicIds.clear();
@@ -306,8 +308,8 @@ describe("blocks, suspensions and the social tables", { skip: !BASE_URL && !REQU
 
       test("who can see a profile: club mates, or anyone for an `everyone` profile; never a real name", async () => {
         const mia = await loadVisibleProfile(db, PETE, pid(MIA));
-        assert.deepEqual(Object.keys(mia!).sort(), ["bio", "displayName", "joinedAt", "mine", "playerId", "publicId", "sharedClubIds", "visibility"]);
-        assert.deepEqual({ ...mia, joinedAt: "" }, { playerId: MIA, publicId: pid(MIA), displayName: "Mia G", bio: null, visibility: "club", joinedAt: "", mine: false, sharedClubIds: [1] });
+        assert.deepEqual(Object.keys(mia!).sort(), ["avatarUrl", "bio", "displayName", "joinedAt", "mine", "playerId", "publicId", "sharedClubIds", "visibility"]);
+        assert.deepEqual({ ...mia, joinedAt: "" }, { playerId: MIA, publicId: pid(MIA), displayName: "Mia G", avatarUrl: null, bio: null, visibility: "club", joinedAt: "", mine: false, sharedClubIds: [1] });
         assert.ok(!JSON.stringify(mia).includes("Golden"), "no real name");
         // `club`: only someone who shares a social club.
         assert.equal(await loadVisibleProfile(db, LINH, pid(MIA)), null);

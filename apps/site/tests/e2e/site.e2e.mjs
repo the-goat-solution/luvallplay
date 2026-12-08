@@ -2,7 +2,7 @@
 //
 //   SITE_DATABASE_URL=postgres://… pnpm build && pnpm e2e
 //
-// Crawls every page in both languages (links, anchors, hreflang, meta, alt
+// Crawls every page in the three languages (links, anchors, hreflang, meta, alt
 // text, one h1), runs axe in light and dark, checks the motion rules, the
 // cookie rule and the JavaScript budget, and takes the forms through double
 // opt-in. Email is captured, never sent.
@@ -24,7 +24,10 @@ const PORT = Number(process.env.E2E_PORT ?? 3199);
 const BASE = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
 const DB_URL = process.env.SITE_DATABASE_URL;
 const SHOTS = process.env.E2E_SHOTS;
-const LANGS = ["en", "vi"];
+const LANGS = ["en", "vi", "zh"];
+// What <html lang> and og:locale say for each. Chinese is Simplified script (zh-Hans).
+const HTML_LANG = { en: "en", vi: "vi", zh: "zh-Hans" };
+const OG_LOCALE = { en: "en_NZ", vi: "vi_VN", zh: "zh_CN" };
 const WIDTHS = [320, 375, 600, 840, 1200];
 
 let server;
@@ -71,7 +74,7 @@ async function get(p) {
 
 const attr = (html, re) => [...html.matchAll(re)].map((m) => m[1]);
 
-test("every page, link and anchor resolves in both languages", async () => {
+test("every page, link and anchor resolves in all three languages", async () => {
   const queue = LANGS.map((l) => `/${l}`);
   const seen = new Set(queue);
   const problems = [];
@@ -89,7 +92,7 @@ test("every page, link and anchor resolves in both languages", async () => {
       const [pathPart, hash] = hrefValue.split("#");
       const target = pathPart || p;
       if (hash) anchors.push([p, target, hash]);
-      if (!/^\/(en|vi)(\/|$)/.test(target)) problems.push(`${p}: link "${hrefValue}" has no language`);
+      if (!/^\/(en|vi|zh)(\/|$)/.test(target)) problems.push(`${p}: link "${hrefValue}" has no language`);
       else if (!seen.has(target)) {
         seen.add(target);
         queue.push(target);
@@ -101,24 +104,28 @@ test("every page, link and anchor resolves in both languages", async () => {
     if (!new RegExp(`\\sid="${hash}"`).test(page.html)) problems.push(`${from}: anchor ${target}#${hash} does not exist`);
   }
   assert.deepEqual(problems, []);
-  // Every page reached in one language exists in the other.
+  // Every page reached in one language exists in the others.
   for (const p of seen) {
-    const twin = p.replace(/^\/(en|vi)/, (m, l) => (l === "en" ? "/vi" : "/en"));
-    assert.ok(seen.has(twin), `${p} has no twin ${twin}`);
+    for (const l of LANGS) {
+      const twin = p.replace(/^\/(en|vi|zh)/, `/${l}`);
+      assert.ok(seen.has(twin), `${p} has no twin ${twin}`);
+    }
   }
-  assert.ok(seen.size >= 2 * 27, `expected at least 54 pages, crawled ${seen.size}`);
+  assert.ok(seen.size >= 3 * 27, `expected at least 81 pages, crawled ${seen.size}`);
 });
 
 test("meta: title, description, canonical, hreflang, Open Graph, lang, one h1, alt text", async () => {
   const problems = [];
   const titles = new Map();
+  // A Chinese alternate is offered only for a page whose Chinese URL is in the sitemap (a page that is complete in Chinese).
+  const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
   for (const [p, page] of pages) {
     if (page.status !== 200) continue;
     const lang = p.slice(1, 3);
     const h = page.html;
     const title = /<title>([^<]*)<\/title>/.exec(h)?.[1] ?? "";
     const desc = /<meta name="description" content="([^"]*)"/.exec(h)?.[1] ?? "";
-    if (!new RegExp(`<html[^>]*\\slang="${lang}"`).test(h)) problems.push(`${p}: <html lang> is not ${lang}`);
+    if (!new RegExp(`<html[^>]*\\slang="${HTML_LANG[lang]}"`).test(h)) problems.push(`${p}: <html lang> is not ${HTML_LANG[lang]}`);
     if (!title) problems.push(`${p}: no title`);
     if (p.includes("/thanks")) continue;
     if (!desc) problems.push(`${p}: no description`);
@@ -126,12 +133,14 @@ test("meta: title, description, canonical, hreflang, Open Graph, lang, one h1, a
     titles.set(`${lang}:${title}`, p);
     const rest = p.slice(3);
     if (!new RegExp(`<link rel="canonical" href="[^"]*/${lang}${rest}"`).test(h)) problems.push(`${p}: canonical`);
-    for (const l of [...LANGS, "x-default"]) {
+    for (const l of ["en", "vi", "x-default"]) {
       const to = l === "x-default" ? "en" : l;
       if (!new RegExp(`<link rel="alternate" hrefLang="${l}" href="[^"]*/${to}${rest}"`, "i").test(h)) problems.push(`${p}: hreflang ${l}`);
     }
+    const offersZh = new RegExp(`<link rel="alternate" hrefLang="zh-Hans" href="[^"]*/zh${rest}"`, "i").test(h);
+    if (offersZh !== sitemap.includes(`/zh${rest}</loc>`)) problems.push(`${p}: zh-Hans hreflang and the sitemap disagree about whether the page is complete in Chinese`);
     if (!/<meta property="og:image" content="[^"]+opengraph-image/.test(h)) problems.push(`${p}: og:image`);
-    if (!new RegExp(`<meta property="og:locale" content="${lang === "vi" ? "vi_VN" : "en_NZ"}"`).test(h)) problems.push(`${p}: og:locale`);
+    if (!new RegExp(`<meta property="og:locale" content="${OG_LOCALE[lang]}"`).test(h)) problems.push(`${p}: og:locale`);
     if (!/<meta name="robots" content="noindex, nofollow"/.test(h)) problems.push(`${p}: must be noindex until go-live`);
     const h1 = (h.match(/<h1[\s>]/g) ?? []).length;
     if (h1 !== 1) problems.push(`${p}: ${h1} h1 elements`);
@@ -144,8 +153,14 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
   const robots = await (await fetch(`${BASE}/robots.txt`)).text();
   assert.match(robots, /Disallow: \/\s*$/m, "robots.txt disallows everything until go-live");
   const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
-  for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/help/what-is-luvallplay</loc>`));
-  for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/safety/child-safety</loc>`));
+  // English and Vietnamese are always listed; a Chinese URL only when the page is complete in Chinese (lib/zh.ts), so
+  // none while the translation is partial. A Chinese URL, if there is one, names itself as zh-Hans and has no noindex of its own to hide.
+  const listed = ["en", "vi"];
+  for (const u of sitemap.matchAll(/<loc>([^<]*\/zh(?:\/[^<]*)?)<\/loc>/g)) assert.match(sitemap, new RegExp(`hreflang="zh-Hans" href="${u[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`), `${u[1]} is listed without a zh-Hans alternate`);
+  for (const l of listed) assert.match(sitemap, new RegExp(`/${l}/help/what-is-luvallplay</loc>`));
+  for (const l of listed) assert.match(sitemap, new RegExp(`/${l}/safety/child-safety</loc>`));
+  assert.doesNotMatch(sitemap, /\/zh\/(privacy|terms|safety\/child-safety|delete-account)</, "legal pages stay out of the Chinese sitemap until a reviewer approves them");
+  for (const l of listed) for (const p of ["support", "delete-account", "what-you-can-do", "club-setup", "guides", "guides/rotating-partner-night", "guides/club-league", "guides/social-tournament", "nz-badminton-clubs"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
   for (const l of LANGS) {
     const res = await fetch(`${BASE}/${l}/no-such-page`);
     assert.equal(res.status, 404);
@@ -157,6 +172,10 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
     [{ "accept-language": "vi-VN,vi;q=0.9" }, "/vi"],
     [{ "accept-language": "en-NZ" }, "/en"],
     [{ "accept-language": "en-NZ", cookie: "lang=vi" }, "/vi"],
+    // Chinese is never chosen for a visitor by their browser: only by their own saved choice.
+    [{ "accept-language": "zh-CN,zh;q=0.9,en;q=0.5" }, "/en"],
+    [{ "accept-language": "zh-Hans-CN" }, "/en"],
+    [{ "accept-language": "en-NZ", cookie: "lang=zh" }, "/zh"],
   ];
   for (const [headers, to] of cases) {
     const res = await fetch(`${BASE}/`, { redirect: "manual", headers });
@@ -167,23 +186,114 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
   assert.equal(new URL(deep.headers.get("location"), BASE).pathname, "/vi/pricing");
 });
 
+test("the header has What’s live and Log in / Sign up, in both languages, on desktop and in the mobile menu", async () => {
+  for (const [lang, live, login] of [["en", "What’s live", "Log in / Sign up"], ["vi", "Đã có gì", "Đăng nhập / Đăng ký"]]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/${lang}`);
+    const nav = page.locator(".nav-desktop .nav");
+    assert.equal(await nav.getByRole("link", { name: live }).getAttribute("href"), `/${lang}/availability`);
+    assert.equal(await nav.getByRole("link", { name: /inside|bên trong/i }).count(), 0, "What’s inside is gone");
+    const btn = page.locator(".hdr-cta .btn-login");
+    assert.equal(await btn.textContent(), login);
+    assert.equal(await btn.getAttribute("href"), "https://app.luvallplay.com");
+    assert.equal(await btn.getAttribute("target"), null, "opens in the same tab");
+    assert.ok((await btn.boundingBox()).height >= 44, "44px target");
+    await page.setViewportSize({ width: 393, height: 852 });
+    assert.equal(await btn.isVisible(), false, "the bar keeps only the menu on a phone");
+    await page.locator(".menu summary").click();
+    const inMenu = page.locator(".menu-panel").getByRole("link", { name: login });
+    assert.equal(await inMenu.getAttribute("href"), "https://app.luvallplay.com");
+    assert.ok((await inMenu.boundingBox()).height >= 44);
+    await ctx.close();
+  }
+});
+
+// Build sheet 3.4 and 3.6: "What you can do" is linked from the home page, For clubs and the footer, and the club
+// setup kit from it; both read in order (one h1, then the four sections, the playbook, the steps), in both languages.
+test("What you can do and the club setup checklist: linked, in order, and honest about what is switched on", async () => {
+  for (const [lang, sections, playbook, steps] of [
+    ["en", ["Play", "Compete", "Track", "Belong"], /admin playbook/i, 6],
+    ["vi", ["Chơi", "Thi đấu", "Theo dõi", "Gắn bó"], /Quy trình quản trị/, 6],
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
+    const page = await ctx.newPage();
+    for (const from of ["", "/for-clubs"]) {
+      await page.goto(`${BASE}/${lang}${from}`);
+      assert.ok((await page.locator(`main a[href="/${lang}/what-you-can-do"]`).count()) >= 1, `/${lang}${from} links to What you can do`);
+    }
+    assert.equal(await page.locator(`footer a[href="/${lang}/what-you-can-do"]`).count(), 1);
+    assert.equal(await page.locator(`footer a[href="/${lang}/club-setup"]`).count(), 1);
+    await page.goto(`${BASE}/${lang}/what-you-can-do`);
+    assert.equal(await page.locator("h1").count(), 1);
+    const h2 = await page.locator("main h2").allTextContents();
+    assert.deepEqual(h2.slice(0, 4), sections);
+    assert.match(h2[4], playbook);
+    assert.equal(await page.locator(".playbook li").count(), 3);
+    assert.ok((await page.locator(".guide-feat .chip").count()) >= 8, "each feature says where it stands");
+    assert.equal(await page.locator("main img").count(), 0, "no screenshots until real ones are supplied");
+    assert.equal(await page.locator(`main a[href="/${lang}/club-setup"]`).count(), 1);
+    await page.goto(`${BASE}/${lang}/club-setup`);
+    assert.equal(await page.locator("h1").count(), 1);
+    assert.equal(await page.locator(".steps > li").count(), steps);
+    assert.equal(await page.locator(".step-done").count(), steps);
+    await ctx.close();
+  }
+});
+
+// Build sheet 3.5: three guides, linked from the footer, For clubs and What you can do; each has valid schema markup
+// and ends with "Run this in Luvallplay" linking only to pages that exist.
+test("guides: linked, one h1, schema markup that parses, and a call to action that ends the article", async () => {
+  const slugs = ["rotating-partner-night", "club-league", "social-tournament"];
+  for (const lang of LANGS) {
+    for (const from of ["/for-clubs", "/what-you-can-do"]) {
+      const { html } = await get(`/${lang}${from}`);
+      assert.ok(html.includes(`href="/${lang}/guides"`) || slugs.every((s) => html.includes(`href="/${lang}/guides/${s}"`)), `/${lang}${from} links to the guides`);
+    }
+    const { html: wycd } = await get(`/${lang}/what-you-can-do`);
+    for (const s of slugs) assert.ok(wycd.includes(`href="/${lang}/guides/${s}"`), `What you can do links to ${s}`);
+    const { html: footer } = await get(`/${lang}`);
+    assert.ok(footer.includes(`href="/${lang}/guides"`), "footer links to the guides");
+    for (const s of slugs) {
+      const { status, html } = await get(`/${lang}/guides/${s}`);
+      assert.equal(status, 200);
+      const blocks = attr(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g).map((j) => JSON.parse(j));
+      const types = blocks.flatMap((b) => (b["@graph"] ?? [b]).map((n) => n["@type"])).sort();
+      assert.deepEqual(types, ["Article", "BreadcrumbList", "HowTo"], `${lang}/${s} schema types`);
+      assert.ok(/<h2[^>]*id="g-cta"/.test(html), "has the call to action");
+      const ctaAt = html.indexOf('id="g-cta"');
+      assert.ok(ctaAt > html.indexOf('id="g-steps"'), "the call to action comes after the steps");
+    }
+  }
+});
+
 test("the language switch is remembered, and `lang` is the only cookie", async () => {
   const ctx = await browser.newContext({ locale: "en-NZ" });
   const page = await ctx.newPage();
   await page.goto(`${BASE}/`);
   assert.equal(new URL(page.url()).pathname, "/en");
-  await page.locator(".nav-desktop .nav-lang").click();
+  await page.locator(".ticker .nav-lang").first().click();
   await page.waitForURL("**/vi");
   await page.goto(`${BASE}/`);
   assert.equal(new URL(page.url()).pathname, "/vi", "the choice is remembered");
   for (const p of ["/vi/help", "/vi/waitlist", "/vi/find-a-club"]) await page.goto(BASE + p);
+  // The switcher offers the other two languages, each in its own name.
+  const names = await page.locator(".ticker .nav-langs").first().innerText();
+  assert.match(names, /English/);
+  assert.match(names, /Tiếng Việt/);
+  assert.match(names, /简体中文/);
+  await page.locator('.ticker .nav-lang[lang="zh-Hans"]').click();
+  await page.waitForURL("**/zh/find-a-club");
+  assert.equal(await page.locator("html").getAttribute("lang"), "zh-Hans");
+  await page.goto(`${BASE}/`);
+  assert.equal(new URL(page.url()).pathname, "/zh", "the choice is remembered");
   const cookies = await ctx.cookies();
   assert.deepEqual(cookies.map((c) => c.name), ["lang"]);
   await ctx.close();
 });
 
 test("axe: no violations, both languages, light and dark, phone and desktop", { timeout: 240000 }, async () => {
-  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/no-such-page"];
+  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/support", "/delete-account", "/what-you-can-do", "/club-setup", "/guides", "/guides/rotating-partner-night", "/guides/club-league", "/guides/social-tournament", "/nz-badminton-clubs", "/no-such-page"];
   const problems = [];
   for (const scheme of ["light", "dark"]) {
     for (const lang of LANGS) {
@@ -208,7 +318,7 @@ test("layout: no sideways scroll at any width, in either language (and screensho
       for (const scheme of SHOTS ? ["light", "dark"] : ["light"]) {
         const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", colorScheme: scheme });
         const page = await ctx.newPage();
-        for (const p of ["", "/for-clubs", "/help", "/waitlist", "/privacy"]) {
+        for (const p of ["", "/for-clubs", "/help", "/waitlist", "/privacy", "/support", "/delete-account", "/what-you-can-do", "/club-setup", "/guides", "/guides/rotating-partner-night", "/guides/club-league", "/guides/social-tournament"]) {
           await page.goto(`${BASE}/${lang}${p}`);
           const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           if (over > 1) problems.push(`/${lang}${p} at ${width}px overflows by ${over}px`);
@@ -279,6 +389,65 @@ test("club finder: sport chips, accent-aware search, the empty state, keyboard",
   assert.equal(await page.locator(".club").count(), 1, "search ignores accents and case");
   await page.getByRole("searchbox").fill("Hà Nội");
   await page.getByText("Chưa có câu lạc bộ nào ở đó").waitFor();
+  await ctx.close();
+});
+
+// The delete-account page, both languages, against a stand-in for the players' app API
+// (the page calls it from the browser; the real endpoints are covered by apps/web's API
+// journeys). With a real backend, run it with the page built for that API base.
+for (const lang of LANGS) {
+  test(`delete account (${lang}): email, code, typed confirmation in the person's language, one delete with the proved person's token`, async () => {
+    const API = "https://www.threewolvesbadminton.org/api/v1/app";
+    const calls = [];
+    const word = lang === "vi" ? "xoá" : "delete";
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.route(`${API}/**`, async (route) => {
+      const req = route.request();
+      const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "content-type": "application/json" };
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      const path = new URL(req.url()).pathname.replace("/api/v1/app", "");
+      calls.push({ path, auth: req.headers().authorization, body: req.postDataJSON() });
+      const body = path === "/auth/email/verify" ? { ok: true, token: "tok-ann", needsDetails: false, phoneTaken: false } : { ok: true };
+      return route.fulfill({ status: 200, headers, body: JSON.stringify(body) });
+    });
+    // Cloudflare's script, stood in for: the check answers at once with a token. (Build with NEXT_PUBLIC_APP_TURNSTILE_SITE_KEY set.)
+    await page.route("https://challenges.cloudflare.com/**", (route) =>
+      route.fulfill({ contentType: "text/javascript", body: "window.turnstile={render(el,o){setTimeout(()=>o.callback('cf-ok'),50);return 'w1'},reset(){},getResponse(){return ''}};" }),
+    );
+    await page.goto(`${BASE}/${lang}/delete-account`);
+    assert.equal(await page.locator("button[type=submit]").isDisabled(), true, "no code can be asked for before the check has a token");
+    await page.getByRole("textbox").first().fill("ann@example.test");
+    await page.locator("button[type=submit]").click();
+    await page.locator("input[name=code]").fill("123456");
+    await page.locator("button[type=submit]").click();
+    const confirm = page.locator("input[name=confirm]");
+    await confirm.fill("nope");
+    assert.equal(await page.locator("button[type=submit]").isDisabled(), true, "not the word: nothing to press");
+    await confirm.fill(lang === "vi" ? "DELETE" : "xoá");
+    assert.equal(await page.locator("button[type=submit]").isDisabled(), true, "the other language's word is not accepted");
+    await confirm.fill(word);
+    await page.locator("button[type=submit]").click();
+    await page.locator("[role=status]").waitFor();
+    assert.deepEqual(calls.map((c) => c.path), ["/auth/email/start", "/auth/email/verify", "/account/delete"]);
+    assert.equal(calls[0].body.turnstileToken, "cf-ok");
+    assert.equal(calls[2].auth, "Bearer tok-ann");
+    assert.deepEqual(calls[2].body, { confirm: "DELETE" });
+    assert.equal(calls[0].auth, undefined);
+    const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie]));
+    assert.ok(!stored.includes("tok-ann"), "the token is kept in memory only");
+    await ctx.close();
+  });
+}
+
+test("delete account: a blocked check script says so and leaves the button disabled", async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.route("https://challenges.cloudflare.com/**", (route) => route.abort());
+  await page.goto(`${BASE}/en/delete-account`);
+  await page.getByRole("textbox").first().fill("ann@example.test");
+  await page.locator(".form-error").waitFor();
+  assert.equal(await page.locator("button[type=submit]").isDisabled(), true);
   await ctx.close();
 });
 

@@ -2,14 +2,16 @@
 // club and its config, the text.
 import { createContext, createElement, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
 import type { ResponseOf } from "@luvallplay/api/contract";
 import { api, apiForClub, storage, store } from "./app.ts";
 import { ownerOf } from "./lib/offline.ts";
-import { langs, loadLang, pickLang, translator, type Lang, type T } from "./lib/messages.ts";
+import { langs, loadLang, pickLang, translator, type Lang, type T, type UiLang } from "./lib/messages.ts";
 import type { Prefs } from "./lib/store.ts";
 import { resolveMode, type Mode } from "./lib/theme.ts";
 import { withProductRules } from "./lib/modules.ts";
-import { navFor, windowClass, type NavKind, type WindowClass } from "./lib/window-class.ts";
+import { navV2Enabled } from "./lib/nav-flag.ts";
+import { navEdge, navFor, parseSeat, windowClass, type NavKind, type WindowClass } from "./lib/window-class.ts";
 
 export type ClubConfig = ResponseOf<"clubs.config">;
 export type Club = ResponseOf<"clubs.list">["clubs"][number];
@@ -180,6 +182,11 @@ function folded(): boolean {
   return window.matchMedia?.("(horizontal-viewport-segments: 2)").matches === true || document.documentElement.getAttribute("data-fold") === "vertical";
 }
 
+/** Where the window sits on a Duo display, as the shell reported it (<html data-seat>, lib/native/status.ts); null elsewhere. */
+function seat() {
+  return parseSeat(document.documentElement.getAttribute("data-seat"));
+}
+
 /** The navigation for this window and screen (lib/window-class.ts navFor). */
 export function useNavKind(): NavKind {
   return useSyncExternalStore(
@@ -189,26 +196,45 @@ export function useNavKind(): NavKind {
       mq?.addEventListener?.("change", onChange);
       // The store app tells the page about the fold by setting data-fold on <html>.
       const watch = new MutationObserver(onChange);
-      watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-fold"] });
+      watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-fold", "data-seat"] });
       return () => {
         window.removeEventListener("resize", onChange);
         mq?.removeEventListener?.("change", onChange);
         watch.disconnect();
       };
     },
-    () => navFor(window.innerWidth, { width: window.screen?.width ?? 0, height: window.screen?.height ?? 0 }, { height: window.innerHeight, folded: folded() }),
+    () => navFor(window.innerWidth, { width: window.screen?.width ?? 0, height: window.screen?.height ?? 0 }, { height: window.innerHeight, folded: folded(), seat: seat() }),
   );
 }
 
-export function useLang(): Lang {
+/** The side bar's edge: leading for the leading half of a Duo's inner display, else trailing. */
+export function useNavEdge(): "start" | "end" {
+  return useSyncExternalStore(
+    (onChange) => {
+      const watch = new MutationObserver(onChange);
+      watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-seat"] });
+      return () => watch.disconnect();
+    },
+    () => navEdge(seat()),
+  );
+}
+
+/** The language the words are in: en, vi, Chinese (the account's, or chosen in Settings) or (chosen in Settings, never assumed) te reo Maori. */
+export function useUiLang(): UiLang {
   const { lang } = usePrefs();
   const session = useSession();
-  return pickLang(lang, session.data?.player.lang, typeof navigator === "undefined" ? null : navigator.language);
+  return pickLang(lang, session.data?.player.uiLang, typeof navigator === "undefined" ? null : navigator.language);
+}
+
+/** The language of everything that isn't words (the club's own names, the account, the complete dictionaries): te reo Maori and Chinese read as English. */
+export function useLang(): Lang {
+  const lang = useUiLang();
+  return lang === "vi" ? "vi" : "en";
 }
 
 /** The translator for the person's language. Pass the club's config to use the club's own words. */
 export function useT(config?: ClubConfig | null): T {
-  const lang = useLang();
+  const lang = useUiLang();
   const terms = config?.terms ?? null;
   // The language's text may still be on its way (lib/messages.ts): asked for here, drawn again when it lands.
   const ready = useSyncExternalStore(langs.subscribe, () => langs.ready(lang));
@@ -224,4 +250,20 @@ export function useEnterClub(): () => void {
   return () => {
     if (scope) store.set({ club: scope.slug });
   };
+}
+
+/**
+ * Whether this address is a club's invite on a page of its own (/c/<club>: the club's look, then sign-in), outside the
+ * shell: always with today's navigation; with the new one (lib/nav-flag.ts) for someone signed out or not in the club.
+ * A member with the new navigation gets the club's page instead (screens/club/ClubSpace.tsx).
+ */
+export function useBareInvite(): boolean {
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const { token } = usePrefs();
+  const clubs = useClubs().data?.clubs;
+  const invite = /^\/c\/([^/]+)\/?$/.exec(pathname);
+  if (!invite) return false;
+  if (!navV2Enabled() || !token) return true;
+  const slug = invite[1];
+  return !!clubs && !clubs.some((c) => c.slug === slug);
 }

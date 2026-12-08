@@ -17,7 +17,8 @@ export const visionStatusResponse = z.object({
   testMode: z.boolean(),
 });
 const matchPlayer = z.object({ id: z.number().int(), name: z.string(), avatarUrl: z.string().nullable().optional() });
-const team = z.object({ name: z.string(), players: z.tuple([matchPlayer, matchPlayer]) });
+/** A pair in doubles, one player in singles. */
+const team = z.object({ name: z.string(), players: z.union([z.tuple([matchPlayer, matchPlayer]), z.tuple([matchPlayer])]) });
 const statsPlayer = z.object({ playerId: z.number().int(), hits: z.number(), distance: z.number(), topSpeed: z.number() });
 const savedStats = z.object({
   mode: visionKind,
@@ -34,22 +35,28 @@ export const visionChallengeResponse = z.object({
   setup: z.object({
     challengeId: z.number().int(),
     status: z.string(),
+    /** What is being played; the tracker picks doubles or singles from it. */
+    format: z.enum(["doubles", "singles"]),
     teams: z.tuple([team, team]),
     score: z.object({ posting: z.number().int().nullable(), accepting: z.number().int().nullable() }).nullable(),
   }),
   /** Stats already saved for this game, if any. */
   stats: savedStats.nullable(),
 });
-export const visionChallengeParams = clubParams.extend({ id: z.coerce.number().int().positive().max(2147483647) });
+export const visionChallengeParams = clubParams.extend({ id: z.coerce.number<number>().int().positive().max(2147483647) });
 export const visionPlayersResponse = z.object({
   players: z.array(z.object({ id: z.number().int(), name: z.string(), avatarUrl: z.string().nullable(), me: z.boolean() })),
 });
-/** Hits marked by hand on a match video (time and who hit, as the camera sees them: 0 near-left … 3 far-right). */
+/**
+ * Hits marked by hand on a match video (time and who hit, as the camera sees them: doubles 0 near-left … 3
+ * far-right; singles 0 near, 1 far). `mode` is absent on labels made before singles (doubles).
+ */
 export const visionLabelsRequest = z.object({
   videoName: z.string().min(1).max(200),
   duration: z.number().min(0).max(4 * 3600),
+  mode: z.enum(["doubles", "singles"]).optional(),
   hits: z.array(z.object({ t: z.number().min(0), player: z.number().int().min(0).max(3), rally: z.number().int().min(0) })).max(10000),
-});
+}).refine((l) => l.mode !== "singles" || l.hits.every((h) => h.player <= 1), { message: "singles has two players", path: ["hits"] });
 export const visionLabelsResponse = z.object({ ok: z.literal(true), id: z.number().int() });
 
 // The tracker's own calls, as the website's /api/wolf-vision/* and
@@ -86,7 +93,8 @@ export const visionStatsRequest = z.object({
   longestRally: z.number().int().min(0).max(1000),
   avgRallyShots: z.number().min(0).max(1000),
   fastestShotKmh: z.number().min(0).max(500).nullable(),
-  players: z.array(trackedPlayer).length(4),
+  /** Four players (posting pair, then accepting pair) in doubles; two (posting, accepting) in singles. */
+  players: z.array(trackedPlayer).min(2).max(4),
   auto: z
     .object({
       quality: z.number().min(0).max(1),
@@ -149,6 +157,8 @@ export const visionShareRequest = z.object({
         email: z.string().trim().toLowerCase().email().max(200).optional(),
       }),
     )
-    .length(4),
+    .min(2)
+    .max(4)
+    .refine((a) => a.length !== 3, "two or four players"),
 });
 export const visionShareResponse = z.object({ ok: z.boolean(), sent: z.array(z.string()), failed: z.array(z.string()) });

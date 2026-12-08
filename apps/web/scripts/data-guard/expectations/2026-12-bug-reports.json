@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-bug-reports",
+  "description": "Report a problem from inside the app (migration 0060_bug_reports): one new, empty platform table (bug_reports: a person's own bug or error report; no tenant_id, no row-level security). Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

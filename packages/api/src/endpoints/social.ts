@@ -68,6 +68,12 @@ export const socialEndpoints = defineEndpoints("social", {
     params: S.socialPostParams, response: S.socialOnePostResponse,
     rateLimit: { limit: 60, windowMs: MIN },
   },
+  // Edit the person's OWN post (C6): the words only; the same checks as a new post. 404 not_found for anyone else's.
+  "social.editPost": {
+    method: "PATCH", path: "/social/posts/{id}", auth: "session", scope: "account",
+    params: S.socialPostParams, body: S.socialEditPostRequest, response: S.socialOnePostResponse,
+    rateLimit: write(20, 10 * MIN),
+  },
   "social.deletePost": {
     method: "DELETE", path: "/social/posts/{id}", auth: "session", scope: "account",
     params: S.socialPostParams, response: S.okResponse,
@@ -83,21 +89,54 @@ export const socialEndpoints = defineEndpoints("social", {
     params: S.socialPostParams, body: S.socialCommentRequest, response: S.socialCommentResponse,
     rateLimit: write(20, 10 * MIN),
   },
+  // Edit the person's OWN comment or reply (C6): the words only; the same checks as a new comment.
+  "social.editComment": {
+    method: "PATCH", path: "/social/comments/{id}", auth: "session", scope: "account",
+    params: S.socialPostParams, body: S.socialEditCommentRequest, response: S.socialCommentResponse,
+    rateLimit: write(30, 10 * MIN),
+  },
   "social.deleteComment": {
     method: "DELETE", path: "/social/comments/{id}", auth: "session", scope: "account",
     params: S.socialPostParams, response: S.okResponse,
     rateLimit: write(20, 10 * MIN),
   },
-  // Kudos on a post: given (PUT) or taken back (DELETE); twice is the same as once.
+  // Who reacted to a post (the list behind the line under it), each with their reaction type.
+  "social.kudosList": {
+    method: "GET", path: "/social/posts/{id}/kudos", auth: "session", scope: "account",
+    params: S.socialPostParams, response: S.socialKudosListResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  // A reaction on a post (kudos, or another type: C8a): given or changed (PUT, `reaction` optional) or taken back
+  // (DELETE); twice is the same as once. Only a new reaction tells the post's author; a change of type never does.
+  // Refusals: 400 bad_reaction (a type this server doesn't know).
   "social.kudos": {
     method: "PUT", path: "/social/posts/{id}/kudos", auth: "session", scope: "account",
-    params: S.socialPostParams, response: S.socialKudosResponse,
+    params: S.socialPostParams, body: S.socialKudosRequest, response: S.socialKudosResponse,
     rateLimit: write(120, 10 * MIN),
   },
   "social.unkudos": {
     method: "DELETE", path: "/social/posts/{id}/kudos", auth: "session", scope: "account",
     params: S.socialPostParams, response: S.socialKudosResponse,
     rateLimit: write(120, 10 * MIN),
+  },
+  // Tags (build sheet C4). The "@" box: people the person may tag, at most 8, by public id and display name; a
+  // lookup, so its own tighter budget than a read of the feed. Refusals: 400 bad_request (no place given, or both).
+  "social.tagSearch": {
+    method: "GET", path: "/social/tags/search", auth: "session", scope: "account",
+    query: S.socialTagSearchQuery, response: S.socialTagSearchResponse,
+    rateLimit: { limit: 40, windowMs: MIN },
+  },
+  // The tagged person takes their OWN tag off a post / a comment: there is no tag id to name or guess, and nothing
+  // else can change. 404 not_found for anyone not tagged there, for a tag already off, and for an id nobody has.
+  "social.removePostTag": {
+    method: "DELETE", path: "/social/posts/{id}/tags/me", auth: "session", scope: "account",
+    params: S.socialPostParams, response: S.okResponse,
+    rateLimit: write(60, 10 * MIN),
+  },
+  "social.removeCommentTag": {
+    method: "DELETE", path: "/social/comments/{id}/tags/me", auth: "session", scope: "account",
+    params: S.socialPostParams, response: S.okResponse,
+    rateLimit: write(60, 10 * MIN),
   },
   // A post's photo, outside the Gallery: the photo store's upload handshake
   // (only into social-photos/<you>/, at most 20 a day), then registering the
@@ -112,5 +151,19 @@ export const socialEndpoints = defineEndpoints("social", {
     method: "POST", path: "/social/clubs/{clubId}/photos", auth: "session", scope: "account",
     params: S.socialPhotoParams, body: S.socialPhotoAddRequest, response: S.socialPhotoAddResponse,
     rateLimit: write(30, 10 * MIN),
+  },
+  // The composer's link preview (C8c): the server fetches the person's own link (or answers from its cache). Every
+  // fetch also counts against the person and their address on the server; a cached answer doesn't.
+  "social.linkPreview": {
+    method: "POST", path: "/social/link-preview", auth: "session", scope: "account",
+    body: S.socialLinkPreviewRequest, response: S.socialLinkPreviewResponse,
+    rateLimit: write(30, 10 * MIN),
+  },
+  // A club's latest weekly recap (build sheet item 2.5), for its club page. A club where the person has no
+  // Community, or none at all, answers `recap: null`; module_off and suspended as for every social.* endpoint.
+  "social.clubRecap": {
+    method: "GET", path: "/social/clubs/{clubId}/recap", auth: "session", scope: "account",
+    params: S.socialRecapParams, response: S.socialRecapResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
   },
 });

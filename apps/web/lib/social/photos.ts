@@ -21,6 +21,10 @@
 // - One file is one photo (a unique index): the same URL can't be
 //   registered twice, so deleting one photo never removes another's file.
 //   And one photo is in at most one post (a unique index on the post).
+// - A post has up to six (C8, the carousel): the first is the post's
+//   photo_id, the others rows of social_post_photos (0063). Each is one of
+//   these photos with every rule above, read with the same checks
+//   (postPhotoJoinSql, morePostPhotos).
 // - Their own daily cap, per person and purpose, counted and written behind
 //   the person's lock (lib/player-lock.ts) so parallel requests can't pass it.
 //   It is counted twice: over the upload tokens handed out (a counter in
@@ -119,10 +123,8 @@ const ONE_MORE_TOKEN = `INSERT INTO rate_limits AS r (key_hash, count, reset_at)
   ON CONFLICT (key_hash) DO UPDATE SET
     count = CASE WHEN r.reset_at <= now() THEN 1 ELSE r.count + 1 END,
     reset_at = CASE WHEN r.reset_at <= now() THEN EXCLUDED.reset_at ELSE r.reset_at END`;
-/** The refusal for the day's cap, as photoUploadAnswer passes it back. */
+/** What `refuse` answers at the day's cap; photoUploadAnswer turns any refusal of ours into its `daily_limit` code. */
 const AT_THE_CAP = "Daily photo limit reached";
-/** photoUploadAnswer's refusal of a path outside the person's own folder (lib/photos-service.ts). */
-const WRONG_FOLDER = "Wrong folder";
 
 /**
  * Answers the Blob client's upload call for a post's or a listing's photo:
@@ -159,12 +161,10 @@ export async function socialPhotoUploadAnswer(
       }),
   });
   if (answer.status !== 400) return answer;
-  // photoUploadAnswer answers a refusal with its words (the Gallery's pages show them). Here they become
-  // the contract's codes: the day's cap is 429 rate_limited, everything else 400 invalid. Words that aren't
-  // ours (the store's library's) go to the server's log only, never to the person.
-  const said = String(answer.json.error ?? "");
-  if (said === AT_THE_CAP) return { status: 429, json: { error: "rate_limited" } };
-  if (said !== WRONG_FOLDER) console.error(`[social] a photo upload was refused: ${said.slice(0, 200)}`);
+  // photoUploadAnswer answers a refusal with a fixed code (lib/photos-service.ts UploadRefusal). Here they become
+  // the contract's codes: the day's cap is 429 rate_limited, everything else 400 invalid. The store library's own
+  // words are logged there and never reach the person.
+  if (answer.json.error === "daily_limit") return { status: 429, json: { error: "rate_limited" } };
   return { status: 400, json: { error: "invalid" } };
 }
 
@@ -239,6 +239,14 @@ export type PostPhoto = {
 };
 
 /**
+ * The photo (alias `ph`) is in no post: neither a post's first photo
+ * (social_posts.photo_id) nor a later one (social_post_photos, 0063, the
+ * carousel). One photo is in at most one post.
+ */
+const NOT_IN_A_POST = (ph: string) =>
+  `NOT EXISTS (SELECT 1 FROM social_posts po WHERE po.photo_id = ${ph}.id) AND NOT EXISTS (SELECT 1 FROM social_post_photos spp WHERE spp.photo_id = ${ph}.id)`;
+
+/**
  * The photo a new post may carry: the author's own, uploaded for a post, not
  * deleted, not in a post already, and approved or still waiting for an admin
  * (then the caller holds the post). Null for anything else: someone else's
@@ -254,7 +262,7 @@ export async function usablePostPhoto(db: Db, authorId: number, photoId: unknown
   const { rows } = await db.query(
     `SELECT ph.id, ph.status, ph.tenant_id, ph.display_url, ph.width, ph.height FROM player_photos ph
      WHERE ph.id = $2 AND ph.player_id = $1 AND ph.purpose = 'social' AND ph.deleted_at IS NULL AND ph.status IN ('approved', 'needs_review')
-       AND NOT EXISTS (SELECT 1 FROM social_posts po WHERE po.photo_id = ph.id)`,
+       AND ${NOT_IN_A_POST("ph")}`,
     [authorId, photoId],
   );
   const r = rows[0];
@@ -280,11 +288,106 @@ const ALIAS = /^[a-z_][a-z0-9_]*$/;
  * aliases from the code; anything else throws. Use it as
  *   FROM social_posts p ${postPhotoJoinSql("p", "ph")}
  * and read ph.display_url (the checked file), ph.width and ph.height.
+ *
+ * `viewerParam` ("$1", the account reading): a post shared with everyone
+ * (0038) from a club whose rows this connection can't read (another club's,
+ * under TENANT_SCOPE=enforce) gets its photo through
+ * social_everyone_post_photo, under the same conditions and the function's
+ * own floor (the post is `everyone` and `visible`, no block either way, no
+ * ban). Asked only when the club's own row isn't readable, and never for a
+ * `club` post: those cross no club.
  */
-export function postPhotoJoinSql(post: string, photo: string): string {
+export function postPhotoJoinSql(post: string, photo: string, viewerParam?: string): string {
   for (const alias of [post, photo]) if (!ALIAS.test(alias)) throw new Error(`postPhotoJoinSql: "${alias}" is not a table alias.`);
   if (post === photo) throw new Error("postPhotoJoinSql: the two aliases must differ.");
-  return `LEFT JOIN player_photos ${photo} ON ${photo}.id = ${post}.photo_id AND ${photo}.player_id = ${post}.author_id AND ${photo}.tenant_id = ${post}.club_id AND ${photo}.purpose = 'social' AND ${photo}.status = 'approved' AND ${photo}.deleted_at IS NULL`;
+  if (viewerParam !== undefined && !/^\$[1-9][0-9]*$/.test(viewerParam)) throw new Error(`postPhotoJoinSql: "${viewerParam}" is not a parameter like $1.`);
+  const checked = (t: string) => `${t}.id = ${post}.photo_id AND ${t}.player_id = ${post}.author_id AND ${t}.tenant_id = ${post}.club_id AND ${t}.purpose = 'social' AND ${t}.status = 'approved' AND ${t}.deleted_at IS NULL`;
+  if (viewerParam === undefined) return `LEFT JOIN player_photos ${photo} ON ${checked(photo)}`;
+  // The club's own row first; the function only when that isn't readable here. Both give id, display_url, width, height.
+  return `LEFT JOIN LATERAL (
+       (SELECT ppj.id, ppj.display_url, ppj.width, ppj.height FROM player_photos ppj WHERE ${checked("ppj")})
+       UNION ALL
+       (SELECT ${post}.photo_id, ppg.display_url, ppg.width, ppg.height FROM social_everyone_post_photo(${post}.id, ${viewerParam}::int, false) ppg
+        WHERE ${post}.visibility = 'everyone' AND ${post}.photo_id IS NOT NULL)
+       LIMIT 1) ${photo} ON true`;
+}
+
+/**
+ * Of these photos, the ones a post already has (as its first photo or a later
+ * one). Asked again behind the author's lock when a post is written: the look
+ * in usablePostPhoto comes before the lock, and a photo's two places have a
+ * unique key each but none across both.
+ */
+export async function photosInPosts(db: Db, photoIds: number[]): Promise<number[]> {
+  if (photoIds.length === 0) return [];
+  const { rows } = await db.query(
+    `SELECT photo_id FROM social_posts WHERE photo_id = ANY($1::int[]) UNION SELECT photo_id FROM social_post_photos WHERE photo_id = ANY($1::int[])`,
+    [photoIds],
+  );
+  return rows.map((r) => Number(r.photo_id));
+}
+
+/** One photo of a post as a reader sees it: the checked file and its size. */
+export type ShownPhoto = { url: string; width: number | null; height: number | null };
+
+/**
+ * The later photos (positions 2 to 6, the carousel: social_post_photos, 0063)
+ * of these posts, for `viewerId`, in order. The same checks on every read as
+ * the first photo's join (postPhotoJoinSql): each photo is the author's own
+ * post photo, filed under the post's club, approved and not deleted, so one
+ * still waiting for an admin, refused, hidden or deleted is simply not there
+ * (and its post shows the others). A post shared with everyone from a club
+ * this connection can't read (TENANT_SCOPE=enforce) gets them through
+ * social_everyone_post_more_photos, under that function's own floor. Only for
+ * posts the caller has already found the viewer may see (postVisibleSql):
+ * this reads photos, it doesn't decide who sees a post.
+ */
+export async function morePostPhotos(db: Db, viewerId: number, postIds: number[]): Promise<Map<number, ShownPhoto[]>> {
+  const shown = new Map<number, ShownPhoto[]>();
+  if (postIds.length === 0 || !id(viewerId)) return shown;
+  const { rows } = await db.query(
+    `SELECT DISTINCT ON (x.post_id, x.position) x.post_id, x.position, x.display_url, x.width, x.height FROM (
+       SELECT spp.post_id, spp.position, ph.display_url, ph.width, ph.height
+       FROM social_post_photos spp
+       JOIN social_posts p ON p.id = spp.post_id
+       JOIN player_photos ph ON ph.id = spp.photo_id AND ph.player_id = p.author_id AND ph.tenant_id = p.club_id
+        AND ph.purpose = 'social' AND ph.status = 'approved' AND ph.deleted_at IS NULL
+       WHERE spp.post_id = ANY($1::bigint[])
+       UNION ALL
+       SELECT g.post_id, g.position, g.display_url, g.width, g.height FROM social_everyone_post_more_photos($1::bigint[], $2::int, false) g
+     ) x ORDER BY x.post_id, x.position`,
+    [postIds, viewerId],
+  );
+  for (const r of rows) {
+    const postId = Number(r.post_id);
+    const list = shown.get(postId) ?? [];
+    list.push({ url: String(r.display_url), width: r.width === null ? null : Number(r.width), height: r.height === null ? null : Number(r.height) });
+    shown.set(postId, list);
+  }
+  return shown;
+}
+
+/**
+ * How many photos of each of these posts (first and later) are still waiting
+ * for the image check or an admin: for the AUTHOR's own posts only, so the
+ * app can say "1 photo is waiting for a check" where the carousel shows the
+ * others. Never asked for anyone else's post: a waiting photo is the
+ * author's business until it is approved.
+ */
+export async function waitingPostPhotos(db: Db, authorId: number, postIds: number[]): Promise<Map<number, number>> {
+  const waiting = new Map<number, number>();
+  if (postIds.length === 0 || !id(authorId)) return waiting;
+  const { rows } = await db.query(
+    `SELECT p.id AS post_id, count(*)::int AS n
+     FROM social_posts p
+     CROSS JOIN LATERAL (SELECT p.photo_id AS photo_id WHERE p.photo_id IS NOT NULL UNION ALL SELECT spp.photo_id FROM social_post_photos spp WHERE spp.post_id = p.id) x
+     JOIN player_photos ph ON ph.id = x.photo_id AND ph.player_id = p.author_id AND ph.purpose = 'social' AND ph.deleted_at IS NULL AND ph.status IN ('pending', 'needs_review')
+     WHERE p.id = ANY($1::bigint[]) AND p.author_id = $2
+     GROUP BY p.id`,
+    [postIds, authorId],
+  );
+  for (const r of rows) waiting.set(Number(r.post_id), Number(r.n));
+  return waiting;
 }
 
 /**
@@ -433,7 +536,7 @@ export async function deleteSocialPhotos(
   // The files are gone. One statement: the rows no post points at are deleted, the rest marked.
   await db.query(
     `WITH mine AS (
-       SELECT ph.id, EXISTS (SELECT 1 FROM social_posts po WHERE po.photo_id = ph.id) AS in_post
+       SELECT ph.id, (EXISTS (SELECT 1 FROM social_posts po WHERE po.photo_id = ph.id) OR EXISTS (SELECT 1 FROM social_post_photos spp WHERE spp.photo_id = ph.id)) AS in_post
        FROM player_photos ph WHERE ph.id = ANY($2::int[]) AND ph.player_id = $1 AND ph.purpose IN ('social', 'market')
        FOR UPDATE OF ph
      ), gone AS (

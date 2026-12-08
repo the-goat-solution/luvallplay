@@ -3,15 +3,21 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { format } from "@luvallplay/i18n/format";
 import { social, RULE_COUNT, RULES_VERSION, type SocialKey } from "@luvallplay/i18n/social";
-import { COMMUNITY_RULES_VERSION, REPORT_REASONS, cleanText, severityOf } from "@luvallplay/core/social";
+import { COMMUNITY_RULES_VERSION, REPORT_DUE_HOURS, REPORT_REASONS, cleanText, severityOf } from "@luvallplay/core/social";
 import { isHomePath, titleKeyForPath } from "../src/lib/nav.ts";
 import {
   ago,
   defaultDisplayName,
   errorKey,
   feedClubParam,
+  feedQuery,
+  isForEveryone,
+  parseScope,
+  postVisibilityField,
   isSerious,
+  kudosLine,
   matchLine,
+  nameProblem,
   personInitials,
   postLine,
   safePhotoUrl,
@@ -104,6 +110,13 @@ describe("Social: a post in words", () => {
     assert.equal(defaultDisplayName("", ""), "");
     assert.equal([...defaultDisplayName("A".repeat(60), "B")].length, 40);
   });
+  test("a display name is checked as the server checks it (Join, and agreeing again with an old name)", () => {
+    assert.equal(nameProblem("Mia M.", 40), null);
+    assert.equal(nameProblem("   ", 40), "err_name_required");
+    assert.equal(nameProblem("🏸".repeat(40), 40), null, "40 characters, not 80 UTF-16 units");
+    assert.equal(nameProblem("🏸".repeat(41), 40), "err_name_too_long");
+    assert.equal(nameProblem("  Mia  ", 3), null, "the spaces round it don't count");
+  });
 });
 
 describe("Social: the feed's pages after an action", () => {
@@ -123,6 +136,37 @@ describe("Social: the feed's pages after an action", () => {
     assert.equal(feedClubParam(undefined), undefined);
     assert.equal(feedClubParam(["wolves", "foxes", "wolves"]), "foxes,wolves");
     assert.equal(feedClubParam([]), null);
+  });
+});
+
+describe("Community: All or My club, and who can see a post", () => {
+  test("the filter kept on the device: only 'club' is My club; anything else (nothing kept, an old value) is All", () => {
+    assert.equal(parseScope("club"), "club");
+    for (const v of [null, undefined, "", "all", "everyone", "CLUB"]) assert.equal(parseScope(v), "all", String(v));
+  });
+  test("what the feed is asked: All is the default and isn't sent; My club is; named clubs (the Home card) decide alone", () => {
+    assert.deepEqual(feedQuery("all", undefined), {});
+    assert.deepEqual(feedQuery("club", undefined), { scope: "club" });
+    assert.deepEqual(feedQuery("club", "three-wolves"), { club: "three-wolves" });
+    assert.deepEqual(feedQuery("all", "foxes,wolves"), { club: "foxes,wolves" });
+  });
+  test("a post is for the club unless the person chose everyone: the club is never sent, so an older server takes it too", () => {
+    assert.deepEqual(postVisibilityField("club"), {});
+    assert.deepEqual(postVisibilityField("everyone"), { visibility: "everyone" });
+  });
+  test("a post shared with everyone is marked; one from an older server (no visibility) is the club's", () => {
+    assert.equal(isForEveryone(post({ visibility: "everyone" })), true);
+    assert.equal(isForEveryone(post({ visibility: "club" })), false);
+    assert.equal(isForEveryone(post()), false);
+  });
+  test("the words: Community in both languages, and the composer's choice says who will see it", () => {
+    assert.equal(social.en.title, "Community");
+    assert.equal(social.vi.title, "Cộng đồng");
+    assert.equal(social.en.preview_title, "Community");
+    for (const lang of ["en", "vi"] as const) for (const [key, text] of Object.entries(social[lang])) assert.doesNotMatch(text, /club feed|bảng tin câu lạc bộ/i, `${lang}.${key}`);
+    assert.equal(t("compose_who_club_hint", { club: "Three Wolves" }), "Members of Three Wolves.");
+    assert.equal(t("compose_who_club_hint_followers", { club: "Three Wolves" }), "Members of Three Wolves, and your followers in other clubs.");
+    assert.deepEqual([t("scope_all"), t("scope_club"), t("scope_clubs")], ["All", "My club", "My clubs"]);
   });
 });
 
@@ -146,6 +190,28 @@ describe("Social: reports and refusals", () => {
     for (const lang of ["en", "vi"] as const) for (const [k, v] of Object.entries(social[lang])) assert.doesNotMatch(v, /\p{Extended_Pictographic}/u, `${lang}.${k}`);
     assert.deepEqual(Object.keys(social.vi).sort(), Object.keys(social.en).sort());
   });
+  test("held text is never said to wait for a moderator: nothing shows it to one, and nothing releases it", () => {
+    for (const lang of ["en", "vi"] as const) {
+      const held = Object.entries(social[lang]).filter(([k]) => /held/.test(k));
+      assert.ok(held.length >= 2, `${lang}: the held lines`);
+      for (const [k, v] of held) {
+        assert.doesNotMatch(v, /moderator|kiểm duyệt|until|cho đến khi/i, `${lang}.${k} promises a moderator's check`);
+        assert.match(v, lang === "en" ? /only you/i : /chỉ bạn/i, `${lang}.${k} says only the author sees it`);
+      }
+    }
+  });
+  test("the rules say adults only, give the response times the server's deadlines use, and where to ask again", () => {
+    const hours = { en: (n: number) => `within ${n} hours`, vi: (n: number) => `trong vòng ${n} giờ` };
+    for (const lang of ["en", "vi"] as const) {
+      const w = social[lang];
+      assert.match(w.rule_3, /18/, `${lang}: rule 3 says 18`);
+      for (const n of [REPORT_DUE_HOURS.serious, REPORT_DUE_HOURS.normal]) assert.ok(w.rules_times.includes(hours[lang](n)), `${lang}: rules_times says ${hours[lang](n)}`);
+      // The appeal names the safety contact when the server gives one, and the safety team when it doesn't.
+      assert.ok(w.rules_appeal.includes("{email}"), `${lang}: rules_appeal has {email}`);
+      assert.ok(!w.rules_appeal_plain.includes("{"), `${lang}: rules_appeal_plain has no placeholder`);
+      assert.equal(format(w.rules_appeal, { email: "safety@example.test" }).includes("safety@example.test"), true);
+    }
+  });
 });
 
 describe("Social: what the person types and what the server shows", () => {
@@ -163,5 +229,42 @@ describe("Social: what the person types and what the server shows", () => {
   test("a post's photo is shown only from an https address", () => {
     assert.equal(safePhotoUrl("https://store.public.blob.vercel-storage.com/social-photos/3/a.jpg"), "https://store.public.blob.vercel-storage.com/social-photos/3/a.jpg");
     for (const bad of ["http://example.com/a.jpg", "javascript:alert(1)", "data:image/png;base64,AAAA", "//example.com/a.jpg", "/a.jpg", "not a url", "", undefined]) assert.equal(safePhotoUrl(bad), null, String(bad));
+  });
+});
+
+describe("the line under a post that says who gave kudos", () => {
+  const say = (lang: "en" | "vi") => (key: SocialKey, vars?: Record<string, string | number>) => format(social[lang][key], vars, lang);
+  const en = say("en");
+  const line = (kudos: number, kudosByMe: boolean, kudosBy?: string[], t = en) => kudosLine({ kudos, kudosByMe, ...(kudosBy ? { kudosBy } : {}) }, t);
+
+  test("no kudos, no line", () => {
+    assert.equal(line(0, false), null);
+  });
+
+  test("names first (the reader as You), then how many more, as Facebook says it", () => {
+    assert.equal(line(1, true), "You");
+    assert.equal(line(1, false, ["Anna"]), "Anna");
+    assert.equal(line(2, true, ["Anna"]), "You and Anna");
+    assert.equal(line(2, false, ["Anna", "Ben"]), "Anna and Ben");
+    assert.equal(line(3, true, ["Anna", "Ben"]), "You, Anna and 1 other");
+    assert.equal(line(3, false, ["Anna", "Ben"]), "Anna, Ben and 1 other");
+    assert.equal(line(5, true, ["Anna", "Ben"]), "You, Anna and 3 others");
+    assert.equal(line(9, false, ["Anna", "Ben"]), "Anna, Ben and 7 others");
+    assert.equal(line(4, true), "You and 3 others");
+  });
+
+  test("no names to give (an older server) is the plain count; never a negative 'others'", () => {
+    assert.equal(line(1, false), "1 kudos");
+    assert.equal(line(7, false), "7 kudos");
+    assert.equal(line(1, false, ["Anna", "Ben"]), "1 kudos", "more names than kudos (a count read before the names): the count, not '-1 others'");
+  });
+
+  test("in Vietnamese too, and every key is there in both languages", () => {
+    const vi = say("vi");
+    assert.equal(line(5, true, ["An", "Bình"], vi), "Bạn, An và 3 người khác");
+    assert.equal(line(2, false, ["An", "Bình"], vi), "An và Bình");
+    for (const key of ["kudos_you", "kudos_by_1", "kudos_by_2", "kudos_by_1_one", "kudos_by_1_n", "kudos_by_2_one", "kudos_by_2_n", "kudos_list_title", "kudos_list_open", "kudos_list_more"] as const) {
+      assert.ok(social.en[key] && social.vi[key], key);
+    }
   });
 });

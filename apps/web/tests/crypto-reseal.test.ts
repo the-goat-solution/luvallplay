@@ -22,6 +22,7 @@ import { migrate } from "../scripts/db/migrate.mjs";
 import { KeyNotConfirmedError, PURPOSES, RESEAL_PURPOSES, reseal } from "../lib/crypto-purposes.ts";
 import { pushSeal } from "../lib/push/seal.ts";
 import { moderationSeal } from "../lib/moderation/seal.ts";
+import { sealAppleToken } from "../lib/apple-signin/seal.ts";
 import { addressesFor, setPrefs } from "../lib/push/devices.ts";
 import { addChild } from "../lib/juniors/family.ts";
 import { juniorsVault, readMedicalNotesAsGuardian, setMedicalNotes } from "../lib/juniors/care.ts";
@@ -42,6 +43,7 @@ test("every sealed column has its purpose: its own key list, its table and key, 
     ["players.phone_sealed", "CONTACT_KEKS", "players", "phone_sealed"],
     ["content_reports.details_sealed", "MODERATION_KEKS", "content_reports", "details_sealed"],
     ["moderation_evidence.sealed", "MODERATION_KEKS", "moderation_evidence", "sealed"],
+    ["player_identities.refresh_token_sealed", "APPLE_TOKEN_KEKS", "player_identities", "refresh_token_sealed"],
   ]);
   // One key list per purpose, except a report's two columns, which share MODERATION_KEKS and differ in what they are bound to.
   const lists = PURPOSES.map((p) => p.env);
@@ -72,11 +74,38 @@ test("every sealed column has its purpose: its own key list, its table and key, 
   assert.throws(() => envelope.open(evidence.binding({ report_id: 12 }), moderation.seal(12, "x")), SealError, "the two don't open as each other");
   assert.equal(details.tenant ?? evidence.tenant, undefined, "platform-wide: not handled club by club");
 
+  // Apple's refresh token: sealed by lib/apple-signin/seal.ts, bound to the person and Apple's id for them.
+  const apple = of("player_identities.refresh_token_sealed");
+  const identity = { player_id: 3, subject: "001234.abcdef.5678" };
+  assert.equal(envelope.open(apple.binding(identity), sealAppleToken({ playerId: 3, subject: identity.subject }, "refresh-token-value", { APPLE_TOKEN_KEKS: keys })), "refresh-token-value");
+  assert.deepEqual(apple.key(identity), { where: "player_id = $1 AND provider = 'apple' AND subject = $2", params: [3, identity.subject] });
+  assert.equal(apple.tenant, undefined, "platform-wide, like player_sessions");
+
   const notes = of("junior_medical_notes.sealed");
   const note = { tenant_id: 2, junior_profile_id: 7 };
   assert.deepEqual(notes.binding(note), [2, "juniors.medical", "child:7"]);
   assert.deepEqual(notes.key(note), { where: "tenant_id = $1 AND junior_profile_id = $2", params: [2, 7] });
   assert.equal(notes.tenant?.(note), 2, "club-owned: handled one club at a time");
+});
+
+// The migration for player_identities is held (PR #273): until it has run on a
+// database, a run for that purpose finds nothing to do, and says why.
+test("player_identities.refresh_token_sealed: no table yet means nothing to count, not an error", async () => {
+  const asked: string[] = [];
+  const noTable = {
+    query: async (text: string) => {
+      asked.push(text);
+      if (/to_regclass/.test(text)) return { rows: [{ ok: false }] };
+      throw new Error(`relation "player_identities" does not exist`);
+    },
+  };
+  const lines: string[] = [];
+  for (const apply of [false, true]) {
+    const result = await reseal(noTable, { purpose: "player_identities.refresh_token_sealed", apply, env: { APPLE_TOKEN_KEKS: `a1:${key()}` }, log: (l) => lines.push(l) });
+    assert.deepEqual([result.todo, result.done, result.problems, result.byKey], [0, 0, 0, {}]);
+  }
+  assert.ok(lines.some((l) => /player_identities doesn't exist/.test(l)));
+  assert.ok(asked.every((q) => /to_regclass/.test(q)), "nothing else was asked of the database");
 });
 
 describe("re-sealing after a key rotation", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST_URL" : false }, () => {

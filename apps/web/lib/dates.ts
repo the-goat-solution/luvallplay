@@ -53,7 +53,7 @@ export const DEFAULT_CLUB_CLOCK: ClubClock = {
   bookingCutoffHour: BOOKING_CUTOFF_HOUR,
 };
 
-function getClubNow(now: Date, timezone: string = CLUB_TIME_ZONE): { dateKey: string; hour: number } {
+export function getClubNow(now: Date, timezone: string = CLUB_TIME_ZONE): { dateKey: string; hour: number } {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
     year: "numeric",

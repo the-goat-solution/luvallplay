@@ -8,8 +8,9 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 // Watches the report queues' deadlines (12 hours for a serious report, 24 for
-// the rest; Social plan, Task 7). Owned by Moderation, so it is answered only
-// where that module is on: nowhere, while Social and the Marketplace are hidden.
+// the rest; Social plan, Task 7). Owned by the platform (packages/modules
+// routes.ts), so it always runs: reports are filed in every club, also where
+// the Moderation module is off.
 //
 // Each run moves every overdue club report to the platform's queue and emails
 // the platform's moderators (PLATFORM_MODERATOR_EMAILS, never the club's alert

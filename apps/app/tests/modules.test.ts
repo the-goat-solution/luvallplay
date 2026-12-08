@@ -1,7 +1,7 @@
 // Product rules on a club's modules (src/lib/modules.ts).
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { offeredModules, withProductRules } from "../src/lib/modules.ts";
+import { offeredModules, storeModules, STORE_HELD_MODULES, withProductRules } from "../src/lib/modules.ts";
 
 describe("Vision is for badminton clubs", () => {
   test("a badminton club keeps Vision; any other sport, or none known, doesn't", () => {
@@ -15,6 +15,27 @@ describe("Vision is for badminton clubs", () => {
     assert.equal(withProductRules(tw), tw);
     const tennis = { modules: ["vision", "arena"], club: { sports: ["tennis"] }, terms: { visionName: "Ace Cam" } };
     assert.deepEqual(withProductRules(tennis), { ...tennis, modules: ["arena"] });
+  });
+});
+
+describe("the store app leaves out Marketplace and Juniors until their store paperwork is done", () => {
+  const club = { modules: ["arena", "marketplace", "shop", "juniors"], club: { sports: ["badminton"] } };
+  test("a production store build drops them whatever the server sends; a store test build keeps them", () => {
+    assert.deepEqual(STORE_HELD_MODULES, ["marketplace", "juniors"]);
+    assert.deepEqual(storeModules(club.modules, true), ["arena", "shop"]);
+    assert.deepEqual(storeModules(club.modules, false), club.modules);
+  });
+  test("the club's config follows: untouched in a browser, without the two in the store app", () => {
+    const g = globalThis as { Capacitor?: unknown };
+    assert.equal(withProductRules(club), club, "a browser: the same object");
+    g.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+    try {
+      assert.deepEqual(withProductRules(club).modules, ["arena", "shop"]);
+      const plain = { modules: ["arena", "shop"], club: { sports: ["badminton"] } };
+      assert.equal(withProductRules(plain), plain, "nothing to drop: the same object");
+    } finally {
+      delete g.Capacitor;
+    }
   });
 });
 

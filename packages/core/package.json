@@ -26,7 +26,19 @@
     "./rating": "./src/rating/index.ts",
     "./scoring": "./src/scoring/index.ts",
     "./social": "./src/social/index.ts",
-    "./marketplace": "./src/marketplace/index.ts"
+    "./crash-config": "./src/crash-config.ts",
+    "./onboarding": "./src/onboarding/index.ts",
+    "./marketplace": "./src/marketplace/index.ts",
+    "./polls": "./src/polls/index.ts",
+    "./notices": "./src/notices.ts",
+    "./club-join": "./src/club-join.ts",
+    "./player-profile": "./src/player-profile.ts",
+    "./open-matches": "./src/open-matches.ts",
+    "./match-results": "./src/match-results.ts",
+    "./club-cover": "./src/club-cover.ts",
+    "./rotation": "./src/rotation/index.ts",
+    "./ladder": "./src/ladder/index.ts",
+    "./recap": "./src/recap/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

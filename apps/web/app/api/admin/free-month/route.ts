@@ -138,4 +138,4 @@ export const POST = auditedRoute("membership.free_month", async function POST(re
     const message = e instanceof Error ? e.message : "Could not reach Stripe";
     return NextResponse.json({ error: message }, { status: 502 });
   }
-});
+}, { stepUp: true });

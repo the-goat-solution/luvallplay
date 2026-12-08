@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-post-photos",
+  "description": "Several photos in one Community post, shown as a carousel (build sheet item C8; migration 0065_post_photos): one new, empty, platform-wide table (social_post_photos: a post's photos after its first, positions 2 to 6), like social_posts and social_tags, with no tenant_id and no row-level security; UPDATE taken back from the app's role on it; two new SECURITY DEFINER functions (social_everyone_post_more_photos, moderation_post_more_photo_urls) callable by the app's role only. Nothing existing is altered: a post's first photo stays social_posts.photo_id. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

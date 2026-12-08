@@ -14,7 +14,6 @@ import {
   financialYearRange,
   formatCents,
   formatDateKey,
-  monthLabel,
   monthsBetween,
   parseFinanceFilters,
   type CategoryBreakdown,
@@ -22,6 +21,8 @@ import {
 import { getCategoryBreakdown, getEarliestEntryDate, getMonthlyTotals } from "@/lib/finance-db";
 import { getFundsAt, getOpeningBalances } from "@/lib/bank-db";
 import { clubName } from "@/lib/club-brand";
+import { adminText } from "@/lib/admin-lang";
+import { admin, type AdminKey } from "@luvallplay/i18n/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -70,14 +71,17 @@ export default async function AnnualReportPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  const { t } = await adminText();
+  const catName = (v: string) => (`fin_cat_${v}` in admin.en ? t(`fin_cat_${v}` as AdminKey) : categoryLabel(v));
+  const monthName = (month: string) => `${t(`fin_month_${Number(month.slice(5, 7))}` as AdminKey)} ${month.slice(0, 4)}`;
   const { dateKey: today } = getClubToday(new Date(), await clubClock());
   const currentFy = financialYearOf(today);
 
   if (!process.env.POSTGRES_URL) {
     return (
       <div className={styles.page}>
-        <PageHeader title="Annual report" subtitle="The year's accounts, laid out for the AGM. Print it or save it as a PDF." />
-        <p>Database is not configured.</p>
+        <PageHeader title={t("nav_annual_report")} subtitle={t("rep_subtitle")} />
+        <p>{t("play_no_db")}</p>
       </div>
     );
   }
@@ -130,38 +134,38 @@ export default async function AnnualReportPage({
     parseFinanceFilters({ preset: "custom", from: range.from, to }, today),
   ).toString();
   const periodTitle = inProgress
-    ? `Year to date — 1 April ${fy} to ${formatDateKey(today)}`
-    : `Year ended 31 March ${fy + 1}`;
-  const thisCol = `FY ${financialYearLabel(fy)}${inProgress ? " (to date)" : ""}`;
-  const lastCol = `FY ${financialYearLabel(fy - 1)}${inProgress ? " (same period)" : ""}`;
+    ? t("rep_period_ytd", { fy, date: formatDateKey(today) })
+    : t("rep_period_ended", { year: fy + 1 });
+  const thisCol = `${t("rep_fy", { label: financialYearLabel(fy) })}${inProgress ? ` ${t("rep_to_date")}` : ""}`;
+  const lastCol = `${t("rep_fy", { label: financialYearLabel(fy - 1) })}${inProgress ? ` ${t("rep_same_period")}` : ""}`;
 
   return (
     <div className={styles.page}>
       <div className={styles.noPrint}>
         <PageHeader
-          title="Annual report"
-          subtitle="The year's accounts, laid out for the AGM. Print it or save it as a PDF."
+          title={t("nav_annual_report")}
+          subtitle={t("rep_subtitle")}
           actions={
             <>
-              <ExportButton href={`/api/admin/finance/export?${exportQs}`}>⤓ Excel (all transactions)</ExportButton>
+              <ExportButton href={`/api/admin/finance/export?${exportQs}`}>{t("rep_excel")}</ExportButton>
               <PrintButton />
             </>
           }
         />
         <form method="get" className={styles.toolbar} style={{ marginTop: 0 }}>
           <label className={styles.field}>
-            <span className={styles.label}>Financial year</span>
+            <span className={styles.label}>{t("rep_financial_year")}</span>
             <AutoSubmitSelect name="fy" defaultValue={String(fy)} className={styles.select}>
               {fyOptions.map((o) => (
                 <option key={o} value={o}>
-                  FY {financialYearLabel(o)} (1 Apr {o} – 31 Mar {o + 1}){o === currentFy ? " — in progress" : ""}
+                  {t("rep_fy_option", { label: financialYearLabel(o), from: o, to: o + 1 })}{o === currentFy ? ` — ${t("rep_in_progress")}` : ""}
                 </option>
               ))}
             </AutoSubmitSelect>
           </label>
           <noscript>
             <button type="submit" className={styles.button} style={{ alignSelf: "flex-end" }}>
-              Show
+              {t("rep_show")}
             </button>
           </noscript>
         </form>
@@ -170,12 +174,12 @@ export default async function AnnualReportPage({
       <article className={styles.report}>
         <header className={styles.reportHead}>
           <div className={styles.reportClub}>{clubName()}</div>
-          <h2 className={styles.reportTitle}>Annual financial report</h2>
+          <h2 className={styles.reportTitle}>{t("rep_title")}</h2>
           <div className={styles.cardSub}>{periodTitle}</div>
         </header>
 
         <table className={styles.statement}>
-          <caption>Statement of Receipts and Payments</caption>
+          <caption>{t("rep_stmt")}</caption>
           <thead>
             <tr>
               <th />
@@ -185,54 +189,54 @@ export default async function AnnualReportPage({
           </thead>
           <tbody>
             <tr className={styles.stmtGroup}>
-              <td colSpan={3}>Receipts</td>
+              <td colSpan={3}>{t("rep_receipts")}</td>
             </tr>
             {receipts.length === 0 ? (
               <tr className={styles.stmtIndent}>
-                <td>No receipts</td>
+                <td>{t("rep_no_receipts")}</td>
                 <td>{acct(0)}</td>
                 <td>{acct(0)}</td>
               </tr>
             ) : (
               receipts.map((l) => (
                 <tr key={`in-${l.category}`} className={styles.stmtIndent}>
-                  <td>{categoryLabel(l.category)}</td>
+                  <td>{catName(l.category)}</td>
                   <td>{acct(l.current)}</td>
                   <td>{acct(l.prior)}</td>
                 </tr>
               ))
             )}
             <tr className={styles.stmtTotal}>
-              <td>Total receipts</td>
+              <td>{t("rep_total_receipts")}</td>
               <td>{acct(totalIn)}</td>
               <td>{acct(priorIn)}</td>
             </tr>
 
             <tr className={styles.stmtGroup}>
-              <td colSpan={3}>Payments</td>
+              <td colSpan={3}>{t("rep_payments")}</td>
             </tr>
             {payments.length === 0 ? (
               <tr className={styles.stmtIndent}>
-                <td>No payments</td>
+                <td>{t("rep_no_payments")}</td>
                 <td>{acct(0)}</td>
                 <td>{acct(0)}</td>
               </tr>
             ) : (
               payments.map((l) => (
                 <tr key={`out-${l.category}`} className={styles.stmtIndent}>
-                  <td>{categoryLabel(l.category)}</td>
+                  <td>{catName(l.category)}</td>
                   <td>{acct(l.current)}</td>
                   <td>{acct(l.prior)}</td>
                 </tr>
               ))
             )}
             <tr className={styles.stmtTotal}>
-              <td>Total payments</td>
+              <td>{t("rep_total_payments")}</td>
               <td>{acct(totalOut)}</td>
               <td>{acct(priorOut)}</td>
             </tr>
             <tr className={styles.stmtGrand}>
-              <td>{surplus < 0 ? "Deficit" : "Surplus"} for the year (receipts − payments)</td>
+              <td>{t(surplus < 0 ? "rep_deficit_year" : "rep_surplus_year")}</td>
               <td>{acct(surplus)}</td>
               <td>{acct(priorSurplus)}</td>
             </tr>
@@ -240,50 +244,48 @@ export default async function AnnualReportPage({
         </table>
 
         <table className={styles.statement}>
-          <caption>Cash and bank</caption>
+          <caption>{t("rep_cash_bank")}</caption>
           {fundsStart && fundsEnd ? (
             <>
               <thead>
                 <tr>
                   <th />
-                  <th>Start · {formatDateKey(range.from)}</th>
-                  <th>End · {formatDateKey(to)}</th>
+                  <th>{t("rep_start", { date: formatDateKey(range.from) })}</th>
+                  <th>{t("rep_end", { date: formatDateKey(to) })}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr className={styles.stmtIndent}>
-                  <td>Bank (ANZ)</td>
+                  <td>{t("bank_fund_bank")}</td>
                   <td>{acct(fundsStart.bankCents)}</td>
                   <td>{acct(fundsEnd.bankCents)}</td>
                 </tr>
                 <tr className={styles.stmtIndent}>
-                  <td>Held by Stripe (awaiting payout)</td>
+                  <td>{t("rep_stripe_held")}</td>
                   <td>{acct(fundsStart.stripeCents)}</td>
                   <td>{acct(fundsEnd.stripeCents)}</td>
                 </tr>
                 <tr className={styles.stmtIndent}>
-                  <td>Cash on hand</td>
+                  <td>{t("bank_fund_cash")}</td>
                   <td>{acct(fundsStart.cashCents)}</td>
                   <td>{acct(fundsEnd.cashCents)}</td>
                 </tr>
                 <tr className={styles.stmtGrand}>
-                  <td>Total cash and bank</td>
+                  <td>{t("rep_total_cash_bank")}</td>
                   <td>{acct(fundsTotal(fundsStart))}</td>
                   <td>{acct(fundsTotal(fundsEnd))}</td>
                 </tr>
                 <tr className={styles.stmtGroup}>
-                  <td colSpan={3}>Check</td>
+                  <td colSpan={3}>{t("rep_check")}</td>
                 </tr>
                 <tr className={styles.stmtIndent}>
-                  <td>Funds at start + {surplus < 0 ? "deficit" : "surplus"}</td>
+                  <td>{t(surplus < 0 ? "rep_funds_plus_deficit" : "rep_funds_plus_surplus")}</td>
                   <td />
                   <td>{acct(expectedClose!)}</td>
                 </tr>
                 <tr className={styles.stmtIndent}>
                   <td>
-                    {difference === 0
-                      ? "✓ Agrees with funds at end of year"
-                      : "⚠ Unexplained difference — reconcile the bank before the AGM"}
+                    {difference === 0 ? t("rep_agrees") : t("rep_unexplained")}
                   </td>
                   <td />
                   <td>{acct(difference ?? 0)}</td>
@@ -294,9 +296,7 @@ export default async function AnnualReportPage({
             <tbody>
               <tr>
                 <td className={styles.hint} style={{ textAlign: "left" }}>
-                  {opening
-                    ? `Opening balances start on ${formatDateKey(opening.date)}, after the start of this year — set them to 1 April ${fy} or earlier on the Bank & reconciliation page to show the year's cash and bank position.`
-                    : "Set opening balances on the Bank & reconciliation page to show the club's cash and bank position here."}
+                  {opening ? t("rep_opening_late", { date: formatDateKey(opening.date), fy }) : t("rep_opening_none")}
                 </td>
               </tr>
             </tbody>
@@ -304,26 +304,26 @@ export default async function AnnualReportPage({
         </table>
 
         <table className={styles.statement}>
-          <caption>By month</caption>
+          <caption>{t("rep_by_month")}</caption>
           <thead>
             <tr>
-              <th>Month</th>
-              <th>Receipts</th>
-              <th>Payments</th>
-              <th>Net</th>
+              <th>{t("fin_chart_month")}</th>
+              <th>{t("rep_receipts")}</th>
+              <th>{t("rep_payments")}</th>
+              <th>{t("fin_net")}</th>
             </tr>
           </thead>
           <tbody>
             {months.map((m) => (
               <tr key={m.month}>
-                <td>{monthLabel(m.month, { year: true })}</td>
+                <td>{monthName(m.month)}</td>
                 <td>{acct(m.receivedCents)}</td>
                 <td>{acct(m.spentCents)}</td>
                 <td>{acct(m.receivedCents - m.spentCents)}</td>
               </tr>
             ))}
             <tr className={styles.stmtTotal}>
-              <td>Total</td>
+              <td>{t("fin_total")}</td>
               <td>{acct(totalIn)}</td>
               <td>{acct(totalOut)}</td>
               <td>{acct(surplus)}</td>
@@ -333,15 +333,13 @@ export default async function AnnualReportPage({
 
         <ol className={styles.reportNotes}>
           <li>
-            Prepared on a cash basis (receipts and payments), as allowed for small not-for-profit entities under PBE
-            SFR-C (NFP). Money is recorded when it is received or paid.
+            {t("rep_note_1")}
           </li>
           <li>
-            Card payments are shown at their full amount. Stripe&apos;s processing fees and any refunds are shown as
-            payments.
+            {t("rep_note_2")}
           </li>
-          <li>The club is not registered for GST. All amounts are in New Zealand dollars.</li>
-          <li>Financial year: 1 April to 31 March.</li>
+          <li>{t("rep_note_3")}</li>
+          <li>{t("rep_note_4")}</li>
         </ol>
       </article>
     </div>

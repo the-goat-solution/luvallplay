@@ -3,7 +3,12 @@
 import { catchOutsideLinks, closeOutside } from "./open.ts";
 import { plugin } from "./platform.ts";
 import { pathFromLink } from "./public-url.ts";
-import { onPushTap } from "./push.ts";
+import { showIncoming } from "../notice.ts";
+import { onPushReceived, onPushTap } from "./push.ts";
+import { closeTopDialog } from "../top-dialog.ts";
+
+// Closes the sheet or dialog on top first (lib/top-dialog.ts).
+export { closeTopDialog };
 
 type Handle = { remove(): Promise<void> } | Promise<{ remove(): Promise<void> }>;
 type AppPlugin = {
@@ -12,17 +17,12 @@ type AppPlugin = {
   exitApp(): Promise<void>;
 };
 
-/** Closes the sheet or dialog on top, as Escape does. False when none is open. */
-export function closeTopDialog(doc: Pick<Document, "querySelectorAll"> = document): boolean {
-  const open = [...doc.querySelectorAll("dialog[open]")];
-  const top = open[open.length - 1];
-  if (!top) return false;
-  // The same event Escape sends: the dialog's own handler decides (some can't be dismissed).
-  top.dispatchEvent(new Event("cancel", { cancelable: true }));
-  return true;
-}
-
-export type ShellHost = { go(path: string): void; back(): void };
+export type ShellHost = {
+  go(path: string): void;
+  back(): void;
+  /** False once signed out: what is behind sign-in is signed-in screens, which Back must not walk into. */
+  signedIn?(): boolean;
+};
 
 /**
  * Back on Android: the sheet on top closes first; otherwise one screen back;
@@ -30,12 +30,16 @@ export type ShellHost = { go(path: string): void; back(): void };
  */
 export function onBack(data: { canGoBack: boolean }, host: ShellHost, exit: () => void, close: () => boolean = closeTopDialog): void {
   if (close()) return;
-  if (data.canGoBack) host.back();
+  // Signed out, sign-in is the first screen (as at launch): Back leaves the app, it doesn't step into the signed-in history.
+  if (host.signedIn && !host.signedIn()) exit();
+  else if (data.canGoBack) host.back();
   else exit();
 }
 
 export function startShell(host: ShellHost, app: AppPlugin | undefined = plugin<AppPlugin>("App")): void {
   if (!app) return;
+  // Updates over the air (docs/OTA-UPDATES.md): says this bundle started well, and looks for a newer one. Its own chunk.
+  void import("./ota.ts").then((m) => m.startOta()).catch(() => {});
   void app.addListener("appUrlOpen", ({ url }) => {
     const path = pathFromLink(url);
     if (!path) return;
@@ -45,5 +49,7 @@ export function startShell(host: ShellHost, app: AppPlugin | undefined = plugin<
   });
   catchOutsideLinks();
   onPushTap((path) => host.go(path));
+  // While the app is open the phone shows nothing: the app's own banner does (components/NoticeBanner.tsx).
+  onPushReceived(showIncoming);
   void app.addListener("backButton", (data) => onBack(data, host, () => void app.exitApp()));
 }

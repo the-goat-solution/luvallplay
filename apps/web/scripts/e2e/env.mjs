@@ -7,12 +7,15 @@
 //
 // Needs a local Postgres (E2E_PG_URL, default postgres://postgres:postgres@localhost:5432).
 import { spawn, spawnSync } from "node:child_process";
+import net from "node:net";
 import pg from "pg";
 
 const PG = process.env.E2E_PG_URL ?? "postgres://postgres:postgres@localhost:5432";
 const DB = "tw_e2e";
 const PORT = Number(process.env.E2E_PORT ?? 3100);
-const WS_PORT = 5480;
+// Another port and another Postgres (E2E_WS_PORT, E2E_PG_URL) let two runs share a machine.
+const WS_PORT = Number(process.env.E2E_WS_PORT ?? 5480);
+const PG_PORT = new URL(PG).port || "5432";
 export const BASE = `http://localhost:${PORT}`;
 const DB_URL = `${PG.replace(/\/$/, "")}/${DB}`;
 
@@ -66,6 +69,23 @@ async function waitFor(url, tries = 120) {
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error(`server did not come up at ${url}`);
+}
+
+// True once nothing listens on the port. A second server that was just
+// stopped can still be shutting down (stop() signals it but does not wait);
+// starting the next one on the same port meanwhile would leave its requests
+// answered by the old one, at the old one's settings.
+async function portFree(port, tries = 60) {
+  for (let i = 0; i < tries; i++) {
+    const busy = await new Promise((resolve) => {
+      const c = net.connect({ port, host: "127.0.0.1" });
+      c.once("connect", () => (c.destroy(), resolve(true)));
+      c.once("error", () => resolve(false));
+    });
+    if (!busy) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`port ${port} is still in use`);
 }
 
 async function seed() {
@@ -145,7 +165,7 @@ export async function startEnv({ log = console.log } = {}) {
   // environment (production's shape, docs/schema/production.sql).
   runNode(["scripts/db/migrate.mjs"]);
   runNode(["scripts/db/seed.mjs"]);
-  const proxy = spawn(process.execPath, ["scripts/e2e/ws-proxy.mjs", String(WS_PORT)], { stdio: "ignore" });
+  const proxy = spawn(process.execPath, ["scripts/e2e/ws-proxy.mjs", String(WS_PORT), PG_PORT], { stdio: "ignore" });
   const env = {
     ...process.env,
     POSTGRES_URL: DB_URL,
@@ -249,8 +269,15 @@ export async function ensureAppLogin() {
   return u.toString();
 }
 
-export async function startSecondServer(serverEnv, extra, port = PORT + 1) {
+// Each second server gets a port of its own. Reusing one is not safe: a server
+// that was just stopped finishes its open connections before it exits, and the
+// next test's fetch() reuses a pooled connection to that port, so the old
+// server (at the old test's settings) can answer the new test.
+let nextSecondPort = PORT + 10;
+
+export async function startSecondServer(serverEnv, extra, port = nextSecondPort++) {
   const base = `http://localhost:${port}`;
+  await portFree(port);
   const env = { ...serverEnv, ...extra, PORT: String(port), NEXT_PUBLIC_SITE_URL: base };
   const server = spawn("npx", ["next", "start", "-p", String(port)], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   const serverLog = [];

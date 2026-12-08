@@ -1,5 +1,6 @@
 import { visionName } from "./club-terms.ts";
 import { clubContactEmail, clubEmailLogoPath, clubName, clubShortName } from "./club-brand";
+import { emailStoreLinksHtml, emailStoreLinksText } from "./store-links";
 // "Your match stats" email from Wolf Vision: sent after a free (non-Arena)
 // session to the players who were added by email (not registered yet).
 // Wolf Vision's own look, the "night court": deep navy, floodlight yellow,
@@ -61,6 +62,9 @@ export function renderStatsEmail(input: StatsEmailInput): { subject: string; htm
   const logoUrl = esc(/^https:\/\//.test(logoPath) ? logoPath : `${site}${logoPath}`);
   const joinUrl = esc(`${site}/login`);
   const me = input.players[input.recipientIndex];
+  // Two players: a singles game (one a side); four: doubles.
+  const singles = input.players.length === 2;
+  const gameWord = singles ? "singles" : "doubles";
   const fastest = input.fastestShotKmh != null ? `${input.fastestShotKmh} km/h` : "–";
   const subject = statsEmailSubject(input.recordedBy);
   const preheader = me
@@ -84,7 +88,7 @@ export function renderStatsEmail(input: StatsEmailInput): { subject: string; htm
     return `
       <tr>
         <td style="${cell}">
-          <span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${PLAYER_COLORS[i] ?? STEEL};margin-right:8px;vertical-align:middle"></span><span style="font-weight:${mine ? 800 : 600};vertical-align:middle">${esc(p.name)}${mine ? ` <span style="color:${FLOOD};font-size:11px;font-weight:800;letter-spacing:1px">YOU</span>` : ""}</span>
+          <span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${PLAYER_COLORS[singles ? (p.team === 0 ? 0 : 2) : i] ?? STEEL};margin-right:8px;vertical-align:middle"></span><span style="font-weight:${mine ? 800 : 600};vertical-align:middle">${esc(p.name)}${mine ? ` <span style="color:${FLOOD};font-size:11px;font-weight:800;letter-spacing:1px">YOU</span>` : ""}</span>
         </td>
         <td align="right" style="${cell};font-weight:800">${p.hits}</td>
         <td align="right" style="${cell}">${p.distance.toFixed(1)} m</td>
@@ -117,7 +121,7 @@ export function renderStatsEmail(input: StatsEmailInput): { subject: string; htm
         <div style="font-family:${SANS};font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:${TEAL}">✦ AI match stats</div>
         <h1 style="margin:8px 0 14px;font-family:${SANS};font-size:26px;line-height:1.2;font-weight:900;font-style:italic;text-transform:uppercase;color:${CREAM}">Your match, by the numbers</h1>
         <p style="margin:0 0 10px;font-family:${SANS};font-size:15px;line-height:1.6;color:${STEEL}">${greeting}</p>
-        <p style="margin:0 0 6px;font-family:${SANS};font-size:15px;line-height:1.6;color:${STEEL}"><b style="color:${CREAM}">${esc(input.recordedBy)}</b> filmed your doubles game with ${visionName()}, the ${clubShortName()} AI tracker. It followed all four players and counted every hit. Here's how it went.</p>
+        <p style="margin:0 0 6px;font-family:${SANS};font-size:15px;line-height:1.6;color:${STEEL}"><b style="color:${CREAM}">${esc(input.recordedBy)}</b> filmed your ${gameWord} game with ${visionName()}, the ${clubShortName()} AI tracker. It followed ${singles ? "both players" : "all four players"} and counted every hit. Here's how it went.</p>
         <p style="margin:0;font-family:${SANS};font-size:13px;color:${STEEL};opacity:0.85">${esc(input.playedAt)}</p>
       </td></tr>
       <tr><td style="padding:18px 20px 6px">
@@ -154,7 +158,7 @@ export function renderStatsEmail(input: StatsEmailInput): { subject: string; htm
         </table>
       </td></tr>
       <tr><td style="padding:16px 26px 22px;border-top:1px solid rgba(255,255,255,0.07);font-family:${SANS};font-size:11px;line-height:1.6;color:${STEEL};opacity:0.75">
-        You got this email because ${esc(input.recordedBy)} added you to a ${visionName()} session at ${clubName()}. The video stayed on their phone: only these numbers were sent. Questions? Email <a href="mailto:${clubContactEmail()}" style="color:${BRONZE}">${clubContactEmail()}</a>.
+        You got this email because ${esc(input.recordedBy)} added you to a ${visionName()} session at ${clubName()}. The video stayed on their phone: only these numbers were sent. Questions? Email <a href="mailto:${clubContactEmail()}" style="color:${BRONZE}">${clubContactEmail()}</a>.${emailStoreLinksHtml(BRONZE)}
       </td></tr>
     </table>
   </td></tr>
@@ -165,7 +169,7 @@ export function renderStatsEmail(input: StatsEmailInput): { subject: string; htm
   const text = [
     `${first ? `Kia ora ${first},` : "Kia ora,"}`,
     "",
-    `${input.recordedBy} filmed your doubles game with ${visionName()} (${input.playedAt}).`,
+    `${input.recordedBy} filmed your ${gameWord} game with ${visionName()} (${input.playedAt}).`,
     `${input.teams[0]} vs ${input.teams[1]}`,
     "",
     `Duration ${clock(input.duration)} · ${input.rallies} rallies · longest rally ${input.longestRally} · ${input.avgRallyShots} shots a rally · fastest shot ${fastest}`,
@@ -177,6 +181,7 @@ export function renderStatsEmail(input: StatsEmailInput): { subject: string; htm
     `Track your own matches: ${site}/login`,
     "",
     `${clubName()} · ${clubContactEmail()}`,
+    ...(emailStoreLinksText() ? ["", emailStoreLinksText()] : []),
   ].join("\n");
 
   return { subject, html, text };

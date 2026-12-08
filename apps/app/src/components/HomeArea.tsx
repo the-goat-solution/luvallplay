@@ -9,12 +9,13 @@
 // Luvallplay's, whatever the page's, through the same [data-look-scope]
 // mechanism as GetTheApp.tsx (the CSP allows no inline styles, so the tokens
 // are set from an effect).
-import { Children, useEffect, useId, useRef, type ReactNode } from "react";
+import { Children, useEffect, useId, useRef, type ReactNode, type Ref } from "react";
 import { useMode, useT, type Club, type ClubConfig } from "../hooks.tsx";
 import { areaShown } from "../lib/home.ts";
 import { themeVars, type Mode } from "../lib/theme.ts";
 import { LuvallplayMark } from "../Frame.tsx";
 import { ClubBadge } from "./ClubTag.tsx";
+import { navV2Enabled } from "../lib/nav-flag.ts";
 
 type ClubArea = { kind: "club"; clubs: { club: Club; config: ClubConfig | null }[]; look?: ClubConfig | null };
 type AcrossArea = { kind: "across" };
@@ -50,6 +51,14 @@ export function HomeArea(props: (ClubArea | AcrossArea) & { children: ReactNode 
   const ref = useLookVars(props.kind, look, mode, shown);
   if (!shown) return null;
   const scoped = props.kind === "across" || !!look;
+  // The new navigation names your clubs beside this (ClubShortcuts.tsx), so the club area has no heading of its own.
+  if (props.kind === "club" && navV2Enabled()) {
+    return (
+      <div ref={ref as Ref<HTMLDivElement>} className="home-area home-area-club" data-look-scope={scoped ? "" : undefined}>
+        {props.children}
+      </div>
+    );
+  }
   return (
     <section ref={ref} className={`home-area home-area-${props.kind}`} aria-labelledby={id} data-look-scope={scoped ? "" : undefined}>
       <h2 className="section-title home-area-head" id={id}>
@@ -65,9 +74,7 @@ export function HomeArea(props: (ClubArea | AcrossArea) & { children: ReactNode 
             <ClubBadge club={props.clubs[0].club} config={props.clubs[0].config} />
             <span>
               {props.clubs[0].club.name}
-              <span aria-hidden="true"> · </span>
-              <span className="visually-hidden">, </span>
-              {t("home_your_club")}
+              <span className="visually-hidden">, {t("home_your_club")}</span>
             </span>
           </>
         ) : (
@@ -85,27 +92,27 @@ export function HomeArea(props: (ClubArea | AcrossArea) & { children: ReactNode 
 }
 
 /**
- * The club area's cards: on a phone one column, from what to act on soon to
- * browsing (play days, the club feed, the shop); with more room two columns,
- * the play days on the left and the feed and the shop beside them, so they
- * come out about even. A column with nothing in it (a club without Social or
- * a shop) isn't kept: the days take the width (.me-grid:has(> .stack:empty)).
+ * The club area's cards: on a phone one column, the club feed first (what the
+ * club is saying, right under the status card), then the play days and the
+ * shop; with more room two columns, the feed on the wider left and the play
+ * days and the shop beside it. A column with nothing in it (a club without
+ * Social) isn't kept: the other takes the width (.me-grid:has(> .stack:empty)).
  */
 export function AreaColumns({ compact, days, feed, shop }: { compact: boolean; days: ReactNode; feed: ReactNode; shop: ReactNode }) {
   if (compact) {
     return (
       <>
-        {days}
         {feed}
+        {days}
         {shop}
       </>
     );
   }
   return (
     <div className="me-grid">
-      <div className="stack">{days}</div>
+      <div className="stack">{feed}</div>
       <div className="stack">
-        {feed}
+        {days}
         {shop}
       </div>
     </div>

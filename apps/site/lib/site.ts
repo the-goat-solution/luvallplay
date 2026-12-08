@@ -1,4 +1,6 @@
 // Where the site lives, its routes, and where each call to action leads.
+import { appStoreUrl } from "./store.ts";
+import type { Kind } from "./forms-shared.ts";
 import type { Availability, AvailabilityItem, Lang, SiteSettings } from "./types";
 
 type Env = Record<string, string | undefined>;
@@ -38,6 +40,7 @@ export const STATIC_PATHS = [
   "/find-a-club",
   "/pricing",
   "/about",
+  "/security",
   "/help",
   "/contact",
   "/waitlist",
@@ -49,6 +52,29 @@ export const STATIC_PATHS = [
   "/safety/child-safety",
 ] as const;
 
+/**
+ * Pages whose words live in lib/messages.ts, not in the Studio: the support
+ * page and the account-deletion page the stores link to, "What you can do" and
+ * the club setup kit (lib/guides.ts), the how-to guides (lib/seo-guides.ts) and the NZ badminton club directory (lib/nz-clubs.ts). Also in the sitemap.
+ */
+export const FIXED_PATHS = ["/support", "/whats-new", "/delete-account", "/what-you-can-do", "/club-setup", "/guides", "/guides/rotating-partner-night", "/guides/club-league", "/guides/social-tournament", "/nz-badminton-clubs"] as const;
+
+/** Where people write for help, and for a safety concern (the stores' listings use the same addresses). */
+export const SUPPORT_EMAIL = "hello@luvallplay.com";
+export const SAFETY_EMAIL = "safety@luvallplay.com";
+
+/** The pages that are a form, by their path without the slash: which form each is. */
+export const FORM_PAGES: Record<string, Kind> = { contact: "contact", waitlist: "waitlist", walkthrough: "walkthrough", "invite-a-club": "invite", "get-the-app": "app" };
+
+/** The help articles shown beside each form (components/Pages.tsx FormPage). */
+export const FORM_ASIDE: Record<Kind, string[]> = {
+  waitlist: ["start-your-club-waitlist", "choose-how-your-club-charges", "what-is-luvallplay"],
+  walkthrough: ["what-is-luvallplay", "modules-pick-what-you-need"],
+  invite: ["find-a-club-and-try-a-session"],
+  app: ["signing-in-with-an-email-code", "vision-film-your-game"],
+  contact: ["your-data-and-privacy"],
+};
+
 /** The notices kept in content/legal, one file per language. */
 export const LEGAL_SLUGS = ["privacy", "terms", "child-safety"] as const;
 export type LegalSlug = (typeof LEGAL_SLUGS)[number];
@@ -58,16 +84,37 @@ export function legalPath(slug: LegalSlug): string {
   return slug === "child-safety" ? "/safety/child-safety" : `/${slug}`;
 }
 
+const ONE_ADDRESS = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+
 /**
  * The address for child-safety concerns: SAFETY_CONTACT_EMAIL (the setting
  * the app's Help screen also shows) when it holds one address, else the
- * site's general contact. Undefined when there is neither: the page then
- * points at the contact form.
+ * site's own safety address (Site settings), else the site's general
+ * contact. Undefined when there is none: the page then points at the
+ * contact form.
  */
-export function safetyContact(settings: Pick<SiteSettings, "contactEmail">, env: Env = process.env): string | undefined {
+export function safetyContact(settings: Pick<SiteSettings, "contactEmail" | "safetyEmail">, env: Env = process.env): string | undefined {
   const own = (env.SAFETY_CONTACT_EMAIL ?? "").trim();
-  if (/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(own)) return own;
+  if (ONE_ADDRESS.test(own)) return own;
+  const site = (settings.safetyEmail ?? "").trim();
+  if (ONE_ADDRESS.test(site)) return site;
   return settings.contactEmail || undefined;
+}
+
+/**
+ * The players' web app (Vercel project luvallplay-app): where "Log in / Sign up"
+ * leads. NEXT_PUBLIC_APP_URL overrides it (read when the page is built). The app
+ * takes no language or return parameter, so the link is the bare address.
+ */
+export const DEFAULT_APP_URL = "https://app.luvallplay.com";
+export function appUrl(env: Env = process.env): string {
+  try {
+    const u = new URL((env.NEXT_PUBLIC_APP_URL ?? "").trim());
+    if (u.protocol === "https:" || u.hostname === "localhost") return u.origin + u.pathname.replace(/\/+$/, "");
+  } catch {
+    // not an address: use the default
+  }
+  return DEFAULT_APP_URL;
 }
 
 export function href(lang: Lang, path: string): string {
@@ -91,9 +138,10 @@ export function ctaTarget(kind: CtaKind, lang: Lang, s: SiteSettings): CtaTarget
     case "startClub":
       return live && s.wizardUrl ? external(s.wizardUrl) : internal("/waitlist");
     case "getApp":
-      return internal("/get-the-app", !(live && (s.appStoreUrl || s.playStoreUrl)));
+      return internal("/get-the-app", !(appStoreUrl(s) || (live && s.playStoreUrl)));
     case "appStore":
-      return live && s.appStoreUrl ? external(s.appStoreUrl) : internal("/get-the-app", true);
+      // The App Store is live: its link works whatever the launch mode (that mode governs the club wizard).
+      return appStoreUrl(s) ? external(appStoreUrl(s) as string) : internal("/get-the-app", true);
     case "playStore":
       return live && s.playStoreUrl ? external(s.playStoreUrl) : internal("/get-the-app", true);
     case "walkthrough":

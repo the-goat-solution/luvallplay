@@ -5,8 +5,9 @@
 //
 // - Who is calling: `Authorization: Bearer <session token>` (the app) or the
 //   web's session cookie. Both are rows in player_sessions.
-// - CORS: an allow-list (the app's host, the Capacitor web view origins),
-//   never "*", because these routes accept credentials.
+// - CORS: an allow-list (the app's host, the Capacitor web view origins, the
+//   public site's two hosts), never "*". The app's origins get credentials; the
+//   public site gets none and cannot make a cookie-authenticated write (bearer only).
 // - Bad input is always a 400 with a stable code, never a 500.
 // - An endpoint can have an `access` check (Social, Moderation): asked right
 //   after the session, before the limiter and before anything sent is read.
@@ -17,6 +18,7 @@ import { ENDPOINTS, type BodyOf, type Endpoint, type EndpointId, type ParamsOf, 
 import { clubConfig } from "./club";
 import { loadClubConfigFromDb, type ClubConfig } from "./club-config";
 import { enabledModules } from "./club-modules";
+import { clubOpenTo } from "./club-join/guard.ts";
 import { sql } from "./database";
 import { PLAYER_COOKIE, PLAYER_SESSION_DAYS, sessionForToken, sha256 } from "./player-auth";
 import type { Player } from "./player-db";
@@ -24,12 +26,17 @@ import { slideSession } from "./repos/sessions";
 import { checkRateLimit, getClientIp, rateLimit } from "./security";
 import { defaultTenantSlug } from "./tenant-members";
 import { deploymentRegion } from "./tenant-routing";
+import { CLUB_TIME_ZONE } from "./constants";
+import { recordSurfaceLater, surfaceForOrigin } from "./surface-seen";
 
 const SESSION_REFRESH_AFTER_MS = 60 * 60 * 1000;
 
 // ── CORS ────────────────────────────────────────────────────────────────────
 
-const FIXED_ORIGINS = ["https://app.luvallplay.com", "capacitor://localhost", "https://localhost"];
+// The public site's two hosts: its delete-account page signs in and deletes
+// through this API from the browser (bearer only: no credentials, no cookie writes).
+export const SITE_ORIGINS = ["https://luvallplay.com", "https://www.luvallplay.com"];
+const FIXED_ORIGINS = ["https://app.luvallplay.com", "capacitor://localhost", "https://localhost", ...SITE_ORIGINS];
 const DEV_ORIGINS = ["http://localhost:5173", "http://localhost:4173", "http://127.0.0.1:5173", "http://127.0.0.1:4173"];
 
 /** The origins allowed to call the API from a browser or web view. APP_ORIGINS adds more (comma-separated). */
@@ -51,7 +58,8 @@ const STORE_APP_ORIGINS = ["https://localhost", "capacitor://localhost"];
  * goes back to the website as before.
  */
 export function appReturnOrigin(origin: string | null, env: Record<string, string | undefined> = process.env): string | null {
-  if (!origin || !allowedOrigins(env).includes(origin)) return null;
+  // The public site may call the API but is not a place a payment comes back to.
+  if (!origin || SITE_ORIGINS.includes(origin) || !allowedOrigins(env).includes(origin)) return null;
   return STORE_APP_ORIGINS.includes(origin) ? PUBLIC_APP_ORIGIN : origin;
 }
 
@@ -60,7 +68,7 @@ export function corsHeaders(request: Request): Record<string, string> {
   const origin = request.headers.get("origin");
   if (origin && allowedOrigins().includes(origin)) {
     headers["Access-Control-Allow-Origin"] = origin;
-    headers["Access-Control-Allow-Credentials"] = "true";
+    if (!SITE_ORIGINS.includes(origin)) headers["Access-Control-Allow-Credentials"] = "true";
     headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS";
     headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
     headers["Access-Control-Max-Age"] = "600";
@@ -133,7 +141,7 @@ export async function sessionFrom(request: Request): Promise<AppSession | null> 
  * something and is authenticated by cookie must come from a page we trust
  * (same host, or the allow-list). A bearer token is only ever sent on purpose.
  */
-function cookieWriteAllowed(request: Request): boolean {
+export function cookieWriteAllowed(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return request.headers.get("sec-fetch-site") !== "cross-site";
   try {
@@ -141,7 +149,8 @@ function cookieWriteAllowed(request: Request): boolean {
   } catch {
     return false;
   }
-  return allowedOrigins().includes(origin);
+  // The public site only ever sends a bearer token: a cookie write from it is refused.
+  return !SITE_ORIGINS.includes(origin) && allowedOrigins().includes(origin);
 }
 
 // ── Clubs ───────────────────────────────────────────────────────────────────
@@ -151,9 +160,14 @@ export function apiBaseForRegion(region: string, request: Request): string | nul
   const configured = process.env[`API_BASE_${region.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`]?.trim().replace(/\/+$/, "");
   if (configured) return `${configured}/api/v1/app`;
   if (region !== deploymentRegion()) return null;
+  return `${requestOrigin(request)}/api/v1/app`;
+}
+
+/** The address the caller reached this deployment by. */
+export function requestOrigin(request: Request): string {
   const proto = request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? new URL(request.url).host;
-  return `${proto}://${host}/api/v1/app`;
+  return `${proto}://${host}`;
 }
 
 let storedClub: { at: number; slug: string; config: ClubConfig } | null = null;
@@ -223,8 +237,49 @@ type Options<A> = {
   rateLimitStore?: Parameters<typeof rateLimit>[3];
 };
 
+// ── Body size ───────────────────────────────────────────────────────────────
+
+/** The most a JSON body may be, unless the endpoint's contract needs more. Photos go to Blob directly, not through here. */
+export const DEFAULT_BODY_LIMIT = 256 * 1024;
+
+// The few bodies whose contract is bigger than that: the profile picture is a
+// data URL of up to 2.9 MB (schemas/account.ts photoRequest); hand-marked
+// hits (up to 10,000) and the tracker's model weights (unbounded arrays) are
+// numbers only, a few hundred KB.
+const BODY_LIMITS: Partial<Record<EndpointId, number>> = {
+  "account.photo": 3 * 1024 * 1024,
+  "vision.labels": 1024 * 1024,
+  "vision.train": 1024 * 1024,
+};
+
+export function bodyLimitFor(id: EndpointId): number {
+  return BODY_LIMITS[id] ?? DEFAULT_BODY_LIMIT;
+}
+
+/** The request's body as text, or null when it is over `limit` bytes (refused by its length header, or counted as it arrives). */
+export async function readBodyText(request: Request, limit: number): Promise<string | null> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > limit) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Handler<K, A>, options: Options<A> = {}) {
-  const endpoint = ENDPOINTS[id] as (typeof ENDPOINTS)[EndpointId] & { params?: import("zod").ZodTypeAny; query?: import("zod").ZodTypeAny; body?: import("zod").ZodTypeAny; module?: string };
+  const endpoint = ENDPOINTS[id] as (typeof ENDPOINTS)[EndpointId] & { params?: import("zod").ZodType; query?: import("zod").ZodType; body?: import("zod").ZodType; module?: string };
 
   const answer = (request: Request, data: unknown, status = 200) => NextResponse.json(data, { status, headers: corsHeaders(request) });
   const error = (request: Request, e: AppApiError) => answer(request, { error: e.code, ...e.extra }, e.status);
@@ -261,6 +316,11 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       const within = shared ? await rateLimit(key, limit, windowMs, options.rateLimitStore, { failClosed: limits.failClosed === true }) : checkRateLimit(key, limit, windowMs);
       if (within === "unavailable") return error(request, fail(503, "rate_limit_unavailable"));
       if (within !== true) return error(request, fail(429, "rate_limited"));
+      // Where members use their account, once a day (lib/surface-seen.ts; the cutover's 60%): only a call that got past the access and rate-limit checks, recorded after the answer.
+      if (session) {
+        const surface = surfaceForOrigin(request.headers.get("origin"), allowedOrigins());
+        if (surface) recordSurfaceLater(session.player.id, surface, CLUB_TIME_ZONE);
+      }
 
       const bad = fail(400, options.badRequestCode ?? "bad_request");
       let params: unknown;
@@ -279,6 +339,9 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
         // Before the query and body are looked at: with its module off, an
         // endpoint isn't there, whatever is sent to it.
         if (endpoint.module && !(await enabledModules(sql)).has(endpoint.module)) return error(request, fail(404, "module_off"));
+        // A request-to-join or private club is its members' (lib/club-join/guard.ts); a public one, as every club is
+        // until its owner or admin changes it, is open as before.
+        if (endpoint.auth === "session" && session && !(await clubOpenTo(sql, id, here.slug, session.player.id))) return error(request, fail(403, "not_member"));
       }
 
       let query: unknown;
@@ -289,9 +352,11 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       }
       let body: unknown;
       if (endpoint.body) {
+        // Capped before it is parsed: a huge body is never held whole or handed to zod.
+        const text = await readBodyText(request, bodyLimitFor(id));
+        if (text === null) return error(request, fail(413, "payload_too_large"));
         let raw: unknown;
         try {
-          const text = await request.text();
           raw = text.trim() ? JSON.parse(text) : {};
         } catch {
           return error(request, bad);

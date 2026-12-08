@@ -199,6 +199,16 @@ describe("data guard on Postgres", { skip }, () => {
 
   // ---- Safe changes: must pass ----
 
+  test("SAFE · a yes/no column called email (a notification switch, 0028's notify_channels) is not taken for an address", async () => {
+    const { findings, after } = await rehearse(`
+      CREATE TABLE notify_channels (player_id INT PRIMARY KEY REFERENCES players(id), email BOOLEAN NOT NULL DEFAULT TRUE, inapp BOOLEAN NOT NULL DEFAULT TRUE);
+      INSERT INTO notify_channels (player_id, email) VALUES (1, TRUE), (2, FALSE);
+    `);
+    assert.deepEqual(errorCodes(findings), []);
+    assert.equal(after.people.find((p) => p.id === "1")!.links["notify_channels.player_id"], 1, "still linked by its key");
+    assert.equal(Object.keys(after.orphans ?? {}).some((k) => k.startsWith("notify_channels.email")), false);
+  });
+
   test("SAFE · Phase 1 roles table: Timba and Kelcee become owners", async () => {
     const { findings, after } = await rehearse(`
       CREATE TABLE club_roles (player_id INT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK (role IN ('owner','admin','coach')), granted_at TIMESTAMPTZ NOT NULL DEFAULT now());

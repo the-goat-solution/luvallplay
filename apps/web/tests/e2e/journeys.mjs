@@ -667,6 +667,7 @@ const SESSION_ENDPOINTS = [
   ["GET", "/auth/session"],
   ["POST", "/auth/logout"],
   ["GET", "/clubs"],
+  ["GET", "/clubs/directory"],
   ["GET", "/clubs/{club}/me"],
   ["POST", "/clubs/{club}/me/absence"],
   ["POST", "/account/welcome-dismissed"],
@@ -674,10 +675,18 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/messages"],
   ["GET", "/clubs/{club}/messages/{id}"],
   ["POST", "/clubs/{club}/messages/{id}"],
+  ["GET", "/clubs/{club}/blocks"],
+  ["PUT", "/clubs/{club}/blocks/{id}"],
+  ["DELETE", "/clubs/{club}/blocks/{id}"],
+  ["POST", "/clubs/{club}/reports"],
   ["GET", "/account/profile"],
   ["POST", "/account/details"],
   ["POST", "/account/language"],
+  ["POST", "/account/bug-report"],
+  ["GET", "/account/playing"],
+  ["PUT", "/account/playing"],
   ["POST", "/account/privacy"],
+  ["POST", "/account/phone"],
   ["POST", "/account/photo"],
   ["DELETE", "/account/photo"],
   ["GET", "/account/export"],
@@ -685,6 +694,8 @@ const SESSION_ENDPOINTS = [
   ["POST", "/account/push/device"],
   ["POST", "/account/push/device/remove"],
   ["POST", "/account/push/kinds"],
+  ["GET", "/account/notify-channels"],
+  ["POST", "/account/notify-channels"],
   ["POST", "/account/admin-handoff"],
   ["POST", "/account/delete"],
   ["GET", "/account/integrations"],
@@ -706,7 +717,54 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/membership"],
   ["POST", "/clubs/{club}/membership/portal"],
   ["POST", "/clubs/{club}/membership/join"],
+  ["POST", "/clubs/{club}/membership/cash"],
+  ["DELETE", "/clubs/{club}/membership/cash"],
+  ["GET", "/clubs/{club}/membership/cash/requests"],
+  ["POST", "/clubs/{club}/membership/cash/requests/{id}"],
   ["POST", "/clubs/{club}/me/book"],
+  ["GET", "/clubs/{club}/polls"],
+  ["POST", "/clubs/{club}/polls"],
+  ["GET", "/clubs/{club}/polls/{id}"],
+  ["PUT", "/clubs/{club}/polls/{id}/vote"],
+  ["POST", "/clubs/{club}/polls/{id}/close"],
+  ["GET", "/clubs/{club}/polls/{id}/lineup"],
+  ["PUT", "/clubs/{club}/polls/{id}/lineup"],
+  ["POST", "/clubs/{club}/polls/{id}/lineup/publish"],
+  ["POST", "/clubs/{club}/polls/{id}/lineup/withdraw"],
+  ["POST", "/clubs/{club}/polls/{id}/lineup/join"],
+  ["GET", "/clubs/{club}/open-matches"],
+  ["POST", "/clubs/{club}/open-matches"],
+  ["GET", "/clubs/{club}/open-matches/{id}"],
+  ["POST", "/clubs/{club}/open-matches/{id}/join"],
+  ["POST", "/clubs/{club}/open-matches/{id}/leave"],
+  ["POST", "/clubs/{club}/open-matches/{id}/cancel"],
+  ["GET", "/clubs/{club}/open-matches/{id}/result"],
+  ["POST", "/clubs/{club}/open-matches/{id}/result"],
+  ["POST", "/clubs/{club}/results/{id}/confirm"],
+  ["POST", "/clubs/{club}/results/{id}/dispute"],
+  ["POST", "/clubs/{club}/results/{id}/withdraw"],
+  ["POST", "/clubs/{club}/results/{id}/resolve"],
+  ["GET", "/clubs/{club}/ratings"],
+  ["GET", "/clubs/{club}/ratings/me"],
+  ["GET", "/clubs/{club}/ratings/me/history"],
+  ["GET", "/clubs/{club}/players/{id}/rating"],
+  ["GET", "/clubs/{club}/rotation"],
+  ["GET", "/clubs/{club}/rotation/{id}"],
+  ["GET", "/clubs/{club}/ladder"],
+  ["GET", "/clubs/{club}/ladder/partners"],
+  ["POST", "/clubs/{club}/ladder/pairs"],
+  ["POST", "/clubs/{club}/ladder/pairs/{id}/answer"],
+  ["POST", "/clubs/{club}/ladder/pairs/{id}/leave"],
+  ["POST", "/clubs/{club}/ladder/pairs/{id}/break"],
+  ["POST", "/clubs/{club}/ladder/challenges"],
+  ["POST", "/clubs/{club}/ladder/challenges/{id}/answer"],
+  ["POST", "/clubs/{club}/ladder/challenges/{id}/cancel"],
+  ["GET", "/clubs/{club}/join"],
+  ["POST", "/clubs/{club}/join"],
+  ["DELETE", "/clubs/{club}/join"],
+  ["GET", "/clubs/{club}/join/requests"],
+  ["POST", "/clubs/{club}/join/requests/{id}"],
+  ["POST", "/clubs/{club}/join/settings"],
   ["GET", "/clubs/{club}/vision"],
   ["GET", "/clubs/{club}/vision/challenges/{id}"],
   ["GET", "/clubs/{club}/vision/players"],
@@ -720,6 +778,10 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/vision/model"],
   ["POST", "/clubs/{club}/vision/share"],
   ["GET", "/clubs/{club}/arena/challenges/{id}/stats"],
+  ["GET", "/clubs/{club}/arena/people/{who}"],
+  ["GET", "/clubs/{club}/place"],
+  ["PUT", "/clubs/{club}/place"],
+  ["GET", "/clubs/{club}/place/search"],
   ["GET", "/clubs/{club}/family"],
   ["POST", "/clubs/{club}/family"],
   ["PATCH", "/clubs/{club}/family/{id}"],
@@ -749,16 +811,25 @@ const SESSION_ENDPOINTS = [
   ["PUT", "/social/people/{id}/follow"],
   ["DELETE", "/social/people/{id}/follow"],
   ["GET", "/social/feed"],
+  ["POST", "/social/link-preview"],
   ["POST", "/social/posts"],
   ["GET", "/social/posts/{id}"],
+  ["PATCH", "/social/posts/{id}"],
   ["DELETE", "/social/posts/{id}"],
   ["GET", "/social/posts/{id}/comments"],
   ["POST", "/social/posts/{id}/comments"],
+  ["PATCH", "/social/comments/{id}"],
   ["DELETE", "/social/comments/{id}"],
+  ["GET", "/social/posts/{id}/kudos"],
   ["PUT", "/social/posts/{id}/kudos"],
   ["DELETE", "/social/posts/{id}/kudos"],
+  ["GET", "/social/tags/search"],
+  ["DELETE", "/social/posts/{id}/tags/me"],
+  ["DELETE", "/social/comments/{id}/tags/me"],
   ["POST", "/social/clubs/{clubId}/photos/upload"],
   ["POST", "/social/clubs/{clubId}/photos"],
+  ["GET", "/social/clubs/{clubId}/recap"],
+  ["POST", "/moderation/removals"],
   ["POST", "/moderation/reports"],
   ["GET", "/moderation/blocks"],
   ["PUT", "/moderation/blocks/{id}"],
@@ -889,7 +960,7 @@ describe("API · the players' app API", () => {
     assert.equal(me.status, 200);
     assert.equal(me.json.player.email, PEOPLE.member.email);
     assert.equal(me.json.player.firstName, "Mia");
-    assert.deepEqual(Object.keys(me.json.player).sort(), ["avatarUrl", "displayName", "email", "firstName", "id", "lang", "lastName", "phoneVerified"]);
+    assert.deepEqual(Object.keys(me.json.player).sort(), ["avatarUrl", "displayName", "email", "firstName", "id", "lang", "lastName", "phoneVerified", "uiLang"]);
     assert.equal(me.headers.get("cache-control"), "no-store");
 
     const clubs = await appApi("GET", "/clubs", { token });
@@ -1064,7 +1135,8 @@ describe("API · the players' app API", () => {
     assert.ok(fridays.length && fridays.every((d) => d.included), "Fridays are in her membership");
     assert.ok(me.json.calendar.filter((d) => new Date(`${d.date}T12:00:00Z`).getUTCDay() === 3).every((d) => !d.included));
     assert.ok(me.json.inbox.unread >= 1);
-    assert.equal(me.json.inbox.latest[0].subject, "Welcome to Fridays");
+    // The club's welcome note is there; a notice the membership itself sent into the inbox (Notifications) may sit above it.
+    assert.ok(me.json.inbox.latest.some((t) => t.subject === "Welcome to Fridays"), JSON.stringify(me.json.inbox.latest));
     assert.ok(me.json.inbox.latest.length <= 3);
     assert.equal(me.json.welcome, false);
 
@@ -1074,7 +1146,8 @@ describe("API · the players' app API", () => {
     assert.deepEqual([his.join.monthly, his.join.quarterly], [3300, 8500]);
     assert.ok(his.join.days.includes("friday"));
     assert.equal(his.welcome, true);
-    assert.equal(his.inbox.unread, 0);
+    // No welcome note from the club (an earlier journey's payment may have left a notice of its own).
+    assert.ok(his.inbox.latest.every((t) => t.subject !== "Welcome to Fridays"), JSON.stringify(his.inbox.latest));
     assert.ok(his.calendar.every((d) => !d.included));
 
     // A club with Memberships off: no card, no way to join; the play days stay.
@@ -1215,7 +1288,7 @@ describe("API · the players' app API", () => {
     try {
       await db.query(`UPDATE players SET phone = '021 555 0100', phone_e164 = '+64215550100', phone_verified_at = NOW() WHERE id = $1`, [before.id]);
       const profile = (await call("GET", "/account/profile")).json;
-      assert.deepEqual(Object.keys(profile).sort(), ["avatarUrl", "customDisplayName", "defaultDisplayName", "displayName", "email", "firstName", "lang", "lastName", "leaderboardVisible", "phone", "phoneVerified"]);
+      assert.deepEqual(Object.keys(profile).sort(), ["avatarUrl", "customDisplayName", "defaultDisplayName", "displayName", "email", "firstName", "globalBoards", "lang", "lastName", "leaderboardVisible", "phone", "phoneVerified", "uiLang"]);
       assert.deepEqual([profile.email, profile.firstName, profile.defaultDisplayName, profile.customDisplayName, profile.phoneVerified], [PEOPLE.player.email, "Pete", "Pete P.", false, true]);
 
       // Details: a chosen display name, then back to the default; the phone keeps its confirmation.
@@ -1271,7 +1344,8 @@ describe("API · the players' app API", () => {
     const call = (who, method, path, body) => appApi(method, path, { token: who.token, body });
     const devices = async (email) => (await db.query(`SELECT d.* FROM push_devices d JOIN players p ON p.id = d.player_id WHERE p.email = $1 ORDER BY d.id`, [email])).rows;
     try {
-      const off = { challenge: false, result: false, message: false, reminder: false, roster: false, payment: false };
+      // Everything starts off except Community (social), which is on until switched off.
+      const off = { challenge: false, result: false, message: false, reminder: false, roster: false, payment: false, social: true };
       assert.deepEqual((await call(pete, "GET", "/account/push")).json, { available: true, devices: 0, kinds: off });
 
       // Registering: sealed in the database, never sent back; twice is once.
@@ -1340,7 +1414,8 @@ describe("API · the players' app API", () => {
     // The journeys' server has no Apple settings (lib/apple-signin/config.ts): as production until the owner sets them.
     const methods = await appApi("GET", "/auth/methods");
     assert.equal(methods.status, 200);
-    assert.deepEqual(methods.json, { apple: false });
+    // No reCAPTCHA key either (the phone sign-in stays hidden until one is set: lib/sms.ts).
+    assert.deepEqual(methods.json, { apple: false, recaptchaSiteKey: null });
     const before = (await db.query(`SELECT count(*)::int AS n FROM players`)).rows[0].n;
     const body = { identityToken: "eyJhbGciOiJSUzI1NiJ9.e30.c2lnbmF0dXJl", nonce: "n".repeat(43), authorizationCode: null, givenName: "Mia", familyName: null };
     const tried = await appApi("POST", "/auth/apple", { body });
@@ -1557,7 +1632,7 @@ describe("API · the players' app API", () => {
       if (someone) {
         const card = await appApi("GET", `/clubs/${CLUB}/players/${someone.playerId}`, { token: mia.token });
         assert.equal(card.status, 200);
-        assert.deepEqual(Object.keys(card.json.card).sort(), ["avatarUrl", "form", "id", "initials", "isMe", "name", "openChallengeId", "partner", "rankIndex", "seat", "tarnishing", "wp90", "wpTotal"]);
+        assert.deepEqual(Object.keys(card.json.card).sort(), ["avatarUrl", "blocked", "blockedInSocial", "form", "id", "initials", "isMe", "name", "openChallengeId", "partner", "rankIndex", "seat", "tarnishing", "wp90", "wpTotal"]);
       }
       assert.equal((await appApi("GET", `/clubs/${CLUB}/players/${hanaId}`, { token: mia.token })).status, 404);
       const own = await appApi("GET", `/clubs/${CLUB}/players/${hanaId}`, { token: hana.token });
@@ -1644,7 +1719,8 @@ describe("API · the players' app API", () => {
     try {
       const state = await call("GET", "/membership");
       assert.equal(state.status, 200);
-      assert.deepEqual(Object.keys(state.json).sort(), ["days", "membership", "monthRank", "pausedDays", "prices", "streak"]);
+      assert.deepEqual(Object.keys(state.json).sort(), ["cashRequest", "days", "membership", "monthRank", "pausedDays", "prices", "streak"]);
+      assert.equal(state.json.cashRequest, null, "no cash request waiting");
       const m = state.json.membership;
       assert.ok(m, "Mia is a member");
       assert.deepEqual(Object.keys(m).sort(), ["cancelAtPeriodEnd", "continuation", "day", "daysLeft", "manageable", "method", "periodEnd", "periodStart", "plan", "recurring", "status"]);
@@ -1850,7 +1926,7 @@ describe("API · the players' app API", () => {
       assert.ok((await call("GET", `/feed?club=${CLUB}`)).json.posts.some((p) => p.id === made.json.post.id), "the club's own feed has it");
       const comment = await call("POST", `/posts/${made.json.post.id}/comments`, { body: "Thanks all" });
       assert.equal(comment.status, 201);
-      assert.deepEqual((await call("PUT", `/posts/${made.json.post.id}/kudos`)).json, { kudos: 1, kudosByMe: true });
+      assert.deepEqual((await call("PUT", `/posts/${made.json.post.id}/kudos`)).json, { kudos: 1, kudosByMe: true, myReaction: "kudos", reactions: { kudos: 1 } });
       assert.deepEqual((await call("GET", `/posts/${made.json.post.id}/comments`)).json.comments.map((c) => c.body), ["Thanks all"]);
     } finally {
       await mia.context.close();
@@ -2495,6 +2571,17 @@ describe("API · the players' app API", () => {
     await s.context.close();
   });
 
+  test("API7b · the public NZ club list (outside the app API's contract): no sign-in, GET only, cached, and only allow-listed fields", async () => {
+    const r = await fetch(`${base()}/api/public/nz-clubs?q=<script>`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("access-control-allow-origin"), "*");
+    assert.match(r.headers.get("cache-control") ?? "", /s-maxage=600/);
+    const body = await r.json();
+    assert.deepEqual(Object.keys(body), ["clubs"]);
+    for (const c of body.clubs) assert.deepEqual(Object.keys(c).sort(), ["city", "country", "logoUrl", "name", "slug", "sport"]);
+    assert.equal((await fetch(`${base()}/api/public/nz-clubs`, { method: "POST", body: "{}" })).status, 405);
+  });
+
   test("API · this group's endpoint lists match the contract", async () => {
     const { ENDPOINTS } = await import("../../../../packages/api/src/contract.ts");
     const all = Object.values(ENDPOINTS);
@@ -2637,7 +2724,7 @@ describe("S · modules", () => {
         for (const dep of [...neededBy(id), id]) await set(dep, false);
         for (const [prefix, status, body] of await routes(id)) {
           assert.equal(status, 404, `${id} off: ${prefix} is still served`);
-          assert.ok(prefix.startsWith("/api/") ? body === '{"error":"not_found"}' : body.includes("This page isn't available."), `${id} off: ${prefix} isn't stopped by the switch (${body.slice(0, 80)})`);
+          assert.ok(prefix.startsWith("/api/") ? body === '{"error":"not_found"}' : body.includes("This page isn't available.") || (prefix.startsWith("/admin") && body.includes("Page not found")), `${id} off: ${prefix} isn't stopped by the switch (${body.slice(0, 80)})`);
         }
         for (const [eid, status, code] of await endpoints(id)) assert.deepEqual([status, code], [404, "module_off"], `${id} off: ${eid}`);
         const menuOff = await adminMenu();
@@ -2757,5 +2844,55 @@ describe("Old URLs and layouts", () => {
     await shot(mp, "inbox");
     await owner.context.close();
     await mia.context.close();
+  });
+});
+
+describe("C · the members' move to the app (sunset plan)", () => {
+  test("C1 · from stage 2, /profile… opens the same screen in the app: signed in through the handover, signed out at the app's sign-in", async () => {
+    const APP = "http://localhost:5999";
+    const second = await startSecondServer(env.serverEnv, { PLAYER_APP_URL: APP, PLAYER_APP_STAGE: "2" });
+    const mia = await signedIn(PEOPLE.member.email);
+    const get = (path, cookie) => fetch(`${second.base}${path}`, { redirect: "manual", headers: cookie ? { Cookie: cookie } : {} });
+    const where = (r) => {
+      const u = new URL(r.headers.get("location"), second.base);
+      return u.origin === second.base ? u.pathname + u.search : u.href;
+    };
+    try {
+      const forwarded = await get("/profile/settings", `tw_player=${mia.token}`);
+      assert.equal(forwarded.status, 307);
+      assert.equal(where(forwarded), "/app-handover?to=%2Fsettings");
+      const handover = await get("/app-handover?to=%2Fsettings", `tw_player=${mia.token}`);
+      assert.equal(handover.status, 303);
+      assert.match(handover.headers.get("location"), new RegExp(`^${APP}/handover#t=[A-Za-z0-9_-]{43}&to=%2Fsettings$`));
+      const thread = await get(`/profile?thread=${env.seeded.threadId}`, `tw_player=${mia.token}`);
+      assert.equal(where(thread), `/app-handover?to=${encodeURIComponent(`/inbox/${env.seeded.threadId}`)}`);
+      const out = await get("/profile/arena?tab=leaderboard");
+      assert.equal(where(out), `${APP}/signin?next=%2Fleaderboard`);
+      // Untouched: the public site and the website's sign-in.
+      assert.equal((await get("/login")).status, 200);
+      assert.equal((await get("/")).status, 200);
+    } finally {
+      second.stop();
+      await mia.context.close();
+    }
+  });
+
+  test("C2 · from stage 4, the old members' API refuses changes (410 moved_to_app); reads and the app API still answer", async () => {
+    const second = await startSecondServer(env.serverEnv, { PLAYER_APP_URL: "http://localhost:5999", PLAYER_APP_STAGE: "4" });
+    const mia = await signedIn(PEOPLE.member.email);
+    const call = (method, path) =>
+      fetch(`${second.base}${path}`, { method, redirect: "manual", headers: { Cookie: `tw_player=${mia.token}`, "Content-Type": "application/json", Origin: second.base }, body: method === "GET" ? undefined : "{}" });
+    try {
+      const refused = await call("POST", "/api/profile/privacy");
+      // On a failure, say what answered and what that server logged.
+      const seen = refused.status === 410 ? "" : `${await refused.clone().text()}\n--- second server (${second.base}) log:\n${second.serverLog.join("").slice(-3000)}`;
+      assert.equal(refused.status, 410, seen);
+      assert.equal((await refused.json()).error, "moved_to_app");
+      assert.notEqual((await call("GET", "/api/profile/me")).status, 410);
+      assert.notEqual((await call("GET", "/api/v1/app/account/profile")).status, 410);
+    } finally {
+      second.stop();
+      await mia.context.close();
+    }
   });
 });

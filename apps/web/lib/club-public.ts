@@ -24,6 +24,8 @@ export type PublicClub = {
   miniGameMaxPlayers: number;
   /** The modules switched on for the club (every module when that can't be read). */
   modules: readonly string[];
+  /** The members' move to the players' app (the sunset plan): the stage in force (lib/cutover-state.ts) and the app's address. */
+  app: { stage: 0 | 1 | 2 | 3 | 4; url: string | null };
 };
 
 /** Every module a club could have on: not the ones the platform keeps hidden. */
@@ -42,6 +44,7 @@ export const DEFAULT_PUBLIC_CLUB: PublicClub = {
   sessionCapacity: SESSION_CAPACITY,
   miniGameMaxPlayers: MINI_GAME_MAX_PLAYERS,
   modules: OPEN_MODULE_IDS,
+  app: { stage: 0, url: null },
 };
 
 export function clockOf(config: ClubConfig): ClubClock {
@@ -52,7 +55,7 @@ export function clockOf(config: ClubConfig): ClubClock {
   };
 }
 
-export function publicClub(config: ClubConfig, enabled?: ReadonlySet<string>): PublicClub {
+export function publicClub(config: ClubConfig, enabled?: ReadonlySet<string>, app: PublicClub["app"] = { stage: 0, url: null }): PublicClub {
   return {
     clock: clockOf(config),
     currency: config.currency,
@@ -61,6 +64,7 @@ export function publicClub(config: ClubConfig, enabled?: ReadonlySet<string>): P
     sessionCapacity: config.playDays.sessionCapacity,
     miniGameMaxPlayers: config.roundRobin.miniGameMaxPlayers,
     modules: enabled ? [...enabled].sort() : OPEN_MODULE_IDS,
+    app,
   };
 }
 

@@ -168,7 +168,7 @@ describe("opting in, profiles, follows and access", { skip: !BASE_URL && !REQUIR
       });
       beforeEach(async () => {
         await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-        await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE social_post_photos, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
         await admin.query(`DELETE FROM tenant_modules WHERE module_id = 'social'`);
         await admin.query(`DELETE FROM club_members WHERE user_id = $1 AND tenant_id = 1`, [NAM]);
         await admin.query(`UPDATE club_members SET status = 'active' WHERE user_id IN ($1, $2, $3, $4, $5, $6, $7)`, [MIA, PETE, QUINN, SIONE, TAMA, LINH, NAM]);
@@ -370,6 +370,21 @@ describe("opting in, profiles, follows and access", { skip: !BASE_URL && !REQUIR
 
         await admin.query(`INSERT INTO social_profiles (player_id, public_id, display_name, visibility, adult_confirmed_at, rules_version) VALUES ($1, 'Gone00000000', 'Gone', 'everyone', now(), $2)`, [DELETED, COMMUNITY_RULES_VERSION]);
         assert.deepEqual(await getProfile(db, MIA, "Gone00000000", { env: ON }), NOT_FOUND);
+      });
+
+      test("a new follow tells the person once; following again, or yourself, tells nobody", async () => {
+        await join(MIA, "Smash Queen");
+        await join(PETE, "Pete the Smash");
+        const events: unknown[] = [];
+        const onEvent = (e: unknown) => void events.push(e);
+        assert.deepEqual(await follow(db, MIA, pid(PETE), { env: ON, onEvent }), { ok: true, value: null });
+        assert.deepEqual(events, [{ type: "follow", followeeId: PETE, actorId: MIA, actorName: "Smash Queen", actorPublicId: pid(MIA) }]);
+        assert.deepEqual(await follow(db, MIA, pid(PETE), { env: ON, onEvent }), { ok: true, value: null });
+        assert.deepEqual(await follow(db, MIA, pid(MIA), { env: ON, onEvent }), { ok: false, code: "self" });
+        assert.equal(events.length, 1, "a repeat and a self-follow say nothing");
+        // A callback that throws never fails the follow.
+        await unfollow(db, MIA, pid(PETE));
+        assert.deepEqual(await follow(db, MIA, pid(PETE), { env: ON, onEvent: () => { throw new Error("boom"); } }), { ok: true, value: null });
       });
 
       test("Review Focus 2: the club switches Social off, or the person leaves their last social club: `module_off`, out of sight, and every row stays", async () => {

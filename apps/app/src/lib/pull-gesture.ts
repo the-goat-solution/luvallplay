@@ -1,7 +1,7 @@
 // The touch handling of the pull gestures (components/PullToRefresh.tsx loads
 // this only on a device with a touch screen, so the first screen's code
 // carries none of it). The rules and numbers are lib/pull.ts.
-import { PULL_LIMIT_BOTTOM, PULL_LIMIT_TOP, PULL_SLACK, PULL_TRIGGER, REFRESH_MIN_MS, mayPull, pullEdge, pullProgress, rubber } from "./pull.ts";
+import { PULL_LIMIT_TOP, PULL_SLACK, PULL_TRIGGER, REFRESH_MIN_MS, mayPull, pullEdge, pullProgress, rubber, stretch } from "./pull.ts";
 
 export type Gesture = {
   root: HTMLElement;
@@ -21,6 +21,7 @@ export function attachPull({ root, box, head, latest }: Gesture): () => void {
     const set = (distance: number, progress = 0) => {
       root.style.setProperty("--pull", `${distance}px`);
       root.style.setProperty("--ptr", String(progress));
+      if (distance >= 0) root.style.setProperty("--pull-n", "0");
     };
     const release = () => {
       root.setAttribute("data-pull-release", "");
@@ -30,6 +31,7 @@ export function attachPull({ root, box, head, latest }: Gesture): () => void {
         root.removeAttribute("data-pull");
         root.style.removeProperty("--pull");
         root.style.removeProperty("--ptr");
+        root.style.removeProperty("--pull-n");
       };
       // After the spring back (CSS), with a fallback should no transition run (reduced motion).
       const timer = window.setTimeout(done, 420);
@@ -79,7 +81,10 @@ export function attachPull({ root, box, head, latest }: Gesture): () => void {
         set(d, progress);
         root.toggleAttribute("data-pull-ready", ready);
       } else {
-        set(-rubber(-moved, PULL_LIMIT_BOTTOM));
+        const lift = stretch(-moved, box.clientHeight);
+        set(-lift);
+        // How far it is stretched, 0 to 1, for the glow along the bottom edge.
+        root.style.setProperty("--pull-n", String(Math.min(1, lift / 90)));
       }
     };
 
@@ -123,7 +128,6 @@ export function attachPull({ root, box, head, latest }: Gesture): () => void {
       box.removeEventListener("touchend", onEnd);
       box.removeEventListener("touchcancel", onEnd);
       for (const a of ["data-pull", "data-pull-ready", "data-pull-release"]) root.removeAttribute(a);
-      root.style.removeProperty("--pull");
-      root.style.removeProperty("--ptr");
+      for (const v of ["--pull", "--ptr", "--pull-n"]) root.style.removeProperty(v);
     };
 }

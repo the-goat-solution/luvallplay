@@ -9,6 +9,7 @@ const route = appRoute("auth.session", async ({ player, session }) => ({
     lastName: player.lastName,
     displayName: player.displayName,
     lang: player.lang,
+    uiLang: player.accountLang,
     avatarUrl: player.avatarUrl,
     phoneVerified: player.phoneVerified,
   },

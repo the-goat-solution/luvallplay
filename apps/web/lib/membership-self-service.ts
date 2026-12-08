@@ -1,10 +1,11 @@
 import { clubClock } from "./club";
 import { paymentMethodFromRef, type PaymentMethod } from "./offline-payment";
 import { sql } from "./database";
+import { clubDayInstant } from "./shop-db";
 import { addDays, assignAndReserveMembershipAccessStart, attachStripeIdToMembership, getActiveRenewalOf, getSpotsAndHeadcountForDates, listSessionsInRange, type MembershipRow } from "./db";
 import { isDayPaused } from "./day-requests";
 import { getClubToday } from "./dates";
-import { customersOf, payments, subscriptionsOf, type Subscription } from "./payments";
+import { PaymentError, customersOf, payments, subscriptionsOf, type Subscription } from "./payments";
 import { createOneTimeMembershipPayment, membershipDescription, oneTimeMembershipPriceCents, resolvePriceId } from "./payments/membership";
 import { type MembershipDay, type MembershipTier } from "./constants";
 import { type Player } from "./player-db";
@@ -222,6 +223,36 @@ async function currentSubscription(m: MemberView): Promise<Subscription> {
 }
 
 /**
+ * Stripe's hosted page for the latest open invoice of a past-due membership's
+ * own subscription. Read-only: paying it there (any card) brings the
+ * subscription back. The caller passes the player's own membership
+ * (getCurrentMembership by their email), so the membership row is the
+ * authority; the invoice must belong to that subscription's own customer.
+ * `contact_club`: something doesn't line up (a different customer, or a page
+ * that isn't Stripe's), so the bill isn't opened; the ids are logged.
+ */
+export async function payOverdueUrl(player: Player, m: MemberView): Promise<string> {
+  if (m.status !== "past_due" || !m.recurring || !m.stripeSubscriptionId) throw new SelfServiceError("nothing_to_pay");
+  const { url, mismatch } = await subscriptionsOf(payments()).openInvoiceUrl({ subscriptionId: m.stripeSubscriptionId });
+  if (mismatch || (url && !isStripeInvoicePage(url))) {
+    console.warn(`[pay-overdue] not opened: player ${player.id}, membership ${m.id}, subscription ${m.stripeSubscriptionId}, ${mismatch ? "invoice customer differs" : "not a Stripe invoice page"}`);
+    throw new SelfServiceError("contact_club");
+  }
+  if (!url) throw new SelfServiceError("nothing_to_pay");
+  return url;
+}
+
+/** Only Stripe's hosted invoice page is ever handed to the app. */
+export function isStripeInvoicePage(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === "invoice.stripe.com";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Switches plan and/or day from the next renewal. Re-scheduling replaces
  * any change already pending; choosing the current plan and day just
  * cancels the pending change.
@@ -317,6 +348,60 @@ export async function cancelAtPeriodEnd(player: Player, m: MemberView, reason: s
   return m.periodEnd;
 }
 
+/**
+ * Before an account is deleted: every auto-renewing membership of that email
+ * that isn't already ending is set to end with its paid period, at the
+ * payment provider and on its row. Deleting the account keeps the membership
+ * (a payment record) but removes the sign-in, so a subscription left running
+ * would go on charging someone who can no longer see or stop it.
+ *
+ * The same provider calls as cancelAtPeriodEnd above, without its feedback
+ * row and emails (the account is going), and for every membership the email
+ * has, in every club (`asClub`, as lib/account-data.ts reaches them), not
+ * only the current one. Answers how many were stopped.
+ *
+ * Throws when the provider can't do it: the caller must then NOT delete the
+ * account. A subscription the provider no longer has, or that has already
+ * ended there, can't charge anyone and is left alone.
+ */
+export async function stopAutoRenewForDeletedAccount(email: string, { asClub }: { asClub: <T>(slug: string, fn: () => Promise<T>) => Promise<T> }): Promise<number> {
+  const address = email.trim().toLowerCase();
+  if (!address) return 0;
+  const clubs = (await sql.query(`SELECT slug FROM tenants ORDER BY id;`)).rows.map((r) => String(r.slug));
+  let stopped = 0;
+  for (const club of clubs) {
+    stopped += await asClub(club, async () => {
+      const { rows } = await sql.query(
+        `SELECT id, stripe_subscription_id FROM memberships
+         WHERE lower(trim(email)) = $1 AND recurring AND stripe_subscription_id IS NOT NULL
+           AND cancel_at_period_end = FALSE AND status NOT IN ('canceled', 'expired', 'incomplete_expired');`,
+        [address],
+      );
+      let n = 0;
+      for (const row of rows as { id: number; stripe_subscription_id: string }[]) {
+        const subscriptions = subscriptionsOf(payments());
+        let sub: Subscription;
+        try {
+          sub = await subscriptions.get(row.stripe_subscription_id);
+        } catch (err) {
+          if (err instanceof PaymentError && err.code === "not_found") continue;
+          throw err;
+        }
+        // Over, or never started (an unpaid first invoice lapses by itself): nothing to stop.
+        if (["canceled", "incomplete", "incomplete_expired"].includes(sub.status)) continue;
+        if (!sub.cancelAtPeriodEnd) {
+          await subscriptions.clearScheduledChange(sub);
+          await subscriptions.setCancelAtPeriodEnd(sub.id, true);
+        }
+        await sql`UPDATE memberships SET cancel_at_period_end = TRUE WHERE id = ${row.id};`;
+        n++;
+      }
+      return n;
+    });
+  }
+  return stopped;
+}
+
 export async function resumeMembership(m: MemberView): Promise<void> {
   if (!m.stripeSubscriptionId) throw new SelfServiceError("not_recurring");
   await subscriptionsOf(payments()).setCancelAtPeriodEnd(m.stripeSubscriptionId, false);
@@ -399,8 +484,11 @@ export async function confirmAutoRenewFromOneTime(
   );
   if (assignment.blocked) throw new SelfServiceError(assignment.reason === "already_member" ? "already_renewed" : assignment.reason);
 
-  // Charge on the morning of the first play day of the new window (NZ).
-  const startsAt = Math.floor(new Date(`${assignment.periodStart}T08:00:00+13:00`).getTime() / 1000);
+  // Charge at 8 on the morning of the first play day of the new window, by
+  // the club's own clock. (It was a typed "+13:00": New Zealand summer time,
+  // so in winter the charge came an hour early, and at the wrong hour for any
+  // other club.)
+  const startsAt = Math.floor(clubDayInstant(assignment.periodStart, (await clubClock()).timezone, 8).getTime() / 1000);
   const trialEnd = Math.max(startsAt, Math.floor(Date.now() / 1000) + 3600);
   const sub = await subscriptions.startLater({
     customerId,

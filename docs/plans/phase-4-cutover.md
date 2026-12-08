@@ -4,6 +4,8 @@ Lane N, 25 Nov 2026. Read from `main` at `d7bd02d`. Nothing here has been done: 
 
 Paths: website = `apps/web/...`; app = `apps/app/src/...`.
 
+> **2 Dec 2026:** the steps in §4.2 are replaced by the sunset plan, `docs/superpowers/plans/2026-12-02-three-wolves-sunset.md` (stages 1–4, moved by a daily job since the owner's answers of 2 Dec, with `PLAYER_APP_STAGE` as the owner's hand; emails switch at stage 3, not when `PLAYER_APP_URL` is set). §2, §5 and §6 here remain the reference.
+
 ## 1. Summary
 
 - **48 things a member can do were compared.** 32 are the same in the app, 5 exist only in the app, 3 are partly there, 8 are missing.

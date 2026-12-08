@@ -8,9 +8,9 @@
 
 /** How far (px) the page is dragged down when a refresh is let go of: past this it refreshes. */
 export const PULL_TRIGGER = 68;
-/** The most the page follows a finger at the top (the ring's room) and at the bottom. */
+/** The most the page follows a finger at the top (the ring's room), and the most it is lifted at the bottom. */
 export const PULL_LIMIT_TOP = 140;
-export const PULL_LIMIT_BOTTOM = 64;
+export const PULL_LIMIT_BOTTOM = 168;
 /** A finger must have moved this far (px) before a pull is told from a tap or a scroll start. */
 export const PULL_SLACK = 6;
 /** The refresh shows for at least this long (ms), so a fast answer still reads as an answer. */
@@ -22,9 +22,18 @@ export const REFRESH_MIN_MS = 700;
  * so a refresh is about 160px of finger: it follows closely at first and
  * gives more and more resistance.
  */
-export function rubber(dy: number, limit: number): number {
+export function rubber(dy: number, limit: number, c = 0.85): number {
   if (!(dy > 0)) return 0;
-  return (1 - 1 / ((dy * 0.85) / limit + 1)) * limit;
+  return (1 - 1 / ((dy * c) / limit + 1)) * limit;
+}
+
+/**
+ * The stretch past the bottom, the way UIScrollView's is: Apple's constant (0.55) with the scroll view's own height as
+ * the range, so a finger that has moved 150px on a 700px screen has dragged the page about 75px and it keeps giving
+ * (a fixed small range made the stretch barely show). Capped, so a long drag never lifts the page off the screen.
+ */
+export function stretch(dy: number, height: number): number {
+  return Math.min(PULL_LIMIT_BOTTOM, rubber(dy, Math.max(240, height), 0.55));
 }
 
 type Scroll = { scrollTop: number; scrollHeight: number; clientHeight: number };
@@ -55,4 +64,38 @@ export function pullProgress(distance: number): { progress: number; ready: boole
 export function mayPull(target: { closest(selector: string): unknown } | null): boolean {
   if (!target) return false;
   return !target.closest("dialog, [role='dialog'], [data-no-pull], input, textarea, select, canvas, [contenteditable='true']");
+}
+
+/**
+ * Whether this is an Apple touch screen (iPhone, iPad, or an iPad that says it is a Mac). There the page's own
+ * scroller already rubber-bands, springs back and keeps its momentum the way the system's lists do, and reports how far
+ * it is pulled past the top as a negative scrollTop; so pull to refresh only reads that (lib/pull-native.ts) and never
+ * takes the touch over. Elsewhere (Android, a desktop browser with touch) the pull is drawn by lib/pull-gesture.ts.
+ */
+export function appleTouch(userAgent: string, platform: string, touchPoints: number): boolean {
+  return /iPhone|iPad|iPod/.test(userAgent) || (platform === "MacIntel" && touchPoints > 1);
+}
+
+type Field = { tagName: string; type?: string; value?: string; files?: { length: number } | null; textContent?: string | null };
+/** Inputs that hold no words of the person's own: switches, buttons and the like. */
+const NOT_TEXT = new Set(["checkbox", "radio", "button", "submit", "reset", "hidden", "range", "color", "image"]);
+
+/**
+ * Whether the screen holds something the person hasn't sent yet: a field they are in (`active`), a text field or a
+ * box with words in it (a post's draft, a reply, an inline form), or a chosen file. Refreshing then only asks for
+ * the data again; the screen isn't drawn anew, which would throw that away.
+ */
+export function holdsInput(root: { querySelectorAll(selector: string): Iterable<Field> } | null | undefined, active?: unknown): boolean {
+  if (!root) return false;
+  for (const el of root.querySelectorAll("input, textarea, [contenteditable='true']")) {
+    const type = (el.type ?? "").toLowerCase();
+    if (el.tagName === "INPUT" && NOT_TEXT.has(type)) continue;
+    if (el === active) return true;
+    if (type === "file") {
+      if ((el.files?.length ?? 0) > 0) return true;
+    } else if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
+      if ((el.value ?? "").trim() !== "") return true;
+    } else if ((el.textContent ?? "").trim() !== "") return true;
+  }
+  return false;
 }

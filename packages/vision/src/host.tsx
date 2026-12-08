@@ -57,6 +57,13 @@ export type VisionHost = {
    * says where a pass can be bought.
    */
   purchases?: boolean;
+  /**
+   * The store apps only: "open" while Vision is free in them (no pass state, no
+   * paywall, every feature open), "update" once that has ended (the tracker
+   * says Vision is being updated and asks for an app update). A browser leaves
+   * it out and keeps the trial and passes.
+   */
+  storeAccess?: "open" | "update";
   transport: VisionTransport;
   links: {
     /** Back to the Arena. */

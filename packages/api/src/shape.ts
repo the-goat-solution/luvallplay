@@ -14,25 +14,38 @@ export type Shape =
   | { t: "object"; fields: Record<string, Shape & { optional?: true; nullable?: true }> };
 type Flagged = Shape & { optional?: true; nullable?: true };
 
-type Def = { typeName: string; [k: string]: unknown };
+// zod 4 keeps a schema's definition on `_zod.def`, its kind in `type`.
+type Def = { type: string; [k: string]: unknown };
+const defOf = (schema: z.ZodType): Def => (schema as unknown as { _zod: { def: Def } })._zod.def;
 
-export function shapeOf(schema: z.ZodTypeAny): Flagged {
-  const def = (schema as unknown as { _def: Def })._def;
-  switch (def.typeName) {
-    case "ZodString": return { t: "string" };
-    case "ZodNumber": return { t: "number" };
-    case "ZodBoolean": return { t: "boolean" };
-    case "ZodLiteral": return { t: "literal", value: def.value };
-    case "ZodEnum": return { t: "enum", values: [...(def.values as string[])] };
-    case "ZodArray": return { t: "array", of: strip(shapeOf(def.type as z.ZodTypeAny)) };
-    case "ZodRecord": return { t: "record", of: strip(shapeOf(def.valueType as z.ZodTypeAny)) };
-    case "ZodOptional": return { ...shapeOf(def.innerType as z.ZodTypeAny), optional: true };
-    case "ZodNullable": return { ...shapeOf(def.innerType as z.ZodTypeAny), nullable: true };
-    case "ZodDefault": return { ...shapeOf(def.innerType as z.ZodTypeAny), optional: true };
-    case "ZodEffects": return shapeOf(def.schema as z.ZodTypeAny);
-    case "ZodObject": {
+export function shapeOf(schema: z.ZodType): Flagged {
+  const def = defOf(schema);
+  switch (def.type) {
+    case "string": return { t: "string" };
+    case "number": return { t: "number" };
+    case "boolean": return { t: "boolean" };
+    case "literal": {
+      // z.literal(x) holds one value; a literal of several is new in zod 4 and not used here.
+      const values = def.values as unknown[];
+      return values.length === 1 ? { t: "literal", value: values[0] } : { t: "unknown" };
+    }
+    case "enum": return { t: "enum", values: Object.values(def.entries as Record<string, string>) };
+    case "array": return { t: "array", of: strip(shapeOf(def.element as z.ZodType)) };
+    case "record": return { t: "record", of: strip(shapeOf(def.valueType as z.ZodType)) };
+    case "optional": return { ...shapeOf(def.innerType as z.ZodType), optional: true };
+    case "nullable": return { ...shapeOf(def.innerType as z.ZodType), nullable: true };
+    case "default": return { ...shapeOf(def.innerType as z.ZodType), optional: true };
+    // .refine() adds a check to the schema itself (no wrapper in zod 4).
+    // .transform() pipes the schema into a transform: the shape is what goes
+    // in. z.preprocess() pipes a transform into the schema: the shape is the
+    // schema. (zod 3 wrapped all three in ZodEffects around the schema.)
+    case "pipe": {
+      const from = def.in as z.ZodType;
+      return shapeOf(defOf(from).type === "transform" ? (def.out as z.ZodType) : from);
+    }
+    case "object": {
       const fields: Record<string, Flagged> = {};
-      const shape = (def.shape as () => Record<string, z.ZodTypeAny>)();
+      const shape = def.shape as Record<string, z.ZodType>;
       for (const key of Object.keys(shape).sort()) fields[key] = shapeOf(shape[key]);
       return { t: "object", fields };
     }

@@ -39,6 +39,9 @@ export const playDays = defineModule({
     { id: "headcount-alerts", schedule: "0 18 * * *", path: "/api/cron/headcount-alerts" },
     { id: "send-roster", schedule: "0 3 * * *", path: "/api/cron/send-roster" },
     { id: "roster-attendance", schedule: "5 19 * * *", path: "/api/cron/roster-attendance" },
+    { id: "housekeeping", schedule: "30 19 * * *", path: "/api/cron/housekeeping" },
+    // The sunset plan's automatic stages (apps/web/lib/cutover-run.ts): only with PLAYER_APP_URL set.
+    { id: "app-cutover", schedule: "45 19 * * *", path: "/api/cron/app-cutover" },
   ],
   emails: ["headcount-alert", "play-day-roster"],
   webhooks: ["attendance.recorded"],
@@ -108,6 +111,9 @@ export const settings = defineModule({
       // Today's "Pricing & settings" page; the plans part moves to Memberships with the theming/settings work.
       { group: "Money", href: "/admin/settings", label: "Pricing & settings", order: 50 },
       { group: "Club", href: "/admin/people/admins", label: "Admins", order: 20 },
+      // The club's cover picture (build sheet C3): set here by an owner or admin, shown in the players' app.
+      { group: "Club", href: "/admin/club-cover", label: "Club cover", order: 22 },
+      { group: "Club", href: "/admin/audit", label: "Audit log", order: 25 },
     ],
   },
 });
@@ -154,6 +160,11 @@ export const roundRobin = defineModule({
   name: { en: "Round robin & mini games", vi: "Đấu vòng tròn & mini game" },
   app: { routes: ["/mini-game"] },
   webhooks: ["round_robin.result"],
+  // Rotating-partner social nights (build sheet item 2.3): an admin plans, runs and scores a night here; players see
+  // the live leaderboard and their next match in the app (the `rotation.*` endpoints, module "round-robin").
+  admin: {
+    nav: [{ group: "Play", href: "/admin/rotation", label: "Rotating partners", order: 35 }],
+  },
 });
 
 export const dayRequests = defineModule({
@@ -176,6 +187,58 @@ export const dayRequests = defineModule({
       },
     ],
   },
+});
+
+/**
+ * Availability polls (3-week build sheet, item 1.3): a club admin offers 2 to
+ * 4 times for a play day, members answer yes, maybe or no for each, and the
+ * admin sees which time suits most people. HIDDEN platform-wide while it is
+ * piloted: the ordinary switch refuses it, and a club's row saying "on"
+ * counts only for a club in POLLS_PILOT_TENANTS (lib/juniors/switch-rule.ts),
+ * so it is off for every club until both are set. The lineup and waiting
+ * list built from a closed poll (item 1.4) are part of it, behind the same
+ * switch. Its endpoints are the
+ * players' app's `polls.*` (packages/api, module "polls"); no admin page,
+ * cron or email of its own (notifications come with item 1.7).
+ */
+export const polls = defineModule({
+  id: "polls",
+  scope: "club",
+  group: "run",
+  payments: "none",
+  plan: "free",
+  availability: "hidden",
+  name: { en: "Availability polls", vi: "Bình chọn lịch chơi" },
+  // The pairs ladder and challenge matches (build sheet item 2.8) are played through this module's open games and recorded
+  // results: an admin page to see the ladder, and a nightly job that lapses challenges nobody answered.
+  admin: {
+    nav: [{ group: "Play", href: "/admin/ladder", label: "Pairs ladder", order: 37 }],
+  },
+  crons: [{ id: "ladder", schedule: "50 19 * * *", path: "/api/cron/ladder" }],
+  liveActivity: "open polls",
+});
+
+/**
+ * Skill ratings (3-week build sheet, item 2.1): Glicko-2 per sport and
+ * discipline, moved only by verified games (a recorded result the other side
+ * confirmed or an admin validated, an Arena challenge both sides confirmed),
+ * stored with the ledger and weekly history it can be rebuilt from. HIDDEN
+ * platform-wide while it is piloted: a club's row saying "on" counts only for
+ * a club in RATINGS_PILOT_TENANTS (lib/juniors/switch-rule.ts). While it is
+ * off for a club, that club's games aren't read into the ledger and its
+ * `ratings.*` endpoints answer 404. It owns the nightly job that freezes the
+ * week and catches anything the on-validation refresh missed.
+ */
+export const ratings = defineModule({
+  id: "ratings",
+  scope: "club",
+  group: "engage",
+  payments: "none",
+  plan: "free",
+  availability: "hidden",
+  name: { en: "Skill ratings", vi: "Điểm trình độ" },
+  crons: [{ id: "ratings", schedule: "20 19 * * *", path: "/api/cron/ratings" }],
+  liveActivity: "rated games this week",
 });
 
 // ── Money (all optional; a free-play club leaves the group off, §6.2.1) ──────
@@ -414,6 +477,8 @@ export const social = defineModule({
   availability: "hidden",
   name: { en: "Social", vi: "Cộng đồng" },
   liveActivity: "posts and follows",
+  // The weekly recap post (item 2.5), hourly: each club's turn is Sunday evening in its own time zone, once a week.
+  crons: [{ id: "weekly-recap", schedule: "35 * * * *", path: "/api/cron/weekly-recap" }],
 });
 
 /**
@@ -451,6 +516,8 @@ export const MODULES = [
   courtBoard,
   roundRobin,
   dayRequests,
+  polls,
+  ratings,
   memberships,
   paymentsToCheck,
   bankMatching,
@@ -473,14 +540,18 @@ export type ModuleId = (typeof MODULES)[number]["id"];
 
 /**
  * Admin pages that aren't club features: they move to the Luvallplay platform
- * console, which only platform admins see (§6.2.3).
+ * console, which only platform admins see (§6.2.3). They sit in the "Platform" menu group.
  */
 export const PLATFORM_CONSOLE_PAGES: readonly AdminNavItem[] = [
-  { group: "Club", href: "/admin/platform/admins", label: "Platform staff", order: 30 },
-  { group: "Club", href: "/admin/setup", label: "System check", order: 40, match: ["/admin/device-check"] },
+  // Starting a new club: the four-step wizard and the spreadsheet import (lane O).
+  { group: "Platform", href: "/admin/platform/clubs", label: "New clubs", order: 20 },
+  { group: "Platform", href: "/admin/platform/admins", label: "Platform staff", order: 30 },
+  { group: "Platform", href: "/admin/setup", label: "System check", order: 40, match: ["/admin/device-check"] },
   // Moderation's platform queue (serious and overdue reports, every club). Left out of the menu while
   // Moderation can't be on for any club (apps/web/lib/moderation/menu.ts).
-  { group: "Club", href: "/admin/platform/moderation", label: "Moderation (all clubs)", order: 50 },
+  { group: "Platform", href: "/admin/platform/moderation", label: "Moderation (all clubs)", order: 50 },
+  // What people reported from inside the app (Settings → About → Report a problem); platform staff are emailed.
+  { group: "Platform", href: "/admin/platform/bug-reports", label: "Bug reports", order: 60 },
 ];
 
 /** Three Wolves: online payments, and every module it uses today switched on (not the hidden ones: Juniors stays off). */

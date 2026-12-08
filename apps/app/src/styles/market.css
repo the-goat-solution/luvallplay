@@ -107,7 +107,7 @@ a.market-tile:hover .market-photo, a.market-tile:focus-visible .market-photo { b
 .market-rules p { margin: 0.125rem 0 0; }
 .market-rule-title { margin: 0; font-size: var(--text-md); letter-spacing: normal; text-transform: none; }
 .market-rules-open { align-self: flex-start; padding-inline: 0; }
-.market-rules-dialog { max-height: 85vh; overflow-y: auto; }
+.market-rules-dialog { max-height: min(85vh, calc(100dvh - 2rem)); }
 
 /* Review fixes (docs/design/marketplace): a listing's title is the seller's words, in the text face and
    as typed (not the display face's capitals); rows that are links read as rows, not as visited links;

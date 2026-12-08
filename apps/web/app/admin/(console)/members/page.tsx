@@ -1,9 +1,17 @@
+import { audit, requireAdminActor } from "@/lib/admin-access";
+import { isReviewAccountEmail } from "@/lib/review-signin";
+import { sql } from "@/lib/database";
+import { getClubConfig } from "@/lib/club-config";
+import { clubIdOf } from "@/lib/app-club-moderation";
+import { listPending, type AdminDetail } from "@/lib/membership-cash/store";
+import { decideCash } from "@/lib/membership-cash/confirm";
+import { tellAboutCash } from "@/lib/membership-cash/notify";
 import { clubClock } from "@/lib/club";
 import { linkMemberAccount } from "@/lib/player-db";
 import { redirect } from "next/navigation";
 import { AdminLink } from "@/components/admin/AdminLink";
 import { revalidatePath } from "next/cache";
-import { activateMembershipByPaymentIntentId, assignAndReserveMembershipAccessStart, attachStripeIdToMembership, getTotalActiveMemberCount, listMemberMiniGameDates, listMemberships, listRecentlyEndedMemberships, addDays, type MembershipRow } from "@/lib/db";
+import { activateMembershipByPaymentIntentId, assignAndReserveMembershipAccessStart, attachStripeIdToMembership, getTotalActiveMemberCount, listMemberMiniGameDates, listMemberships, listRecentlyEndedMemberships, releasePendingMembership, addDays, type MembershipRow } from "@/lib/db";
 import {
   auditMembershipStatuses,
   type MembershipAuditResult,
@@ -56,6 +64,7 @@ const MEMBERSHIP_PRICE_CENTS: Record<"monthly" | "quarterly", number> = {
 // transfer is matched to its bank transaction as soon as it's in the feed.
 async function addOfflineMember(formData: FormData) {
   "use server";
+  await requireAdminActor("/admin/members");
   const { t } = await adminText();
 
   const firstName = String(formData.get("firstName") ?? "").trim();
@@ -122,9 +131,11 @@ async function addOfflineMember(formData: FormData) {
   } catch (e) {
     const message =
       e instanceof Error ? e.message : t("play_err_record");
-    // The reserved membership row is left 'pending' — it stops counting
-    // toward play-day capacity after PENDING_MEMBERSHIP_HOLD_MINUTES, the
-    // same as an abandoned online checkout, so nothing else to clean up.
+    // Nothing was paid, so give the reserved place back now rather than
+    // leaving an unlisted 'pending' row holding it for the hold time.
+    await releasePendingMembership(assignment.membershipId).catch((err) =>
+      console.error("Failed to release the reserved membership", err),
+    );
     redirect(`/admin/members?cashMemberError=${encodeURIComponent(message)}`);
   }
 
@@ -168,6 +179,111 @@ async function addOfflineMember(formData: FormData) {
 
   revalidatePath("/admin/members");
   redirect(`/admin/members?cashMemberAdded=${reconciled === "matched" ? "matched" : method}`);
+}
+
+/** This deployment's club id (the cash requests are the club's rows), or null without one. */
+async function thisClubId(): Promise<{ id: number; name: string } | null> {
+  const club = await getClubConfig(sql);
+  const id = await clubIdOf(club);
+  return id === null ? null : { id, name: club.name };
+}
+
+// A member chose to pay in cash in the app (lib/membership-cash): the admin
+// confirms the cash was received (the membership is made, exactly as
+// addOfflineMember makes one) or rejects it. Either way the member is told
+// (lib/membership-cash/notify.ts), and the decision is in the audit log.
+async function decideCashRequest(formData: FormData) {
+  "use server";
+  const { ctx } = await requireAdminActor("/admin/members");
+  const id = Number(formData.get("id"));
+  const decision = formData.get("decision") === "confirm" ? "confirm" : "reject";
+  const name = String(formData.get("name") ?? "").slice(0, 80);
+  const club = await thisClubId();
+  if (!club || !Number.isInteger(id) || id <= 0) redirect(`/admin/members?cashError=generic#cash`);
+  const r = await decideCash(sql, club.id, id, ctx.player.id, decision);
+  if (!r.ok) redirect(`/admin/members?cashError=${r.code}&who=${encodeURIComponent(name)}#cash`);
+  await audit(ctx, { action: decision === "confirm" ? "membership.cash_confirmed" : "membership.cash_rejected", target: `cash_request:${id}`, meta: { membershipId: r.value.membershipId, plan: r.value.request.plan, day: r.value.request.day, amountCents: r.value.request.amountCents } });
+  await tellAboutCash(sql, { type: "decided", requestId: id, clubId: club.id, clubName: club.name, actorId: ctx.player.id, confirmed: r.value.confirmed, periodStart: r.value.periodStart });
+  revalidatePath("/admin/members");
+  redirect(`/admin/members?cashDone=${decision}&who=${encodeURIComponent(name)}#cash`);
+}
+
+/** The words for a refused decision (the code comes back in the address, never the words). */
+function cashErrorText(t: T, code: string, name: string): string {
+  if (code === "sessions_full") return t("mem_cash_err_room", { name });
+  if (code === "already_member" || code === "already_renewed") return t("mem_cash_err_member", { name });
+  if (code === "decided" || code === "not_found") return t("mem_cash_err_decided");
+  if (code === "payment_failed") return t("mem_cash_err_payment");
+  return t("mem_cash_err_generic");
+}
+
+function CashRequests({ requests, t }: { requests: AdminDetail[]; t: T }) {
+  return (
+    <section id="cash" aria-labelledby="cash-title" className={kit.section}>
+      <h2 id="cash-title" className={kit.sectionTitle}>
+        {t("mem_cash_title")} <Badge tone="warn">{requests.length}</Badge>
+      </h2>
+      <p className={kit.muted}>{t("mem_cash_intro")}</p>
+      <div className={kit.tableWrap}>
+        <table className={kit.table}>
+          <caption className={kit.srOnly}>{t("mem_cash_caption")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("mem_col_member")}</th>
+              <th scope="col">{t("mem_col_plan")}</th>
+              <th scope="col">{t("mem_cash_col_amount")}</th>
+              <th scope="col">{t("mem_cash_col_asked")}</th>
+              <th scope="col">
+                <span className={kit.srOnly}>{t("play_col_actions")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {requests.map((r) => (
+              <tr key={r.id}>
+                <td data-label={t("mem_col_member")}>
+                  <div>
+                    <strong>{r.name}</strong>
+                    <span className={kit.sub}>{r.email}</span>
+                  </div>
+                </td>
+                <td data-label={t("mem_col_plan")}>
+                  <div>
+                    {r.plan === "quarterly" ? t("mem_plan_quarterly_short") : t("mem_plan_monthly_short")} · {dayPlural(t, r.day)}
+                    <span className={kit.sub}>{r.kind === "renew" ? t("mem_cash_renew") : t("mem_cash_join")}</span>
+                  </div>
+                </td>
+                <td data-label={t("mem_cash_col_amount")}>
+                  <strong>{clubMoney(r.amountCents)}</strong>
+                </td>
+                <td data-label={t("mem_cash_col_asked")}>{formatNz(r.createdAt)}</td>
+                <td data-label="">
+                  <div className={kit.rowActions}>
+                    <form action={decideCashRequest}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <input type="hidden" name="name" value={r.name} />
+                      <input type="hidden" name="decision" value="confirm" />
+                      <SubmitButton className={kit.btn} confirmMessage={`${t("mem_cash_confirm_label", { amount: clubMoney(r.amountCents), name: r.name })}?`}>
+                        {t("mem_cash_confirm")}
+                      </SubmitButton>
+                    </form>
+                    <form action={decideCashRequest}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <input type="hidden" name="name" value={r.name} />
+                      <input type="hidden" name="decision" value="reject" />
+                      <SubmitButton className={kit.btnSecondary} confirmMessage={`${t("mem_cash_reject_label", { name: r.name })}?`}>
+                        {t("mem_cash_reject")}
+                      </SubmitButton>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 // Stripe subscription statuses that mean an invoice is sitting unpaid:
@@ -286,9 +402,9 @@ function MembersTable({ members, reconciliation, today, t }: { members: Membersh
 type Tab = "active" | "ended" | "leaving";
 type PlanFilter = "all" | "monthly" | "quarterly";
 
-export default async function MembersAdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; plan?: string }> }) {
+export default async function MembersAdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; plan?: string; cashDone?: string; cashError?: string; who?: string }> }) {
   const { t } = await adminText();
-  const { tab: tabParam, plan: planParam } = await searchParams;
+  const { tab: tabParam, plan: planParam, cashDone, cashError, who } = await searchParams;
   const tab: Tab = tabParam === "ended" || tabParam === "leaving" ? tabParam : "active";
   const plan: PlanFilter = planParam === "monthly" || planParam === "quarterly" ? planParam : "all";
   if (!process.env.POSTGRES_URL) {
@@ -307,6 +423,10 @@ export default async function MembersAdminPage({ searchParams }: { searchParams:
   } catch (err) {
     console.error("Membership status audit failed", err);
   }
+  // Members who chose to pay in cash in the app, waiting for the admin to confirm the cash.
+  const cashClub = await thisClubId().catch(() => null);
+  // The store review account is a test account: its asks never show here (lib/review-signin.ts).
+  const cashRequests = (cashClub ? await listPending(sql, cashClub.id).catch(() => []) : []).filter((r) => !isReviewAccountEmail(r.email));
   const [memberships, activeMemberCount, recentlyEnded, feedback] = await Promise.all([
     listMemberships(),
     getTotalActiveMemberCount(),
@@ -365,6 +485,12 @@ export default async function MembersAdminPage({ searchParams }: { searchParams:
           { key: "leaving", label: t("mem_tab_leaving"), href: tabHref("leaving"), count: feedback.length },
         ]}
       />
+
+      {cashDone === "confirm" || cashDone === "reject" ? (
+        <Notice>{t(cashDone === "confirm" ? "mem_cash_confirmed" : "mem_cash_rejected", { name: (who ?? "").slice(0, 80) })}</Notice>
+      ) : null}
+      {cashError ? <Notice tone="error">{cashErrorText(t, cashError, (who ?? "").slice(0, 80))}</Notice> : null}
+      {cashRequests.length > 0 ? <CashRequests t={t} requests={cashRequests} /> : null}
 
       {tab === "active" && (
         <>

@@ -27,6 +27,7 @@ export async function GET(request: Request) {
   const clubs = await forEachClub(sql, PATH, async () => {
     const dates = await getUpcomingSessionDates(ALERT_LEAD_DAYS);
     const results: { date: string; state: string; total: number }[] = [];
+    let sendError: unknown;
 
     for (const date of dates) {
       const { casual, members, total } = await getSessionHeadcount(date);
@@ -35,15 +36,28 @@ export async function GET(request: Request) {
       const prev = await getSessionAlertState(date);
 
       if (state !== prev.state) {
-        await upsertSessionAlertState(date, state, total);
-        if (state !== "ok") {
-          await sendHeadcountAlertEmail({ date, state, total, casual, members });
+        // The email first, the new state only once it has gone. The state is
+        // what stops the next run from alerting again: saved before a send
+        // that then failed, the admins were never told and nothing retried.
+        // Now a failed send leaves the old state, so the next run tries again.
+        // (The other way round, a sent email whose state can't be saved, is
+        // one more email next run: the better mistake.)
+        try {
+          if (state !== "ok") {
+            await sendHeadcountAlertEmail({ date, state, total, casual, members });
+          }
+          await upsertSessionAlertState(date, state, total);
+        } catch (err) {
+          console.error("Headcount alert not sent, will retry next run", date, err);
+          sendError ??= err;
         }
       }
 
       results.push({ date, state, total });
     }
 
+    // Every date had its turn; a failure still fails this club's run, so it is seen.
+    if (sendError) throw sendError;
     return { checked: results };
   });
   return NextResponse.json({ clubs }, { status: cronStatus(clubs) });

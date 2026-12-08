@@ -59,3 +59,12 @@ export async function openCamera(deviceId: string | null, lens: LensPreset): Pro
   }
   return stream;
 }
+
+/**
+ * Why the camera would not open: "denied" (the person or the phone's settings said no: only they can fix it,
+ * so the screen says where) or "failed" (no camera, in use by another app, ...: try again or use a video).
+ */
+export function cameraProblemFor(e: unknown): "denied" | "failed" {
+  const name = (e as { name?: string } | null)?.name;
+  return name === "NotAllowedError" || name === "SecurityError" ? "denied" : "failed";
+}

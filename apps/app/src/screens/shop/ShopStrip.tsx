@@ -5,10 +5,11 @@ import { useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
 import { ClubTag } from "../../components/ClubTag.tsx";
+import { ClubSurface } from "../../components/club-look.ts";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { apiForClub } from "../../app.ts";
-import { useLang, useT, useWho, type Club, type ClubConfig } from "../../hooks.tsx";
+import { useLang, useUiLang, useT, useWho, type Club, type ClubConfig } from "../../hooks.tsx";
 import { localeOf, money } from "../../lib/format.ts";
 import { openOrders, stripTiles } from "../../lib/home.ts";
 
@@ -24,6 +25,7 @@ type ShopClub = { club: Club; config: ClubConfig | null };
 export function ShopStrip({ clubs }: { clubs: ShopClub[] }) {
   const who = useWho();
   const lang = useLang();
+  const dateLang = useUiLang();
   const titleId = useId();
   const several = clubs.length > 1;
   const t = useT(several ? null : (clubs[0]?.config ?? null));
@@ -61,7 +63,7 @@ export function ShopStrip({ clubs }: { clubs: ShopClub[] }) {
     return failed.length > 0 ? <LoadError compact onRetry={() => results.forEach((r) => r.isError && void r.refetch())} /> : null;
   }
   const one = orders.length === 1 ? orders[0] : null;
-  const oneLocale = one ? localeOf(lang, one.c.config?.club.country ?? "") : "";
+  const oneLocale = one ? localeOf(dateLang, one.c.config?.club.country ?? "") : "";
   return (
     <section className="card stack shop-strip" aria-labelledby={titleId}>
       <div className="card-head">
@@ -74,6 +76,7 @@ export function ShopStrip({ clubs }: { clubs: ShopClub[] }) {
             const web = c.config?.club.webUrl ?? "";
             return (
               <li key={`${c.club.slug}:${tile.id}`}>
+                <ClubSurface config={c.config ?? c.club}>
                 <Link to="/shop" search={seeAll(c.club.slug)} hash={`product-${tile.id}`} className="strip-tile">
                   <span className="strip-photo">
                     {tile.image ? <img src={tile.image.startsWith("/") ? `${web}${tile.image}` : tile.image} alt="" loading="lazy" decoding="async" /> : <Icon name="bag" size={28} />}
@@ -82,6 +85,7 @@ export function ShopStrip({ clubs }: { clubs: ShopClub[] }) {
                   <span className="small strip-name">{tile.name}</span>
                   <span className="strip-price">{tile.soldOut ? t("shop_sold_out") : money(tile.priceCents, c.config?.club.currency ?? "")}</span>
                 </Link>
+                </ClubSurface>
               </li>
             );
           })}

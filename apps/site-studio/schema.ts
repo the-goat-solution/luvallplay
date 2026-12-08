@@ -7,7 +7,10 @@ export const SINGLETONS = ["siteSettings", "homePage", "availability"];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const both = (rule: any) => rule.required();
 
-// --- English and Vietnamese, side by side -----------------------------------
+// --- English, Vietnamese and Chinese, side by side ----------------------------
+// English and Vietnamese are required. Chinese (Simplified) is optional while the site is
+// translated bit by bit: where it is empty the website shows the English. A page is only
+// offered to search engines in Chinese once everything on it has Chinese (apps/site/lib/zh.ts).
 const locale = (name: string, title: string, inner: "string" | "text") =>
   defineType({
     name,
@@ -17,6 +20,7 @@ const locale = (name: string, title: string, inner: "string" | "text") =>
     fields: [
       defineField({ name: "en", title: "English", type: inner, ...(inner === "text" ? { rows: 4 } : {}), validation: both }),
       defineField({ name: "vi", title: "Tiếng Việt", type: inner, ...(inner === "text" ? { rows: 4 } : {}), validation: both }),
+      defineField({ name: "zh", title: "简体中文 (optional)", type: inner, ...(inner === "text" ? { rows: 4 } : {}) }),
     ],
   });
 
@@ -59,6 +63,7 @@ const localeBlocks = defineType({
   fields: [
     defineField({ name: "en", title: "English", type: "richText", validation: both }),
     defineField({ name: "vi", title: "Tiếng Việt", type: "richText", validation: both }),
+    defineField({ name: "zh", title: "简体中文 (optional)", type: "richText" }),
   ],
 });
 
@@ -70,7 +75,7 @@ const imageSlot = defineType({
   options: { hotspot: true },
   fields: [defineField({ name: "alt", title: "Describe the photo (for people who can't see it)", type: "localeString" })],
   validation: (rule) =>
-    rule.custom((value: { asset?: unknown; alt?: { en?: string; vi?: string } } | undefined) =>
+    rule.custom((value: { asset?: unknown; alt?: { en?: string; vi?: string; zh?: string } } | undefined) =>
       value?.asset && !(value.alt?.en && value.alt?.vi) ? "A photo needs its description in both languages" : true,
     ),
 });
@@ -108,6 +113,13 @@ const siteSettings = defineType({
     defineField({ name: "playStoreUrl", title: "Google Play link", type: "url" }),
     defineField({ name: "bookingUrl", title: "Scheduling link for “Book a walkthrough”", description: "Empty: the walkthrough request form is used.", type: "url" }),
     defineField({ name: "contactEmail", title: "Public contact email", description: "Shown on the contact, privacy and terms pages.", type: "string", validation: (rule) => rule.email() }),
+    defineField({
+      name: "safetyEmail",
+      title: "Child-safety contact email",
+      description: "Shown on the child safety standards page. The SAFETY_CONTACT_EMAIL setting, when set, is used instead; empty: the public contact email.",
+      type: "string",
+      validation: (rule) => rule.email(),
+    }),
     defineField({ name: "companyName", title: "Company name (as on Privacy and Terms)", type: "string", validation: both }),
     defineField({ name: "companyAddress", title: "Company postal address", type: "string" }),
   ],
@@ -321,7 +333,7 @@ const legalPage = defineType({
   name: "legalPage",
   title: "Legal page",
   type: "document",
-  description: "Website notices only. Use {{company}}, {{address}} and {{contactEmail}} where the company details go (set in Site settings), and {{safetyEmail}} for the child-safety contact (the SAFETY_CONTACT_EMAIL setting, else the contact email).",
+  description: "Website notices only. Use {{company}}, {{address}} and {{contactEmail}} where the company details go (set in Site settings), and {{safetyEmail}} for the child-safety contact (the SAFETY_CONTACT_EMAIL setting, else the child-safety contact email in Site settings, else the contact email).",
   fields: [
     defineField({ name: "slug", title: "Page", type: "string", options: { list: ["privacy", "terms", "child-safety"] }, readOnly: true, validation: both }),
     s("title", "Title"),

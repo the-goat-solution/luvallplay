@@ -4,7 +4,7 @@ import { myPhotos, registerPhoto } from "@/lib/app-photos";
 // My photos: the list (GET) and registering one uploaded straight to the
 // photo store (POST: the safety check, then the Gallery, an admin's review
 // or hidden), as the website's /api/profile/photos.
-const list = appRoute("photos.list", async ({ player }) => myPhotos(player));
+const list = appRoute("photos.list", async ({ player, club }) => myPhotos(player, club.tenantId ?? null));
 const add = appRoute(
   "photos.add",
   async ({ player, body }) => {

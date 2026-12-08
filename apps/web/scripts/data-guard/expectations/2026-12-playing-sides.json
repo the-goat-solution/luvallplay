@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-playing-sides",
+  "description": "How you play, preferred side (migration 0062_playing_sides): the CHECK on player_sport_profiles.side accepts 'front' and 'back' as well. Only a constraint is rewritten; no row is touched. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

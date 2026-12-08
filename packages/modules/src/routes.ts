@@ -24,6 +24,8 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/login", "account"],
   // The cutover's session handover to the players' app (apps/web/app/app-handover): sign-in, always on.
   ["/app-handover", "account"],
+  // The iPhone app's text-message check page (apps/web/lib/recaptcha-frame.ts): sign-in, always on.
+  ["/app-check/recaptcha", "account"],
   ["/profile", "account"],
   ["/profile/arena", "arena"],
   ["/profile/leaderboard", "arena"],
@@ -44,6 +46,7 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/admin/platform", "platform"],
   ["/admin/challenges", "arena"],
   ["/admin/day-requests", "day-requests"],
+  ["/admin/rotation", "round-robin"],
   ["/admin/play-days/schedule", "day-requests"],
   ["/admin/device-check", "vision"],
   ["/admin/financials", "finance"],
@@ -56,6 +59,8 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/auth", "account"],
   ["/api/profile", "account"],
   ["/api/admin/handoff", "account"],
+  // The club cover (C3), set by an owner or admin in the admin portal: part of the club's settings.
+  ["/api/admin/club-cover", "core"],
   // The players' app API (packages/api). Each endpoint names its own module
   // in the contract; the wrapper (lib/app-api.ts) answers 404 when it is off.
   ["/api/v1/app", "core"],
@@ -63,10 +68,15 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/v1/app/account", "account"],
   ["/api/sessions", "core"],
   ["/api/spots", "core"],
+  // Read only and signed out: the NZ badminton clubs that chose to be listed, for the website (apps/web/lib/public-nz-clubs.ts).
+  ["/api/public", "core"],
   ["/api/waitlist", "core"],
   ["/api/cron/headcount-alerts", "core"],
   ["/api/cron/send-roster", "core"],
   ["/api/cron/roster-attendance", "core"],
+  ["/api/cron/housekeeping", "core"],
+  // The sunset plan's automatic stages (apps/web/lib/cutover-run.ts): the deployment's own club only.
+  ["/api/cron/app-cutover", "core"],
   // One endpoint for every kind of payment; each handler checks its own module.
   ["/api/stripe-webhook", "core"],
   // ── API: platform ───────────────────────────────────────────────────────
@@ -86,6 +96,7 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/profile/membership", "memberships"],
   ["/api/admin/cancel-membership", "memberships"],
   ["/api/admin/free-month", "memberships"],
+  ["/api/admin/close-play-day", "memberships"],
   ["/api/admin/retry-payment", "card-payments"],
   ["/api/admin/stripe-sync", "card-payments"],
   ["/api/cron/membership-reminders", "memberships"],
@@ -104,9 +115,18 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/v1", "integrations"],
   ["/api/mcp", "integrations"],
   ["/api/cron/webhook-retries", "integrations"],
-  ["/api/cron/moderation-deadlines", "moderation"],
+  // The platform's, not the Moderation module's: reports are filed in every club (Arena notes, pair names, player
+  // and Gallery photos), also where that module is off, and their deadlines and emails must still run.
+  ["/api/cron/moderation-deadlines", "platform"],
   // A club's review queue. The platform's (/admin/platform/moderation) is the platform console's.
   ["/admin/moderation", "moderation"],
+  // Skill ratings (item 2.1): the nightly job that freezes the week and catches what the on-validation refresh missed.
+  ["/api/cron/ratings", "ratings"],
+  // The pairs ladder and challenge matches (item 2.8): its admin page and the nightly job that lapses unanswered challenges. Played through the polls module's results.
+  ["/admin/ladder", "polls"],
+  ["/api/cron/ladder", "polls"],
+  // The weekly recap post (item 2.5): Community's, and it also needs Skill ratings (the job checks that club by club).
+  ["/api/cron/weekly-recap", "social"],
   // The Marketplace's daily expiry, and the club's own listings (Task 6).
   ["/api/cron/market-expire", "marketplace"],
   ["/admin/marketplace", "marketplace"],

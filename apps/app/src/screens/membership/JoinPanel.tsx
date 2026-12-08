@@ -1,15 +1,16 @@
-// No membership yet: the day, the plan, how to pay (renews or once), then
-// Stripe. Details come from the account, so it's plan → pay, as on the website.
+// No membership yet: the day, the plan, how it renews (auto or once), then Stripe. Cash isn't asked for here: a member
+// who wants to pay cash contacts the club, and an admin adds them. Details come from the account, so it's plan → pay.
 import { useState } from "react";
 import { CardPayment } from "../../components/CardPayment.tsx";
 import { dayLabel, money } from "../../lib/format.ts";
-import { daysName, planName, usePlace } from "../me/parts.tsx";
+import { daysName, planName } from "../me/parts.tsx";
+import { useMembershipPlace } from "./words.ts";
 import { useJoin, useRefreshSoon, type Day, type MembershipState, type Plan } from "./data.ts";
 
-const JOIN_ERR = { sessions_full: "mem_full", already_member: "mem_already_member", day_paused: "mem_err_day_paused" } as const;
+const JOIN_ERR = { sessions_full: "mem_full", already_member: "mem_already_member", day_paused: "mem_err_day_paused", already_pending: "mem_err_already_pending" } as const;
 
 export function JoinPanel({ state }: { state: MembershipState }) {
-  const { t, locale, currency } = usePlace();
+  const { t, locale, currency } = useMembershipPlace();
   const join = useJoin();
   const refreshSoon = useRefreshSoon();
   const open = state.days.filter((d) => !state.pausedDays.includes(d));
@@ -43,7 +44,6 @@ export function JoinPanel({ state }: { state: MembershipState }) {
     <section className="card stack join" aria-labelledby="join-title">
       <div className="stack-tight">
         <h2 className="title" id="join-title">{t("mem_join_title")}</h2>
-        <p className="muted small">{t("mem_join_sub")}</p>
       </div>
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {!payment ? (

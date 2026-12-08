@@ -5,3 +5,7 @@ export * from "./screen.ts";
 export * from "./visibility.ts";
 export * from "./reports.ts";
 export * from "./word-lists.ts";
+export * from "./tags.ts";
+export * from "./reactions.ts";
+export * from "./links.ts";
+export * from "./photos.ts";

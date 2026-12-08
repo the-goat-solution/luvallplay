@@ -11,6 +11,8 @@ import { ArenaError, invalidateWorld } from "./arena-db";
 import { visionName } from "./club-terms";
 import { getSiteUrl } from "./email-layout";
 import { heartbeatTracking, loadMatchSetup, saveMatchStats } from "./match-stats-db";
+import { hiddenFrom } from "./moderation/club-content.ts";
+import { sql } from "./database";
 import type { Player } from "./player-db";
 import { listPlayersForPicker } from "./repos/players";
 import { createVisionCheckout, visionCheckoutPaid } from "./stripe";
@@ -52,8 +54,16 @@ export async function visionChallenge(id: number) {
   }
 }
 
-export async function visionPlayers(me: Player) {
-  return { players: (await listPlayersForPicker()).map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === me.id })) };
+/**
+ * The players a game can be set up with. Anyone the viewer blocked in the
+ * club (or either way in Social) shows without their photo, as on the
+ * Leaderboard and their card (lib/moderation/club-content.ts): a block hides
+ * a person's picture everywhere in the club, the picker included. They stay
+ * in the list by name, so a game against them can still be recorded.
+ */
+export async function visionPlayers(me: Player, clubId: number | null) {
+  const [players, hidden] = await Promise.all([listPlayersForPicker(), hiddenFrom(sql, { clubId, viewerId: me.id })]);
+  return { players: players.map((p) => ({ id: p.id, name: p.name, avatarUrl: hidden.all.has(p.id) ? null : (p.avatarUrl ?? null), me: p.id === me.id })) };
 }
 
 export { saveLabels };
@@ -88,7 +98,7 @@ export async function buyPass(player: Player, body: BodyOf<"vision.buy">, reques
     kind,
     amountCents: PASS_PRICE_CENTS[kind],
     name: kind === "live" ? `${visionName()} AI tracker: live match` : `${visionName()} AI tracker: video analysis`,
-    description: kind === "live" ? "AI-enhanced tracking of one live doubles match on your phone." : "AI-enhanced analysis of one uploaded match video.",
+    description: kind === "live" ? "AI-enhanced tracking of one live match on your phone." : "AI-enhanced analysis of one uploaded match video.",
     email: player.email,
     passId: pass.id,
     playerId: player.id,

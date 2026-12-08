@@ -37,9 +37,62 @@ export function titleKeyForPath(pathname: string): AppKey | null {
   if (/^\/inbox(\/|$)/.test(pathname)) return "msg_title";
   const space = /^\/(community|market)(\/|$)/.exec(pathname);
   if (space) return `nav_${space[1] as "community" | "market"}`;
-  if (pathname === "/membership") return "mem_title";
+  if (pathname === "/membership") return "me_membership";
   if (pathname === "/shop") return "shop_title";
+  if (/^\/polls(\/|$)/.test(pathname)) return "polls_title";
+  if (pathname === "/family") return "nav_family";
+  if (pathname === "/calendar") return "cal_title";
+  if (/^\/day\/[^/]+$/.test(pathname)) return "day_title";
   return null;
+}
+
+// ── Back: every screen that isn't a tab or Home has a way back ───────────
+
+export type BackTarget = { to: string; parent: AppKey };
+
+/**
+ * The screen a page opens from, for the top bar's Back button (Shell.tsx), which shows its name as iOS's own bars do (‹ Home). Back goes to the screen the person came from when there is one (the router's history), else to this parent,
+ * so a link from outside the app (a notification, an email) still has a way back inside. Tabs and Home have none:
+ * they are where you start. `parent` names the screen Back leads to, for its accessible name.
+ */
+export function backTarget(pathname: string): BackTarget | null {
+  const p = pathname.replace(/\/+$/, "") || "/";
+  if (p === "/community") return { to: "/home", parent: "nav_home" };
+  if (/^\/community\/(join|rules|people\/[^/]+|posts\/[^/]+)$/.test(p)) return { to: "/community", parent: "nav_community" };
+  if (p === "/shop" || p === "/calendar" || /^\/day\/[^/]+$/.test(p)) return { to: "/home", parent: "nav_home" };
+  if (p === "/inbox") return { to: "/home", parent: "nav_home" };
+  if (p === "/polls") return { to: "/home", parent: "nav_home" };
+  // Open matches (item 1.6) open from a card on the polls page: Back leads there too.
+  if (/^\/(polls\/[^/]+|open-matches(\/[^/]+)?)$/.test(p)) return { to: "/polls", parent: "polls_title" };
+  // Skill ratings (item 2.2): the board opens from a card on the leaderboard / My stats; a profile opens from the board.
+  if (p.startsWith("/ratings")) return p === "/ratings" ? { to: "/home", parent: "nav_home" } : { to: "/ratings", parent: "nav_back" };
+  if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "msg_title" };
+  if (p === "/profile") return { to: "/home", parent: "nav_home" };
+  if (p === "/membership") return { to: "/profile", parent: "nav_profile" };
+  if (p === "/family") return { to: "/profile", parent: "nav_profile" };
+  if (p === "/welcome") return { to: "/home", parent: "nav_home" };
+  if (p === "/vision/track" || p === "/vision/label") return { to: "/vision", parent: "nav_vision" };
+  return null;
+}
+
+/**
+ * The screens that belong to the person, not to a club: their profile and settings, the messages, the club feed and the welcome that asks their name.
+ * With one club they wear Luvallplay's look, as they do with several, and the club's own pages (Home, its tabs, the
+ * shop) wear the club's. This is the one place that says which is which.
+ */
+export function isGenericPath(pathname: string): boolean {
+  return /^\/(profile|settings|inbox|community|welcome)(\/|$)/.test(pathname);
+}
+
+/**
+ * The screens the top bar's buttons open (Messages, My profile and its Settings). They open as a page of their own, as
+ * the heart's does in Instagram: the buttons that led there and the tab bar step aside, leaving only Back, so the page
+ * has the whole window.
+ */
+export function isFocusPath(pathname: string): boolean {
+  // And the pages those open (Membership, Family) and the shop: a page reached from another, with Back and its name in the bar.
+  // The calendar and a play day's page too, opened from Home's Play calendar; and the club's availability polls.
+  return /^\/(inbox|profile|settings|polls|open-matches|ratings|welcome)(\/|$)/.test(pathname) || /^\/(membership|family|shop|calendar)\/?$/.test(pathname) || /^\/day\/[^/]+\/?$/.test(pathname);
 }
 
 // ── Several clubs (hooks.tsx explains the idea) ──────────────────────────
@@ -51,7 +104,7 @@ export function titleKeyForPath(pathname: string): AppKey | null {
  * strip opened out, one section per club). Everything else belongs to one club.
  */
 export function isHomePath(pathname: string): boolean {
-  return pathname === "/" || pathname === "/home" || pathname === "/me" || pathname === "/welcome" || pathname === "/shop" || /^\/(inbox|settings|profile|community|market)(\/|$)/.test(pathname);
+  return pathname === "/" || pathname === "/home" || pathname === "/me" || pathname === "/welcome" || pathname === "/shop" || pathname === "/calendar" || /^\/(inbox|settings|profile|community|market)(\/|$)/.test(pathname);
 }
 
 /** The module a club space needs (Arena, Leaderboard: "arena"; Vision: "vision"), or null when every club has it. */

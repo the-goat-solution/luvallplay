@@ -21,14 +21,32 @@ export function ascClient(env = process.env, fetchImpl = fetch) {
       headers: { Authorization: `Bearer ${token()}`, ...(data ? { "Content-Type": "application/json" } : {}) },
       body: data ? JSON.stringify(data) : undefined,
     });
-    if (!r.ok) throw new Error(`${method} ${path.split("?")[0]}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
+    if (!r.ok) {
+      // Apple's own words for what is wrong (its "detail" lines), not the raw body.
+      const text = await r.text();
+      let detail = text.slice(0, 300);
+      try {
+        // "Check associated errors" is no help by itself: Apple lists the real reasons under meta.associatedErrors.
+        const all = JSON.parse(text).errors.flatMap((e) => [e.detail ?? e.title, ...Object.entries(e.meta?.associatedErrors ?? {}).flatMap(([where, list]) => list.map((x) => `${x.detail ?? x.title ?? ""} [${x.code ?? "no code"} at ${where}]`))]);
+        detail = [...new Set(all)].join(" | ").slice(0, 1500);
+      } catch {}
+      throw new Error(`${method} ${path.split("?")[0]}: HTTP ${r.status} ${detail}`);
+    }
     return r.status === 204 ? null : r.json();
   };
   return { get: (p) => call("GET", p), post: (p, d) => call("POST", p, d), patch: (p, d) => call("PATCH", p, d), del: (p) => call("DELETE", p) };
 }
 
+/** The app's record (id and attributes, the primary language among them). */
+export async function appRecord(asc, bundleId) {
+  // Apple's filter also returns ids that start with this one (com.luvallplay.app brings com.luvallplay.app.preview,
+  // sometimes first), so the record is picked by its exact id: never act on the first one listed.
+  const apps = await asc.get(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&fields[apps]=name,bundleId,primaryLocale,contentRightsDeclaration&limit=200`);
+  const app = apps.data.find((a) => a.attributes?.bundleId === bundleId);
+  if (!app) throw new Error(`No app with bundle id ${bundleId}.`);
+  return app;
+}
+
 export async function appId(asc, bundleId) {
-  const apps = await asc.get(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&fields[apps]=name,bundleId`);
-  if (!apps.data[0]) throw new Error(`No app with bundle id ${bundleId}.`);
-  return apps.data[0].id;
+  return (await appRecord(asc, bundleId)).id;
 }

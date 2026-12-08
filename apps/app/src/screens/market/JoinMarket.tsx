@@ -9,16 +9,16 @@ import { Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import { Dialog } from "../../components/Dialog.tsx";
 import { MARKET_RULE_COUNT, type MarketKey } from "@luvallplay/i18n/market";
 import { codeOf, useMarketActions, useMarketMe } from "./data.ts";
-import { MarketGate, MarketSkeleton } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { MarketGate } from "./Gate.tsx";
 import { errorKey, marketNext, textLength, type MarketMe } from "./logic.ts";
 import { useMarketT, type MarketT } from "./words.ts";
 
 export default function JoinMarketScreen() {
-  const { t } = useMarketT();
   const state = useMarketMe().state;
   const { next } = marketNext(useSearch({ strict: false }) as Record<string, unknown>);
   return (
-    <MarketGate need="access" skeleton={<MarketSkeleton title={t("join_title")} kind="card" />}>
+    <MarketGate need="access" skeleton={<PageSkeleton />}>
       {(me) => (state === "on" ? <Navigate to={next ?? "/market"} replace /> : <Join me={me} next={next} />)}
     </MarketGate>
   );

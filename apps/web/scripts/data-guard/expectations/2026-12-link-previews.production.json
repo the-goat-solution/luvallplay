@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-link-previews (production run)",
+  "description": "Link previews on Community posts (build sheet item C8c; migration 0064_link_previews, production run): one new, empty platform table (link_previews: a cache of public web pages' titles and site names by normalised link; no tenant_id, no row-level security, names no person, post or club) and one new nullable column on social_posts (link_preview jsonb, with a CHECK added NOT VALID and then validated). Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

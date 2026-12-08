@@ -2,7 +2,7 @@
 // Optional fields are .nullish(): clients send null for empty state (see
 // apps/web/lib/auth-schemas.ts for the bug that taught us this).
 import { z } from "zod";
-import { langSchema } from "./common.ts";
+import { accountLangSchema, langSchema } from "./common.ts";
 
 export const emailStartRequest = z.object({
   email: z.string().trim().email().max(200),
@@ -30,10 +30,31 @@ export const handoverRequest = z.object({
  * Which ways of signing in this server offers beyond the email code.
  * `apple`: Sign in with Apple is set up here (the store app on iPhone and
  * iPad shows its button only then).
+ * `recaptchaSiteKey`: text-message sign-in is on (the free texts are not used
+ * up) and this is the public reCAPTCHA key the app solves before it asks for a
+ * text; null or missing: no phone option.
  */
 export const signInMethodsResponse = z.object({
   apple: z.boolean(),
+  recaptchaSiteKey: z.string().nullish(),
 });
+
+/**
+ * Which store app versions may still run (lib/app-version-policy.ts on the server). Per store: `minimum` (a
+ * version like "2.1.2"; an older store app shows "Update needed" and nothing else), `latest` (an older one is
+ * only nudged, and can dismiss it) and `storeUrl` (where "Update" goes). Any of them null: not set.
+ * Read by the store app (2.1.2 and later); older apps never ask.
+ */
+export const appVersionStore = z.object({
+  minimum: z.string().nullable(),
+  latest: z.string().nullable(),
+  storeUrl: z.string().nullable(),
+});
+export const appVersionPolicyResponse = z.object({
+  ios: appVersionStore,
+  android: appVersionStore,
+});
+export type AppVersionPolicy = z.infer<typeof appVersionPolicyResponse>;
 
 /**
  * Sign in with Apple, from the store app on iPhone and iPad. `identityToken`
@@ -107,6 +128,8 @@ export const playerSchema = z.object({
   lastName: z.string(),
   displayName: z.string(),
   lang: langSchema,
+  /** The language the account chose, Chinese included (a new field: older apps read `lang`). */
+  uiLang: accountLangSchema,
   avatarUrl: z.string().nullable(),
   phoneVerified: z.boolean(),
 });

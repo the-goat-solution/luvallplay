@@ -11,7 +11,7 @@
 // from this file alone equals docs/schema/production.sql, and that Drizzle
 // Kit sees nothing to migrate. Change the schema here, then
 // `npx drizzle-kit generate` for the migration (see db/README.md).
-import { pgTable, numeric, index, check, bigserial, timestamp, integer, text, jsonb, foreignKey, unique, serial, uniqueIndex, date, boolean, smallint, bigint, real, primaryKey } from "drizzle-orm/pg-core"
+import { pgTable, numeric, index, check, bigserial, timestamp, integer, text, jsonb, foreignKey, unique, serial, uniqueIndex, date, boolean, smallint, bigint, real, primaryKey, doublePrecision } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -87,7 +87,8 @@ export const api_tokens = pgTable("api_tokens", {
 
 export const arena_challenges = pgTable("arena_challenges", {
 	id: serial().primaryKey().notNull(),
-	posting_pair: integer().notNull(),
+	// NULL for a singles challenge (migration 0053): one player is no pair.
+	posting_pair: integer(),
 	p1: integer().notNull(),
 	p2: integer().notNull(),
 	accepting_pair: integer(),
@@ -118,7 +119,12 @@ export const arena_challenges = pgTable("arena_challenges", {
 	void_reason: text(),
 	// Phase 3 step 2: the club that owns the row. Nullable with a default until step 10.
 	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull().references(() => tenants.id, { onDelete: "restrict" }),
+	// Singles (migration 0053): the format, and the one person a singles challenge was sent to.
+	format: text().default('doubles').notNull(),
+	invited_player: integer(),
 }, (table) => [
+	check("arena_challenges_format_check", sql`format = ANY (ARRAY['doubles'::text, 'singles'::text])`),
+	check("arena_challenges_singles_shape_check", sql`((format = 'doubles'::text) AND (posting_pair IS NOT NULL)) OR ((format = 'singles'::text) AND (posting_pair IS NULL) AND (accepting_pair IS NULL) AND (invited_player IS NOT NULL) AND (p2 = p1) AND ((a1 IS NULL) OR (a2 = a1)))`),
 	uniqueIndex("arena_challenges_one_open").using("btree", table.posting_pair.asc().nullsLast()).where(sql`(status = 'open'::text)`),
 	index("arena_challenges_status").using("btree", table.status.asc().nullsLast()),
 ]);
@@ -240,6 +246,8 @@ export const bookings = pgTable("bookings", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0036): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("bookings_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	index("bookings_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
@@ -252,6 +260,32 @@ export const bookings = pgTable("bookings", {
 			name: "bookings_session_date_fkey"
 		}),
 	unique("bookings_payment_intent_id_key").on(table.payment_intent_id),
+]);
+
+// A person's own bug or error report from inside the app (0060). Platform staff are told and handle it.
+export const bug_reports = pgTable("bug_reports", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	player_id: integer().notNull(),
+	kind: text().notNull(),
+	message: text().notNull(),
+	screen: text(),
+	app_build: text(),
+	platform: text().notNull(),
+	status: text().default('open').notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	handled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	handled_by: integer(),
+}, (table) => [
+	index("bug_reports_player_created_idx").using("btree", table.player_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	index("bug_reports_status_created_idx").using("btree", table.status.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "bug_reports_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.handled_by], foreignColumns: [players.id], name: "bug_reports_handled_by_fkey" }).onDelete("restrict"),
+	check("bug_reports_kind_check", sql`kind = ANY (ARRAY['bug'::text, 'error'::text])`),
+	check("bug_reports_message_check", sql`(char_length(message) >= 5) AND (char_length(message) <= 2000)`),
+	check("bug_reports_screen_check", sql`(screen IS NULL) OR (char_length(screen) <= 200)`),
+	check("bug_reports_app_build_check", sql`(app_build IS NULL) OR (char_length(app_build) <= 60)`),
+	check("bug_reports_platform_check", sql`platform = ANY (ARRAY['ios'::text, 'android'::text, 'web'::text])`),
+	check("bug_reports_status_check", sql`status = ANY (ARRAY['open'::text, 'done'::text])`),
 ]);
 
 export const cancellation_feedback = pgTable("cancellation_feedback", {
@@ -302,6 +336,8 @@ export const casual_play_profiles = pgTable("casual_play_profiles", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0036): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("casual_play_profiles_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	// The key is per club.
 	primaryKey({ columns: [table.tenant_id, table.email], name: "casual_play_profiles_pkey"}),
 	index("casual_play_profiles_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
@@ -337,6 +373,8 @@ export const day_requests = pgTable("day_requests", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0036): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("day_requests_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	// One per club.
 	uniqueIndex("day_requests_pending_idx").using("btree", table.tenant_id.asc().nullsLast(), table.day.asc().nullsLast(), sql`lower(email)`).where(sql`(notified_at IS NULL)`),
 	index("day_requests_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
@@ -375,6 +413,8 @@ export const donations = pgTable("donations", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0036): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("donations_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	index("donations_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
@@ -514,6 +554,8 @@ export const jersey_registrations = pgTable("jersey_registrations", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0036): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("jersey_registrations_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	// One per club.
 	uniqueIndex("jersey_one_per_email").using("btree", table.tenant_id.asc().nullsLast(), table.email_normalized.asc().nullsLast()).where(sql`(status = ANY (ARRAY['pending'::text, 'paid'::text]))`),
 	index("jersey_registrations_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
@@ -554,6 +596,8 @@ export const memberships = pgTable("memberships", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0036): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("memberships_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	index("memberships_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
@@ -694,7 +738,38 @@ export const push_prefs = pgTable("push_prefs", {
 }, (table) => [
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "push_prefs_player_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.player_id, table.category], name: "push_prefs_pkey" }),
-	check("push_prefs_category_check", sql`category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text])`),
+	check("push_prefs_category_check", sql`category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text, 'social'::text])`),
+]);
+
+// How a person is notified besides push: email and in-app messages (no row = both on).
+export const notify_channels = pgTable("notify_channels", {
+	player_id: integer().notNull(),
+	email: boolean().default(true).notNull(),
+	inapp: boolean().default(true).notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "notify_channels_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.player_id], name: "notify_channels_pkey" }),
+]);
+
+// Which Apple ID belongs to which account (Sign in with Apple); the refresh token only sealed.
+export const player_identities = pgTable("player_identities", {
+	id: serial().primaryKey().notNull(),
+	player_id: integer().notNull(),
+	provider: text().notNull(),
+	subject: text().notNull(),
+	client_id: text().notNull(),
+	// The refresh token, encrypted by the application. Never plain text.
+	refresh_token_sealed: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	last_used_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "player_identities_player_id_fkey" }).onDelete("restrict"),
+	unique("player_identities_provider_subject_key").on(table.provider, table.subject),
+	unique("player_identities_player_provider_key").on(table.player_id, table.provider),
+	check("player_identities_provider_check", sql`provider = 'apple'::text`),
+	check("player_identities_subject_check", sql`subject ~ '^[A-Za-z0-9._-]{1,255}$'::text`),
+	check("player_identities_sealed_check", sql`refresh_token_sealed ~ '^v1\\.[a-z0-9-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$'::text`),
 ]);
 
 export const player_settings = pgTable("player_settings", {
@@ -703,9 +778,136 @@ export const player_settings = pgTable("player_settings", {
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 });
 
+// How a person plays, per sport (build sheet item 1.1; migration 0045). Platform-wide: no tenant_id and no
+// row-level security. Every answer may be empty. Private to the person.
+export const player_sport_profiles = pgTable("player_sport_profiles", {
+	player_id: integer().notNull(),
+	sport: text().notNull(),
+	level: text(),
+	side: text(),
+	style: text(),
+	discipline: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	primaryKey({ columns: [table.player_id, table.sport], name: "player_sport_profiles_pkey"}),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "player_sport_profiles_player_id_fkey" }).onDelete("restrict"),
+	check("player_sport_profiles_sport_check", sql`sport ~ '^[a-z][a-z-]{1,39}$'::text`),
+	check("player_sport_profiles_level_check", sql`(level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text]))`),
+	check("player_sport_profiles_side_check", sql`(side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'front'::text, 'back'::text, 'either'::text]))`),
+	check("player_sport_profiles_style_check", sql`(style IS NULL) OR (style = ANY (ARRAY['attacking'::text, 'defensive'::text, 'all_round'::text, 'net_player'::text]))`),
+	check("player_sport_profiles_discipline_check", sql`(discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text]))`),
+]);
+
+// Rating persistence (3-week build sheet item 2.1; migration 0051). Platform-wide: no tenant_id and no row-level
+// security; written only by apps/web/lib/ratings. The ledger of verified games (one row per game, excluded, never
+// deleted), the current rating per person, sport and discipline, and one row per person and frozen week played.
+export const rating_matches = pgTable("rating_matches", {
+	match_id: text().notNull(),
+	source: text().notNull(),
+	club_id: integer().notNull(),
+	sport: text().notNull(),
+	discipline: text().notNull(),
+	played_on: date().notNull(),
+	side_a: integer().array().notNull(),
+	side_b: integer().array().notNull(),
+	winner: text().notNull(),
+	rated_period: integer().notNull(),
+	verified_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	excluded_at: timestamp({ withTimezone: true, mode: 'string' }),
+	excluded_reason: text(),
+}, (table) => [
+	primaryKey({ columns: [table.match_id], name: "rating_matches_pkey"}),
+	index("rating_matches_club_id_idx").using("btree", table.club_id.asc().nullsLast()),
+	index("rating_matches_sport_period_idx").using("btree", table.sport.asc().nullsLast(), table.discipline.asc().nullsLast(), table.rated_period.asc().nullsLast()),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "rating_matches_club_id_fkey" }).onDelete("restrict"),
+	check("rating_matches_match_id_check", sql`(char_length(match_id) >= 3) AND (char_length(match_id) <= 100)`),
+	check("rating_matches_source_check", sql`source = ANY (ARRAY['arena'::text, 'round-robin'::text, 'match-result'::text])`),
+	check("rating_matches_sport_check", sql`sport ~ '^[a-z][a-z-]{1,39}$'::text`),
+	check("rating_matches_discipline_check", sql`discipline = ANY (ARRAY['singles'::text, 'doubles'::text])`),
+	check("rating_matches_winner_check", sql`winner = ANY (ARRAY['a'::text, 'b'::text, 'draw'::text])`),
+	check("rating_matches_sides_check", sql`(cardinality(side_a) >= 1) AND (cardinality(side_a) <= 2) AND (cardinality(side_b) = cardinality(side_a))`),
+	check("rating_matches_excluded_check", sql`((excluded_at IS NULL) = (excluded_reason IS NULL)) AND ((excluded_reason IS NULL) OR (char_length(excluded_reason) <= 40))`),
+]);
+
+export const ratings = pgTable("ratings", {
+	player_id: integer().notNull(),
+	sport: text().notNull(),
+	discipline: text().notNull(),
+	rating: doublePrecision().notNull(),
+	rd: doublePrecision().notNull(),
+	volatility: doublePrecision().notNull(),
+	games: integer().default(0).notNull(),
+	wins: integer().default(0).notNull(),
+	losses: integer().default(0).notNull(),
+	draws: integer().default(0).notNull(),
+	last_played: date(),
+	last_period: integer(),
+	seed_rating: doublePrecision().notNull(),
+	seed_rd: doublePrecision().notNull(),
+	seed_volatility: doublePrecision().notNull(),
+	seed_level: text(),
+	seed_source: text().notNull(),
+	pending: jsonb(),
+	algo_version: smallint().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	primaryKey({ columns: [table.player_id, table.sport, table.discipline], name: "ratings_pkey"}),
+	index("ratings_sport_discipline_idx").using("btree", table.sport.asc().nullsLast(), table.discipline.asc().nullsLast()),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "ratings_player_id_fkey" }).onDelete("restrict"),
+	check("ratings_sport_check", sql`sport ~ '^[a-z][a-z-]{1,39}$'::text`),
+	check("ratings_discipline_check", sql`discipline = ANY (ARRAY['singles'::text, 'doubles'::text])`),
+	check("ratings_counts_check", sql`(games >= 0) AND (wins >= 0) AND (losses >= 0) AND (draws >= 0) AND (((wins + losses) + draws) = games)`),
+	check("ratings_seed_source_check", sql`((seed_source = 'level'::text) AND (seed_level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text]))) OR ((seed_source = 'default'::text) AND (seed_level IS NULL))`),
+	check("ratings_pending_check", sql`(pending IS NULL) OR (jsonb_typeof(pending) = 'array'::text)`),
+]);
+
+export const rating_history = pgTable("rating_history", {
+	player_id: integer().notNull(),
+	sport: text().notNull(),
+	discipline: text().notNull(),
+	algo_version: smallint().notNull(),
+	period: integer().notNull(),
+	period_start: date().notNull(),
+	idle_weeks: integer().notNull(),
+	before_rating: doublePrecision().notNull(),
+	before_rd: doublePrecision().notNull(),
+	before_volatility: doublePrecision().notNull(),
+	after_rating: doublePrecision().notNull(),
+	after_rd: doublePrecision().notNull(),
+	after_volatility: doublePrecision().notNull(),
+	games: jsonb().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	primaryKey({ columns: [table.player_id, table.sport, table.discipline, table.algo_version, table.period], name: "rating_history_pkey"}),
+	index("rating_history_sport_period_idx").using("btree", table.sport.asc().nullsLast(), table.discipline.asc().nullsLast(), table.algo_version.asc().nullsLast(), table.period.asc().nullsLast()),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rating_history_player_id_fkey" }).onDelete("restrict"),
+	check("rating_history_sport_check", sql`sport ~ '^[a-z][a-z-]{1,39}$'::text`),
+	check("rating_history_discipline_check", sql`discipline = ANY (ARRAY['singles'::text, 'doubles'::text])`),
+	check("rating_history_idle_weeks_check", sql`idle_weeks >= 0`),
+	check("rating_history_games_check", sql`(jsonb_typeof(games) = 'array'::text) AND (jsonb_array_length(games) >= 1)`),
+]);
+
+// A person's opt-in to the wider skill-rating boards (City, Country, World; build sheet N1; 0068): a row means "on",
+// deleting it means "off". The handle is their name on a wider board instead of an account id. Platform-wide: no
+// tenant_id, no row-level security. Written once, never updated.
+export const rating_global_profiles = pgTable("rating_global_profiles", {
+	player_id: integer().notNull(),
+	handle: text().notNull(),
+	adult_confirmed_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rating_global_profiles_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.player_id], name: "rating_global_profiles_pkey" }),
+	unique("rating_global_profiles_handle_key").on(table.handle),
+	check("rating_global_profiles_handle_check", sql`handle ~ '^[0-9A-Za-z]{12}$'`),
+]);
+
 export const pv_arena_challenges = pgTable("pv_arena_challenges", {
 	id: serial().primaryKey().notNull(),
-	posting_pair: integer().notNull(),
+	posting_pair: integer(),
 	p1: integer().notNull(),
 	p2: integer().notNull(),
 	accepting_pair: integer(),
@@ -734,7 +936,11 @@ export const pv_arena_challenges = pgTable("pv_arena_challenges", {
 	resolved_by_admin: boolean().default(false).notNull(),
 	completed_at: timestamp({ withTimezone: true, mode: 'string' }),
 	void_reason: text(),
+	format: text().default('doubles').notNull(),
+	invited_player: integer(),
 }, (table) => [
+	check("pv_arena_challenges_format_check", sql`format = ANY (ARRAY['doubles'::text, 'singles'::text])`),
+	check("pv_arena_challenges_singles_shape_check", sql`((format = 'doubles'::text) AND (posting_pair IS NOT NULL)) OR ((format = 'singles'::text) AND (posting_pair IS NULL) AND (accepting_pair IS NULL) AND (invited_player IS NOT NULL) AND (p2 = p1) AND ((a1 IS NULL) OR (a2 = a1)))`),
 	uniqueIndex("pv_arena_challenges_one_open").using("btree", table.posting_pair.asc().nullsLast()).where(sql`(status = 'open'::text)`),
 	index("pv_arena_challenges_status").using("btree", table.status.asc().nullsLast()),
 ]);
@@ -758,6 +964,18 @@ export const pv_arena_codes = pgTable("pv_arena_codes", {
 }, (table) => [
 	index("pv_arena_codes_hash").using("btree", table.purpose.asc().nullsLast(), table.code_hash.asc().nullsLast()).where(sql`(status = 'live'::text)`),
 ]);
+
+// The preview deployments' copy of arena_match_stats (0054): no tenant_id, like the other pv_ tables.
+export const pv_arena_match_stats = pgTable("pv_arena_match_stats", {
+	challenge_id: integer().primaryKey().notNull(),
+	recorded_by: integer().notNull(),
+	stats: jsonb().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	status: text().default('final').notNull(),
+	live: jsonb(),
+	live_at: timestamp({ withTimezone: true, mode: 'string' }),
+});
 
 export const players = pgTable("players", {
 	id: serial().primaryKey().notNull(),
@@ -906,6 +1124,8 @@ export const session_fill_ins = pgTable("session_fill_ins", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0036): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("session_fill_ins_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	index("session_fill_ins_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
@@ -967,6 +1187,8 @@ export const waitlist = pgTable("waitlist", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0036): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("waitlist_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	index("waitlist_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
@@ -1246,6 +1468,8 @@ export const player_absences = pgTable("player_absences", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0036): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("player_absences_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	// The key is per club.
 	primaryKey({ columns: [table.tenant_id, table.session_date, table.email], name: "player_absences_pkey"}),
 	index("player_absences_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
@@ -1346,6 +1570,8 @@ export const attendance = pgTable("attendance", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0036): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("attendance_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	// The key is per club.
 	primaryKey({ columns: [table.tenant_id, table.session_date, table.email], name: "attendance_pkey"}),
 	index("attendance_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
@@ -1438,9 +1664,15 @@ export const tenants = pgTable("tenants", {
 	custom_domain: text(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// Who can join (build sheet item 1.2; migration 0044): public (anyone, today's
+	// behaviour), request (an owner or admin approves) or private (invite link only).
+	privacy: text().default('public').notNull(),
+	// The code in the club's invite link (/c/<club>?invite=<code>); NULL until one is made.
+	invite_code: text(),
 }, (table) => [
 	unique("tenants_slug_key").on(table.slug),
 	unique("tenants_custom_domain_key").on(table.custom_domain),
+	unique("tenants_invite_code_key").on(table.invite_code),
 	check("tenants_slug_check", sql`slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text`),
 	check("tenants_status_check", sql`status = ANY (ARRAY['setup'::text, 'active'::text, 'suspended'::text, 'closed'::text])`),
 	check("tenants_country_check", sql`country ~ '^[A-Z]{2}$'::text`),
@@ -1450,6 +1682,8 @@ export const tenants = pgTable("tenants", {
 	check("tenants_incorporated_check", sql`incorporated = ANY (ARRAY['yes'::text, 'no'::text, 'unsure'::text])`),
 	check("tenants_stripe_status_check", sql`stripe_status = ANY (ARRAY['none'::text, 'connecting'::text, 'connected'::text])`),
 	check("tenants_custom_domain_check", sql`custom_domain = lower(custom_domain)`),
+	check("tenants_privacy_check", sql`privacy = ANY (ARRAY['public'::text, 'request'::text, 'private'::text])`),
+	check("tenants_invite_code_check", sql`(invite_code IS NULL) OR (invite_code ~ '^[A-Za-z0-9_-]{22}$'::text)`),
 ]);
 
 // Which modules a club has on (§6.2.3), with each module's settings. Core
@@ -1506,6 +1740,73 @@ export const club_members = pgTable("club_members", {
 	primaryKey({ columns: [table.tenant_id, table.user_id], name: "club_members_pkey"}),
 	check("club_members_role_check", sql`role = ANY (ARRAY['owner'::text, 'admin'::text, 'coach'::text, 'member'::text, 'guest'::text])`),
 	check("club_members_status_check", sql`status = ANY (ARRAY['active'::text, 'disabled'::text])`),
+]);
+
+// A person asking to join a request-to-join club (build sheet item 1.2;
+// migration 0044): pending, then approved or declined by an owner or admin.
+// At most one open request per person per club. Withdrawing deletes it.
+export const club_join_requests = pgTable("club_join_requests", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	player_id: integer().notNull(),
+	status: text().default('pending').notNull(),
+	// The note to the club's admins; NULL when none was written.
+	message: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// The owner or admin who decided, and when. NULL while pending.
+	decided_by: integer(),
+	decided_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	uniqueIndex("club_join_requests_one_open").using("btree", table.tenant_id.asc().nullsLast(), table.player_id.asc().nullsLast()).where(sql`(status = 'pending'::text)`),
+	index("club_join_requests_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	index("club_join_requests_decided_by_idx").using("btree", table.decided_by.asc().nullsLast()),
+	index("club_join_requests_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.created_at.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "club_join_requests_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "club_join_requests_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.decided_by], foreignColumns: [players.id], name: "club_join_requests_decided_by_fkey" }).onDelete("restrict"),
+	check("club_join_requests_status_check", sql`status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])`),
+	check("club_join_requests_message_check", sql`(message IS NULL) OR ((char_length(message) >= 1) AND (char_length(message) <= 300))`),
+	check("club_join_requests_decided_check", sql`((status = 'pending'::text) = (decided_at IS NULL)) AND ((decided_at IS NULL) = (decided_by IS NULL))`),
+]);
+
+// Paying for a membership in cash (0052): a member's request to join, or to
+// renew a one-time membership, paid in cash to the club. Pending until an
+// owner or admin confirms the cash was received (then membership_id is the
+// membership made) or rejects it. Withdrawing deletes it.
+export const membership_cash_requests = pgTable("membership_cash_requests", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	player_id: integer().notNull(),
+	// join, or renew (continues renewal_of; another plan is a plan change).
+	kind: text().notNull(),
+	plan: text().notNull(),
+	day: text().notNull(),
+	// The price when asked, in the club's minor units: what the admin collects.
+	amount_cents: integer().notNull(),
+	renewal_of: integer(),
+	status: text().default('pending').notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	decided_by: integer(),
+	decided_at: timestamp({ withTimezone: true, mode: 'string' }),
+	membership_id: integer(),
+}, (table) => [
+	uniqueIndex("membership_cash_requests_one_open").using("btree", table.tenant_id.asc().nullsLast(), table.player_id.asc().nullsLast()).where(sql`(status = 'pending'::text)`),
+	index("membership_cash_requests_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	index("membership_cash_requests_decided_by_idx").using("btree", table.decided_by.asc().nullsLast()),
+	index("membership_cash_requests_renewal_of_idx").using("btree", table.renewal_of.asc().nullsLast()),
+	index("membership_cash_requests_membership_id_idx").using("btree", table.membership_id.asc().nullsLast()),
+	index("membership_cash_requests_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.created_at.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "membership_cash_requests_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "membership_cash_requests_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.decided_by], foreignColumns: [players.id], name: "membership_cash_requests_decided_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.renewal_of], foreignColumns: [memberships.id], name: "membership_cash_requests_renewal_of_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.membership_id], foreignColumns: [memberships.id], name: "membership_cash_requests_membership_id_fkey" }).onDelete("restrict"),
+	check("membership_cash_requests_kind_check", sql`(kind = ANY (ARRAY['join'::text, 'renew'::text])) AND ((kind = 'renew'::text) = (renewal_of IS NOT NULL))`),
+	check("membership_cash_requests_plan_check", sql`plan = ANY (ARRAY['monthly'::text, 'quarterly'::text])`),
+	check("membership_cash_requests_day_check", sql`day = ANY (ARRAY['friday'::text, 'wednesday'::text])`),
+	check("membership_cash_requests_amount_check", sql`amount_cents >= 0`),
+	check("membership_cash_requests_status_check", sql`status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'rejected'::text])`),
+	check("membership_cash_requests_decided_check", sql`((status = 'pending'::text) = (decided_at IS NULL)) AND ((decided_at IS NULL) = (decided_by IS NULL)) AND ((membership_id IS NULL) OR (status = 'confirmed'::text))`),
 ]);
 
 // Junior accounts (§6.8): a child's profile has no login, email or phone. A
@@ -1808,6 +2109,31 @@ export const plans = pgTable("plans", {
 	check("plans_billing_interval_check", sql`billing_interval = ANY (ARRAY['month'::text, 'year'::text])`),
 ]);
 
+// A new club being set up from the platform console (lane O, migration
+// 0036): the wizard's answers, saved as you go, and the club once created.
+// Platform-wide: it exists before the club does, so it has club_id, not tenant_id.
+export const club_onboardings = pgTable("club_onboardings", {
+	id: serial().primaryKey().notNull(),
+	answers: jsonb().default({}).notNull(),
+	step: smallint().default(1).notNull(),
+	status: text().default('draft').notNull(),
+	// The spreadsheet's column mapping, by its header row (never the rows).
+	import_mapping: jsonb(),
+	// Counts of the last import (never names or addresses).
+	last_import: jsonb(),
+	club_id: integer(),
+	created_by: integer(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	unique("club_onboardings_club_id_key").on(table.club_id),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "club_onboardings_club_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "club_onboardings_created_by_fkey" }).onDelete("restrict"),
+	check("club_onboardings_step_check", sql`(step >= 1) AND (step <= 4)`),
+	check("club_onboardings_status_check", sql`status = ANY (ARRAY['draft'::text, 'created'::text, 'abandoned'::text])`),
+	check("club_onboardings_created_check", sql`(status = 'created'::text) = (club_id IS NOT NULL)`),
+]);
+
 // Which plan a club is on, and since when. One current row per club (ends_at
 // IS NULL); a change of plan closes the row and opens another.
 export const club_plans = pgTable("club_plans", {
@@ -1903,6 +2229,13 @@ export const social_posts = pgTable("social_posts", {
 	photo_id: integer(),
 	state: text().default('visible').notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// 0038: who can see it. 'club' (the default, every post before 0038) or 'everyone' (Community, across clubs).
+	visibility: text().default('club').notNull(),
+	// 0050: when its author last changed the words; NULL = never ("edited" in the app). No history is kept.
+	edited_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// 0064: the link preview it shows ({url, host, siteName, title}; {url, off: true} when its author removed it), copied
+	// from link_previews when the words are written or edited. NULL: no link that gets a preview.
+	link_preview: jsonb(),
 }, (table) => [
 	index("social_posts_created_idx").using("btree", table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
 	index("social_posts_club_created_idx").using("btree", table.club_id.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
@@ -1921,6 +2254,43 @@ export const social_posts = pgTable("social_posts", {
 	check("social_posts_ref_key_check", sql`char_length(ref_key) BETWEEN 1 AND 80`),
 	check("social_posts_text_has_body_check", sql`kind <> 'text'::text OR (body IS NOT NULL AND char_length(body) >= 1)`),
 	check("social_posts_auto_has_key_check", sql`(kind <> ALL (ARRAY['match'::text, 'rank_up'::text])) OR ref_key IS NOT NULL`),
+	check("social_posts_visibility_check", sql`visibility = ANY (ARRAY['club'::text, 'everyone'::text])`),
+	// Only a person's own words or photo may be shared with everyone; automatic posts stay in their club.
+	check("social_posts_everyone_kind_check", sql`visibility = 'club'::text OR (kind = ANY (ARRAY['text'::text, 'photo'::text]))`),
+	check("social_posts_link_preview_check", sql`(link_preview IS NULL) OR ((jsonb_typeof(link_preview) = 'object'::text) AND (octet_length((link_preview)::text) <= 4000))`),
+]);
+
+// A post's photos after its first (build sheet C8, the carousel; 0065): positions 2 to 6, the first is
+// social_posts.photo_id. Rows of player_photos (purpose 'social'), one photo in one post. Written once, never updated.
+export const social_post_photos = pgTable("social_post_photos", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	post_id: bigint({ mode: "number" }).notNull(),
+	position: smallint().notNull(),
+	photo_id: integer().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_post_photos_post_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.photo_id], foreignColumns: [player_photos.id], name: "social_post_photos_photo_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.post_id, table.position], name: "social_post_photos_pkey" }),
+	unique("social_post_photos_photo_id_key").on(table.photo_id),
+	check("social_post_photos_position_check", sql`"position" BETWEEN 2 AND 6`),
+]);
+
+// A club's weekly recap (build sheet item 2.5; 0058): a system post by the club, one per club and ISO week
+// (the unique key is what makes the job once-only). People are named when it is read, by the profile gate.
+export const social_club_recaps = pgTable("social_club_recaps", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	club_id: integer().notNull(),
+	// ISO 8601 week of the Monday the recap is about: "2026-W50".
+	week_key: text().notNull(),
+	week_start: date({ mode: 'string' }).notNull(),
+	payload: jsonb().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("social_club_recaps_club_week_idx").using("btree", table.club_id.asc().nullsLast(), table.week_start.desc().nullsFirst()),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "social_club_recaps_club_id_fkey" }).onDelete("restrict"),
+	unique("social_club_recaps_club_week_key").on(table.club_id, table.week_key),
+	check("social_club_recaps_week_key_check", sql`week_key ~ '^[0-9]{4}-W[0-9]{2}$'::text`),
+	check("social_club_recaps_payload_check", sql`(jsonb_typeof(payload) = 'object'::text) AND (octet_length((payload)::text) <= 8000)`),
 ]);
 
 export const social_comments = pgTable("social_comments", {
@@ -1931,11 +2301,24 @@ export const social_comments = pgTable("social_comments", {
 	body: text().notNull(),
 	state: text().default('visible').notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// 0050: the top-level comment a reply hangs under (NULL: a comment on the post), the comment it answers, when its
+	// author last changed the words, and when its reply notice was sent (claimed once).
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	parent_id: bigint({ mode: "number" }),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	reply_to_id: bigint({ mode: "number" }),
+	edited_at: timestamp({ withTimezone: true, mode: 'string' }),
+	reply_notified_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("social_comments_post_idx").using("btree", table.post_id.asc().nullsLast(), table.created_at.asc().nullsLast(), table.id.asc().nullsLast()),
 	index("social_comments_author_id_idx").using("btree", table.author_id.asc().nullsLast()),
 	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_comments_post_id_fkey" }).onDelete("cascade"),
+	index("social_comments_parent_id_idx").using("btree", table.parent_id.asc().nullsLast()).where(sql`parent_id IS NOT NULL`),
+	index("social_comments_reply_to_id_idx").using("btree", table.reply_to_id.asc().nullsLast()).where(sql`reply_to_id IS NOT NULL`),
 	foreignKey({ columns: [table.author_id], foreignColumns: [players.id], name: "social_comments_author_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.parent_id], foreignColumns: [table.id], name: "social_comments_parent_id_fkey" }).onDelete("set null"),
+	foreignKey({ columns: [table.reply_to_id], foreignColumns: [table.id], name: "social_comments_reply_to_id_fkey" }).onDelete("set null"),
+	check("social_comments_parent_not_self_check", sql`(parent_id <> id)`),
 	check("social_comments_body_check", sql`char_length(body) BETWEEN 1 AND 300`),
 	check("social_comments_state_check", sql`state = ANY (ARRAY['visible'::text, 'held'::text, 'hidden'::text, 'removed'::text])`),
 ]);
@@ -1945,11 +2328,37 @@ export const social_kudos = pgTable("social_kudos", {
 	post_id: bigint({ mode: "number" }).notNull(),
 	player_id: integer().notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// 0063: which reaction (REACTIONS in @luvallplay/core/social); every row before it is kudos.
+	reaction: text().default('kudos').notNull(),
 }, (table) => [
 	index("social_kudos_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
 	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_kudos_post_id_fkey" }).onDelete("cascade"),
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "social_kudos_player_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.post_id, table.player_id], name: "social_kudos_pkey" }),
+	check("social_kudos_reaction_check", sql`reaction = ANY (ARRAY['kudos'::text, 'well_played'::text, 'fire'::text, 'brilliant'::text, 'funny'::text])`),
+]);
+
+// A person tagged in one post or one comment (0048). The words carry the person's public id; this row is the tag.
+export const social_tags = pgTable("social_tags", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	post_id: bigint({ mode: "number" }),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	comment_id: bigint({ mode: "number" }),
+	tagged_id: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	removed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	notified_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// 0050: removed from the words by an edit (removed_at is set too), kept so putting the person back never tells them twice.
+	dropped_by_edit: boolean().default(false).notNull(),
+}, (table) => [
+	uniqueIndex("social_tags_post_tagged_key").using("btree", table.post_id.asc().nullsLast(), table.tagged_id.asc().nullsLast()).where(sql`post_id IS NOT NULL`),
+	uniqueIndex("social_tags_comment_tagged_key").using("btree", table.comment_id.asc().nullsLast(), table.tagged_id.asc().nullsLast()).where(sql`comment_id IS NOT NULL`),
+	index("social_tags_tagged_id_idx").using("btree", table.tagged_id.asc().nullsLast()),
+	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_tags_post_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.comment_id], foreignColumns: [social_comments.id], name: "social_tags_comment_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.tagged_id], foreignColumns: [players.id], name: "social_tags_tagged_id_fkey" }).onDelete("restrict"),
+	check("social_tags_one_target_check", sql`(post_id IS NULL) <> (comment_id IS NULL)`),
 ]);
 
 // A club switches a person off in its own space.
@@ -1971,7 +2380,7 @@ export const user_blocks = pgTable("user_blocks", {
 	blocker_id: integer().notNull(),
 	blocked_id: integer().notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	// Which public id the block was made with (0032): the blocked list shows that identity only.
+	// Which public id the block was made with (0035): the blocked list shows that identity only.
 	blocked_via: text().default('social').notNull(),
 }, (table) => [
 	index("user_blocks_blocked_id_idx").using("btree", table.blocked_id.asc().nullsLast()),
@@ -1980,6 +2389,24 @@ export const user_blocks = pgTable("user_blocks", {
 	primaryKey({ columns: [table.blocker_id, table.blocked_id], name: "user_blocks_pkey" }),
 	check("user_blocks_blocked_via_check", sql`blocked_via IN ('social', 'market')`),
 	check("user_blocks_not_self_check", sql`blocker_id <> blocked_id`),
+]);
+
+// One player hides another's Arena notes, pair name and photo from
+// themselves, in one club (store launch U7, migration 0029). Club-owned, with
+// row-level security; not Social's user_blocks, which is platform-wide.
+export const player_blocks = pgTable("player_blocks", {
+	tenant_id: integer().notNull(),
+	blocker_id: integer().notNull(),
+	blocked_id: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("player_blocks_blocker_id_idx").using("btree", table.blocker_id.asc().nullsLast()),
+	index("player_blocks_blocked_id_idx").using("btree", table.blocked_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "player_blocks_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.blocker_id], foreignColumns: [players.id], name: "player_blocks_blocker_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.blocked_id], foreignColumns: [players.id], name: "player_blocks_blocked_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.blocker_id, table.blocked_id], name: "player_blocks_pkey" }),
+	check("player_blocks_not_self_check", sql`blocker_id <> blocked_id`),
 ]);
 
 // A moderator's decisions about a person. Insert only (the app's role can't
@@ -2043,7 +2470,7 @@ export const content_reports = pgTable("content_reports", {
 	index("content_reports_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast()),
 	foreignKey({ columns: [table.reporter_id], foreignColumns: [players.id], name: "content_reports_reporter_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "content_reports_club_id_fkey" }).onDelete("restrict"),
-	check("content_reports_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text])`),
+	check("content_reports_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text])`),
 	check("content_reports_reason_check", sql`reason = ANY (ARRAY['spam'::text, 'harassment'::text, 'hate'::text, 'sexual'::text, 'violence'::text, 'self_harm'::text, 'child_safety'::text, 'scam'::text, 'prohibited_item'::text, 'other'::text])`),
 	check("content_reports_severity_check", sql`severity = ANY (ARRAY['normal'::text, 'serious'::text])`),
 	check("content_reports_queue_check", sql`queue = ANY (ARRAY['club'::text, 'platform'::text])`),
@@ -2073,7 +2500,7 @@ export const moderation_actions = pgTable("moderation_actions", {
 	index("moderation_actions_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast(), table.id.desc().nullsFirst()),
 	index("moderation_actions_report_id_idx").using("btree", table.report_id.asc().nullsLast()).where(sql`(report_id IS NOT NULL)`),
 	foreignKey({ columns: [table.report_id], foreignColumns: [content_reports.id], name: "moderation_actions_report_id_fkey" }).onDelete("restrict"),
-	check("moderation_actions_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text])`),
+	check("moderation_actions_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text])`),
 	check("moderation_actions_action_check", sql`action = ANY (ARRAY['hide'::text, 'restore'::text, 'remove'::text, 'suspend'::text, 'unsuspend'::text, 'club_ban'::text, 'club_unban'::text, 'dismiss'::text])`),
 	check("moderation_actions_reason_check", sql`char_length(reason) >= 1 AND char_length(reason) <= 200`),
 ]);
@@ -2091,7 +2518,7 @@ export const moderation_evidence = pgTable("moderation_evidence", {
 	check("moderation_evidence_sealed_check", sql`sealed ~ '^v1\\.[a-z0-9-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$'::text`),
 ]);
 
-// ── The Marketplace (lane S; migration 0028). Platform-wide: no tenant_id and
+// ── The Marketplace (lane S; migration 0031). Platform-wide: no tenant_id and
 // no row-level security. club_id is the club a listing was made from;
 // seller_club_id is set only for a club's own listing. pg_trgm (the search
 // index's operator class) comes with the migration. ──
@@ -2135,7 +2562,7 @@ export const market_listings = pgTable("market_listings", {
 	hidden_at: timestamp({ withTimezone: true, mode: 'string' }),
 	removed_by_moderation: boolean().default(false).notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),	// When terms_version last went up (0032); null: never since it was listed.
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),	// When terms_version last went up (0035); null: never since it was listed.
 	terms_changed_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("market_listings_status_created_idx").using("btree", table.status.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
@@ -2227,7 +2654,7 @@ export const market_contact_reveals = pgTable("market_contact_reveals", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	listing_id: bigint({ mode: "number" }).notNull(),
 	viewer_id: integer().notNull(),
-	// The person whose email was given; NULL when it was a club's contact address (other_club_id, 0030).
+	// The person whose email was given; NULL when it was a club's contact address (other_club_id, 0033).
 	other_id: integer(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	other_club_id: integer(),
@@ -2251,4 +2678,603 @@ export const market_notices = pgTable("market_notices", {
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "market_notices_player_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.listing_id], foreignColumns: [market_listings.id], name: "market_notices_listing_id_fkey" }).onDelete("cascade"),
 	check("market_notices_kind_check", sql`kind = ANY (ARRAY['wants_to_buy'::text, 'confirmed'::text, 'answered'::text, 'terms_changed'::text])`),
+]);
+
+// Availability polls (3-week build sheet, item 1.3; migration 0040): a club
+// admin offers 2 to 4 times, members answer yes, maybe or no for each. Club
+// tables with row-level security. A poll and its times are closed, never deleted.
+export const polls = pgTable("polls", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	title: text().notNull(),
+	created_by: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// Answers are taken until then; NULL: until an admin closes it.
+	closes_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// An admin closed it early.
+	closed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	closed_by: integer(),
+}, (table) => [
+	index("polls_tenant_created_idx").using("btree", table.tenant_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	index("polls_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("polls_closed_by_idx").using("btree", table.closed_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "polls_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "polls_created_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.closed_by], foreignColumns: [players.id], name: "polls_closed_by_fkey" }).onDelete("restrict"),
+	unique("polls_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("polls_title_check", sql`(char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 120)`),
+	check("polls_closed_check", sql`(closed_at IS NULL) = (closed_by IS NULL)`),
+]);
+
+// A poll's times, 1 the earliest (at most 4: positions 1 to 4, one row each).
+export const poll_options = pgTable("poll_options", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	poll_id: integer().notNull(),
+	position: smallint().notNull(),
+	starts_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	ends_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// How many can play at that time; NULL: no limit given.
+	capacity: integer(),
+}, (table) => [
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "poll_options_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.poll_id], foreignColumns: [polls.tenant_id, polls.id], name: "poll_options_poll_in_club_fkey" }).onDelete("restrict"),
+	unique("poll_options_tenant_poll_id_key").on(table.tenant_id, table.poll_id, table.id),
+	unique("poll_options_one_per_position").on(table.poll_id, table.position),
+	check("poll_options_position_check", sql`(position >= 1) AND (position <= 4)`),
+	check("poll_options_ends_check", sql`(ends_at IS NULL) OR (ends_at > starts_at)`),
+	check("poll_options_capacity_check", sql`(capacity IS NULL) OR ((capacity >= 1) AND (capacity <= 500))`),
+]);
+
+// One answer per member per time; changing it updates the row.
+export const poll_votes = pgTable("poll_votes", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	poll_id: integer().notNull(),
+	option_id: integer().notNull(),
+	player_id: integer().notNull(),
+	answer: text().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("poll_votes_poll_idx").using("btree", table.tenant_id.asc().nullsLast(), table.poll_id.asc().nullsLast(), table.option_id.asc().nullsLast()),
+	index("poll_votes_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "poll_votes_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.poll_id, table.option_id], foreignColumns: [poll_options.tenant_id, poll_options.poll_id, poll_options.id], name: "poll_votes_option_in_poll_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "poll_votes_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.option_id, table.player_id], name: "poll_votes_pkey" }),
+	check("poll_votes_answer_check", sql`answer = ANY (ARRAY['yes'::text, 'maybe'::text, 'no'::text])`),
+]);
+
+// Lineups with a waiting list (3-week build sheet, item 1.4; migration 0042):
+// at most one per poll, for one of its times; a draft until an admin
+// publishes it. `version` goes up with every change. Never deleted.
+export const poll_lineups = pgTable("poll_lineups", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	poll_id: integer().notNull(),
+	// The time this lineup is for.
+	option_id: integer().notNull(),
+	courts: smallint().notNull(),
+	per_court: smallint().notNull(),
+	// One more with every change (optimistic concurrency).
+	version: integer().default(1).notNull(),
+	created_by: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// NULL: a draft, seen by club admins only.
+	published_at: timestamp({ withTimezone: true, mode: 'string' }),
+	published_by: integer(),
+}, (table) => [
+	index("poll_lineups_option_idx").using("btree", table.tenant_id.asc().nullsLast(), table.poll_id.asc().nullsLast(), table.option_id.asc().nullsLast()),
+	index("poll_lineups_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("poll_lineups_published_by_idx").using("btree", table.published_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "poll_lineups_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.poll_id], foreignColumns: [polls.tenant_id, polls.id], name: "poll_lineups_poll_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.poll_id, table.option_id], foreignColumns: [poll_options.tenant_id, poll_options.poll_id, poll_options.id], name: "poll_lineups_option_in_poll_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "poll_lineups_created_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.published_by], foreignColumns: [players.id], name: "poll_lineups_published_by_fkey" }).onDelete("restrict"),
+	unique("poll_lineups_tenant_id_id_key").on(table.tenant_id, table.id),
+	unique("poll_lineups_one_per_poll").on(table.tenant_id, table.poll_id),
+	check("poll_lineups_courts_check", sql`(courts >= 1) AND (courts <= 20)`),
+	check("poll_lineups_per_court_check", sql`(per_court >= 1) AND (per_court <= 8)`),
+	check("poll_lineups_version_check", sql`version >= 1`),
+	check("poll_lineups_published_check", sql`(published_at IS NULL) = (published_by IS NULL)`),
+]);
+
+// One row per person on a lineup: playing (a court), waiting (a place, 1 next
+// in) or withdrawn (left, kept on the record).
+export const poll_lineup_entries = pgTable("poll_lineup_entries", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	lineup_id: integer().notNull(),
+	player_id: integer().notNull(),
+	status: text().notNull(),
+	// While playing: their court (1 is the first).
+	court: smallint(),
+	// While waiting: their place in the list (1 is next in).
+	wait_position: integer(),
+	source: text().notNull(),
+	// First come, first served: their answer's time, or when they asked to join.
+	joined_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	// When they moved from the waiting list onto a court.
+	promoted_at: timestamp({ withTimezone: true, mode: 'string' }),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("poll_lineup_entries_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "poll_lineup_entries_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.lineup_id], foreignColumns: [poll_lineups.tenant_id, poll_lineups.id], name: "poll_lineup_entries_lineup_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "poll_lineup_entries_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.lineup_id, table.player_id], name: "poll_lineup_entries_pkey" }),
+	check("poll_lineup_entries_status_check", sql`status = ANY (ARRAY['playing'::text, 'waiting'::text, 'withdrawn'::text])`),
+	check("poll_lineup_entries_source_check", sql`source = ANY (ARRAY['yes'::text, 'maybe'::text, 'late'::text])`),
+	check("poll_lineup_entries_court_check", sql`(court IS NULL) OR ((court >= 1) AND (court <= 20))`),
+	check("poll_lineup_entries_wait_position_check", sql`(wait_position IS NULL) OR (wait_position >= 1)`),
+	check("poll_lineup_entries_playing_check", sql`(status = 'playing'::text) = (court IS NOT NULL)`),
+	check("poll_lineup_entries_waiting_check", sql`(status = 'waiting'::text) = (wait_position IS NOT NULL)`),
+]);
+
+// Open matches (3-week build sheet, item 1.6; migration 0046): a game posted by
+// a member that needs more players. `filled` is how many are in it (kept equal
+// to the rows in open_match_players by single-statement writes; filled <= slots
+// is the backstop for two people taking the last slot). Cancelled, never deleted.
+export const open_matches = pgTable("open_matches", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	created_by: integer().notNull(),
+	starts_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	// How many players the game takes in all, and how many are in it now.
+	slots: smallint().notNull(),
+	filled: smallint().default(1).notNull(),
+	place: text(),
+	level: text(),
+	discipline: text(),
+	note: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// NULL until the poster cancels it.
+	cancelled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// When the club was last told that a full game has a slot again (0056); NULL = never. Claimed by one UPDATE.
+	slot_freed_notified_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("open_matches_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("open_matches_tenant_starts_idx").using("btree", table.tenant_id.asc().nullsLast(), table.starts_at.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "open_matches_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "open_matches_created_by_fkey" }).onDelete("restrict"),
+	unique("open_matches_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("open_matches_slots_check", sql`(slots >= 2) AND (slots <= 8)`),
+	check("open_matches_filled_check", sql`(filled >= 1) AND (filled <= slots)`),
+	check("open_matches_place_check", sql`(place IS NULL) OR ((char_length(place) >= 1) AND (char_length(place) <= 80))`),
+	check("open_matches_note_check", sql`(note IS NULL) OR ((char_length(note) >= 1) AND (char_length(note) <= 200))`),
+	check("open_matches_level_check", sql`(level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text]))`),
+	check("open_matches_discipline_check", sql`(discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text]))`),
+]);
+
+// A club's cover picture, the record of every one an owner or admin tried to set (build sheet C3; migration 0049).
+// Only an approved cover has a file; the club's current one is the single approved row. Marked removed, never deleted.
+export const club_covers = pgTable("club_covers", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	uploaded_by: integer().notNull(),
+	status: text().notNull(),
+	// The stored picture's address: only an approved cover has one.
+	file_url: text(),
+	alt: text().notNull(),
+	width: integer().notNull(),
+	height: integer().notNull(),
+	bytes: integer().notNull(),
+	safesearch: jsonb(),
+	reason: text().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// When it stopped being the cover (replaced or removed); NULL while it is.
+	removed_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	uniqueIndex("club_covers_one_current").using("btree", table.tenant_id.asc().nullsLast()).where(sql`(status = 'approved'::text)`),
+	index("club_covers_uploaded_by_idx").using("btree", table.uploaded_by.asc().nullsLast()),
+	index("club_covers_tenant_created_idx").using("btree", table.tenant_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "club_covers_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.uploaded_by], foreignColumns: [players.id], name: "club_covers_uploaded_by_fkey" }).onDelete("restrict"),
+	check("club_covers_status_check", sql`status = ANY (ARRAY['approved'::text, 'needs_review'::text, 'rejected'::text, 'removed'::text])`),
+	check("club_covers_reason_check", sql`reason = ANY (ARRAY['checked'::text, 'not_configured'::text, 'error'::text])`),
+	check("club_covers_alt_check", sql`(char_length(alt) >= 3) AND (char_length(alt) <= 140)`),
+	check("club_covers_size_check", sql`((width >= 1) AND (width <= 20000)) AND ((height >= 1) AND (height <= 20000)) AND ((bytes >= 1) AND (bytes <= 10485760))`),
+	check("club_covers_file_check", sql`((status = 'approved'::text) = (file_url IS NOT NULL)) AND ((file_url IS NULL) OR (file_url ~ '^https://'::text))`),
+	check("club_covers_removed_check", sql`(status = 'removed'::text) = (removed_at IS NOT NULL)`),
+]);
+
+// Who is in an open match, the poster included; leaving deletes the row.
+export const open_match_players = pgTable("open_match_players", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	match_id: integer().notNull(),
+	player_id: integer().notNull(),
+	joined_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("open_match_players_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "open_match_players_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.match_id], foreignColumns: [open_matches.tenant_id, open_matches.id], name: "open_match_players_match_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "open_match_players_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.match_id, table.player_id], name: "open_match_players_pkey" }),
+]);
+
+// Recorded game results (3-week build sheet, item 1.5; migration 0047): the
+// scores a player of an open match typed, checked against the sport's scoring
+// rules before they are saved. `games` is [[a, b], ...] with side a first (the
+// side of the person who entered it); `rules` is what it was played to, kept on
+// the row. status: entered (waiting for the other side), validated, disputed or
+// void; validated_by says how it became validated. At most one result per game
+// that isn't void. Voided, never deleted.
+export const match_results = pgTable("match_results", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	open_match_id: integer().notNull(),
+	sport: text().notNull(),
+	discipline: text().notNull(),
+	rules: jsonb().notNull(),
+	games: jsonb().notNull(),
+	games_a: smallint().notNull(),
+	games_b: smallint().notNull(),
+	winner: text().notNull(),
+	played_on: date({ mode: 'string' }).notNull(),
+	status: text().default('entered').notNull(),
+	confirmation_required: boolean().notNull(),
+	validated_by: text(),
+	validated_at: timestamp({ withTimezone: true, mode: 'string' }),
+	entered_by: integer().notNull(),
+	entered_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	confirmed_by: integer(),
+	confirmed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	disputed_by: integer(),
+	disputed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	dispute_note: text(),
+	resolved_by: integer(),
+	resolved_at: timestamp({ withTimezone: true, mode: 'string' }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	uniqueIndex("match_results_one_live_idx").using("btree", table.tenant_id.asc().nullsLast(), table.open_match_id.asc().nullsLast()).where(sql`(status <> 'void'::text)`),
+	index("match_results_entered_by_idx").using("btree", table.entered_by.asc().nullsLast()),
+	index("match_results_confirmed_by_idx").using("btree", table.confirmed_by.asc().nullsLast()),
+	index("match_results_disputed_by_idx").using("btree", table.disputed_by.asc().nullsLast()),
+	index("match_results_resolved_by_idx").using("btree", table.resolved_by.asc().nullsLast()),
+	index("match_results_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.entered_at.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "match_results_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.open_match_id], foreignColumns: [open_matches.tenant_id, open_matches.id], name: "match_results_match_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.entered_by], foreignColumns: [players.id], name: "match_results_entered_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.confirmed_by], foreignColumns: [players.id], name: "match_results_confirmed_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.disputed_by], foreignColumns: [players.id], name: "match_results_disputed_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.resolved_by], foreignColumns: [players.id], name: "match_results_resolved_by_fkey" }).onDelete("restrict"),
+	unique("match_results_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("match_results_discipline_check", sql`discipline = ANY (ARRAY['singles'::text, 'doubles'::text])`),
+	check("match_results_status_check", sql`status = ANY (ARRAY['entered'::text, 'validated'::text, 'disputed'::text, 'void'::text])`),
+	check("match_results_winner_check", sql`winner = ANY (ARRAY['a'::text, 'b'::text])`),
+	check("match_results_validated_by_check", sql`(validated_by IS NULL) OR (validated_by = ANY (ARRAY['rules'::text, 'confirmed'::text, 'admin'::text]))`),
+	check("match_results_games_check", sql`(jsonb_typeof(games) = 'array'::text) AND ((jsonb_array_length(games) >= 1) AND (jsonb_array_length(games) <= 5))`),
+	check("match_results_rules_check", sql`jsonb_typeof(rules) = 'object'::text`),
+	check("match_results_games_won_check", sql`(games_a BETWEEN 0 AND 3) AND (games_b BETWEEN 0 AND 3)`),
+	check("match_results_note_check", sql`(dispute_note IS NULL) OR ((char_length(dispute_note) >= 1) AND (char_length(dispute_note) <= 300))`),
+	check("match_results_validated_check", sql`((status = 'validated'::text) = (validated_by IS NOT NULL)) OR (status = 'void'::text)`),
+]);
+
+// Who played on each side of a recorded result; side a is the side of the person who entered it.
+export const match_result_players = pgTable("match_result_players", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	result_id: integer().notNull(),
+	player_id: integer().notNull(),
+	side: text().notNull(),
+}, (table) => [
+	index("match_result_players_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "match_result_players_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.result_id], foreignColumns: [match_results.tenant_id, match_results.id], name: "match_result_players_result_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "match_result_players_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.result_id, table.player_id], name: "match_result_players_pkey" }),
+	check("match_result_players_side_check", sql`side = ANY (ARRAY['a'::text, 'b'::text])`),
+]);
+
+// Rotating-partner social nights (3-week build sheet, item 2.3; migration 0057;
+// module `round-robin`). event -> rounds -> matches -> side scores -> standings:
+// the standings are never stored, they are worked out from the scores. `format`
+// says which generator planned the night (americano; mexicano in item 2.6;
+// king_of_court in item 2.7, migration 0059).
+// status: draft (being set up), live (a round has started), finished or cancelled.
+// Never deleted. Social results never move ratings.
+export const rotation_events = pgTable("rotation_events", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	format: text().default('americano').notNull(),
+	title: text().notNull(),
+	played_on: date({ mode: 'string' }).notNull(),
+	courts: smallint().notNull(),
+	points_per_match: smallint().notNull(),
+	rounds_planned: smallint().notNull(),
+	seed: integer().notNull(),
+	status: text().default('draft').notNull(),
+	created_by: integer().notNull(),
+	started_at: timestamp({ withTimezone: true, mode: 'string' }),
+	finished_at: timestamp({ withTimezone: true, mode: 'string' }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("rotation_events_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("rotation_events_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.played_on.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_events_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "rotation_events_created_by_fkey" }).onDelete("restrict"),
+	unique("rotation_events_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("rotation_events_format_check", sql`format IN ('americano', 'mexicano', 'king_of_court')`),
+	check("rotation_events_status_check", sql`status IN ('draft', 'live', 'finished', 'cancelled')`),
+	check("rotation_events_title_check", sql`char_length(title) BETWEEN 1 AND 80`),
+	check("rotation_events_courts_check", sql`courts BETWEEN 1 AND 12`),
+	check("rotation_events_points_check", sql`points_per_match BETWEEN 4 AND 99`),
+	check("rotation_events_rounds_check", sql`rounds_planned BETWEEN 1 AND 40`),
+	check("rotation_events_finished_check", sql`(status = 'finished') = (finished_at IS NOT NULL)`),
+	check("rotation_events_started_check", sql`(status IN ('live', 'finished')) = (started_at IS NOT NULL) OR status = 'cancelled'`),
+]);
+
+// Who is playing a night, in the order the admin picked them (the standings' last tie-break).
+export const rotation_event_players = pgTable("rotation_event_players", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	event_id: integer().notNull(),
+	player_id: integer().notNull(),
+	seat: smallint().notNull(),
+}, (table) => [
+	index("rotation_event_players_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_event_players_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.event_id], foreignColumns: [rotation_events.tenant_id, rotation_events.id], name: "rotation_event_players_event_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rotation_event_players_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.event_id, table.player_id], name: "rotation_event_players_pkey" }),
+	unique("rotation_event_players_seat_key").on(table.tenant_id, table.event_id, table.seat),
+	check("rotation_event_players_seat_check", sql`seat BETWEEN 0 AND 47`),
+]);
+
+// One round of a night: pending (planned), live (started: the players were told) or done (every match has a score).
+export const rotation_rounds = pgTable("rotation_rounds", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	event_id: integer().notNull(),
+	round_no: smallint().notNull(),
+	status: text().default('pending').notNull(),
+	started_at: timestamp({ withTimezone: true, mode: 'string' }),
+	completed_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_rounds_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.event_id], foreignColumns: [rotation_events.tenant_id, rotation_events.id], name: "rotation_rounds_event_in_club_fkey" }).onDelete("restrict"),
+	unique("rotation_rounds_tenant_id_id_key").on(table.tenant_id, table.id),
+	unique("rotation_rounds_round_no_key").on(table.tenant_id, table.event_id, table.round_no),
+	check("rotation_rounds_round_no_check", sql`round_no BETWEEN 1 AND 40`),
+	check("rotation_rounds_status_check", sql`status IN ('pending', 'live', 'done')`),
+	check("rotation_rounds_started_check", sql`(status = 'pending') = (started_at IS NULL)`),
+	check("rotation_rounds_completed_check", sql`(status = 'done') = (completed_at IS NOT NULL)`),
+]);
+
+// One match of a round, on a court, with the two side scores (both set or both empty; side a is the first pair listed).
+export const rotation_matches = pgTable("rotation_matches", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	round_id: integer().notNull(),
+	court_no: smallint().notNull(),
+	score_a: smallint(),
+	score_b: smallint(),
+	scored_by: integer(),
+	scored_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("rotation_matches_scored_by_idx").using("btree", table.scored_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_matches_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.round_id], foreignColumns: [rotation_rounds.tenant_id, rotation_rounds.id], name: "rotation_matches_round_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.scored_by], foreignColumns: [players.id], name: "rotation_matches_scored_by_fkey" }).onDelete("restrict"),
+	unique("rotation_matches_tenant_id_id_key").on(table.tenant_id, table.id),
+	unique("rotation_matches_tenant_id_id_round_key").on(table.tenant_id, table.id, table.round_id),
+	unique("rotation_matches_court_key").on(table.tenant_id, table.round_id, table.court_no),
+	check("rotation_matches_court_check", sql`court_no BETWEEN 1 AND 12`),
+	check("rotation_matches_scores_check", sql`(score_a IS NULL) = (score_b IS NULL) AND (score_a IS NULL) = (scored_by IS NULL) AND (score_a IS NULL) = (scored_at IS NULL)`),
+	check("rotation_matches_score_range_check", sql`(score_a IS NULL OR score_a BETWEEN 0 AND 99) AND (score_b IS NULL OR score_b BETWEEN 0 AND 99)`),
+]);
+
+// Who is on each side of a match; one row per person per round, so nobody is in two matches of a round.
+export const rotation_match_players = pgTable("rotation_match_players", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	match_id: integer().notNull(),
+	round_id: integer().notNull(),
+	player_id: integer().notNull(),
+	side: text().notNull(),
+}, (table) => [
+	index("rotation_match_players_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_match_players_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.match_id, table.round_id], foreignColumns: [rotation_matches.tenant_id, rotation_matches.id, rotation_matches.round_id], name: "rotation_match_players_match_in_round_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rotation_match_players_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.match_id, table.player_id], name: "rotation_match_players_pkey" }),
+	unique("rotation_match_players_one_per_round_key").on(table.tenant_id, table.round_id, table.player_id),
+	check("rotation_match_players_side_check", sql`side IN ('a', 'b')`),
+]);
+
+// Who sits a round out.
+export const rotation_byes = pgTable("rotation_byes", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	round_id: integer().notNull(),
+	player_id: integer().notNull(),
+}, (table) => [
+	index("rotation_byes_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_byes_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.round_id], foreignColumns: [rotation_rounds.tenant_id, rotation_rounds.id], name: "rotation_byes_round_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rotation_byes_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.round_id, table.player_id], name: "rotation_byes_pkey" }),
+]);
+
+// Pairs ladder (build sheet item 2.8, migration 0061; module `polls`): two members
+// of a club registered as a standing pair. status: pending (the partner has not
+// said yes), active (on the ladder: `position` is set, 1 is the top) or retired
+// (`retired_at` set). Positions are unique among a club's active pairs, checked at
+// the end of the statement so two pairs can swap in one UPDATE. Never deleted.
+export const ladder_pairs = pgTable("ladder_pairs", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	player_a: integer().notNull(),
+	player_b: integer().notNull(),
+	name: text(),
+	status: text().default('pending').notNull(),
+	position: smallint(),
+	created_by: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	activated_at: timestamp({ withTimezone: true, mode: 'string' }),
+	retired_at: timestamp({ withTimezone: true, mode: 'string' }),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// A holiday pause (0067): paused until this instant (NULL = not paused; a pair is paused while it is ahead), and nobody may challenge the pair before `protected_until` (the grace days after a pause).
+	paused_until: timestamp({ withTimezone: true, mode: 'string' }),
+	protected_until: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("ladder_pairs_player_a_idx").using("btree", table.player_a.asc().nullsLast()),
+	index("ladder_pairs_player_b_idx").using("btree", table.player_b.asc().nullsLast()),
+	index("ladder_pairs_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("ladder_pairs_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_pairs_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_a], foreignColumns: [players.id], name: "ladder_pairs_player_a_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_b], foreignColumns: [players.id], name: "ladder_pairs_player_b_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "ladder_pairs_created_by_fkey" }).onDelete("restrict"),
+	unique("ladder_pairs_tenant_id_id_key").on(table.tenant_id, table.id),
+	// DEFERRABLE INITIALLY DEFERRED in the migration (checked at the end of a statement, so two pairs can swap in one UPDATE); the builder cannot say so.
+	unique("ladder_pairs_position_key").on(table.tenant_id, table.position),
+	check("ladder_pairs_players_check", sql`player_a < player_b`),
+	check("ladder_pairs_creator_check", sql`created_by IN (player_a, player_b)`),
+	check("ladder_pairs_status_check", sql`status IN ('pending', 'active', 'retired')`),
+	check("ladder_pairs_name_check", sql`name IS NULL OR char_length(name) BETWEEN 1 AND 40`),
+	check("ladder_pairs_position_check", sql`position IS NULL OR position BETWEEN 1 AND 200`),
+	check("ladder_pairs_position_status_check", sql`(status = 'active') = (position IS NOT NULL)`),
+	check("ladder_pairs_retired_check", sql`(status = 'retired') = (retired_at IS NOT NULL)`),
+	check("ladder_pairs_activated_check", sql`status <> 'active' OR activated_at IS NOT NULL`),
+]);
+
+// A challenge from one pair to a pair up to three places above (build sheet item 2.8,
+// migration 0061). Accepted: it has an open game (`open_match_id`) whose validated
+// result settles it (the winner, whether the pairs swapped, the bonus ladder points).
+// A pair is in at most one open (pending or accepted) challenge as challenger and one as defender.
+// Never deleted.
+export const ladder_challenges = pgTable("ladder_challenges", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	challenger_pair_id: integer().notNull(),
+	defender_pair_id: integer().notNull(),
+	challenger_position: smallint().notNull(),
+	defender_position: smallint().notNull(),
+	status: text().default('pending').notNull(),
+	issued_by: integer().notNull(),
+	issued_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	respond_by: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	responded_by: integer(),
+	responded_at: timestamp({ withTimezone: true, mode: 'string' }),
+	open_match_id: integer(),
+	play_by: timestamp({ withTimezone: true, mode: 'string' }),
+	settled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	winner_pair_id: integer(),
+	forfeit: boolean().default(false).notNull(),
+	swapped: boolean().default(false).notNull(),
+	bonus: smallint().default(0).notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// The "about 2 days left" reminders, each sent once (0066): when the defender pair was told to answer, when both pairs were told to play.
+	reminded_at: timestamp({ withTimezone: true, mode: 'string' }),
+	play_reminded_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	uniqueIndex("ladder_challenges_open_challenger_key").using("btree", table.tenant_id.asc().nullsLast(), table.challenger_pair_id.asc().nullsLast()).where(sql`(status = ANY (ARRAY['pending'::text, 'accepted'::text]))`),
+	uniqueIndex("ladder_challenges_open_defender_key").using("btree", table.tenant_id.asc().nullsLast(), table.defender_pair_id.asc().nullsLast()).where(sql`(status = ANY (ARRAY['pending'::text, 'accepted'::text]))`),
+	uniqueIndex("ladder_challenges_open_match_key").using("btree", table.tenant_id.asc().nullsLast(), table.open_match_id.asc().nullsLast()).where(sql`(open_match_id IS NOT NULL)`),
+	index("ladder_challenges_challenger_idx").using("btree", table.tenant_id.asc().nullsLast(), table.challenger_pair_id.asc().nullsLast()),
+	index("ladder_challenges_defender_idx").using("btree", table.tenant_id.asc().nullsLast(), table.defender_pair_id.asc().nullsLast()),
+	index("ladder_challenges_winner_idx").using("btree", table.tenant_id.asc().nullsLast(), table.winner_pair_id.asc().nullsLast()),
+	index("ladder_challenges_open_match_idx").using("btree", table.tenant_id.asc().nullsLast(), table.open_match_id.asc().nullsLast()),
+	index("ladder_challenges_issued_by_idx").using("btree", table.issued_by.asc().nullsLast()),
+	index("ladder_challenges_responded_by_idx").using("btree", table.responded_by.asc().nullsLast()),
+	index("ladder_challenges_due_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.respond_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_challenges_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.challenger_pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_challenges_challenger_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.defender_pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_challenges_defender_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.winner_pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_challenges_winner_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.open_match_id], foreignColumns: [open_matches.tenant_id, open_matches.id], name: "ladder_challenges_match_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.issued_by], foreignColumns: [players.id], name: "ladder_challenges_issued_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.responded_by], foreignColumns: [players.id], name: "ladder_challenges_responded_by_fkey" }).onDelete("restrict"),
+	unique("ladder_challenges_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("ladder_challenges_status_check", sql`status IN ('pending', 'accepted', 'declined', 'lapsed', 'played', 'expired', 'cancelled')`),
+	check("ladder_challenges_pairs_check", sql`challenger_pair_id <> defender_pair_id`),
+	check("ladder_challenges_positions_check", sql`challenger_position BETWEEN 1 AND 200 AND defender_position BETWEEN 1 AND 200 AND defender_position < challenger_position`),
+	check("ladder_challenges_bonus_check", sql`bonus BETWEEN 0 AND 1000`),
+	check("ladder_challenges_settled_check", sql`(status IN ('pending', 'accepted')) = (settled_at IS NULL)`),
+	check("ladder_challenges_game_check", sql`(open_match_id IS NULL) = (play_by IS NULL)`),
+	check("ladder_challenges_accepted_check", sql`status <> 'accepted' OR (open_match_id IS NOT NULL AND responded_at IS NOT NULL)`),
+	check("ladder_challenges_pending_check", sql`status <> 'pending' OR (open_match_id IS NULL AND responded_at IS NULL)`),
+	check("ladder_challenges_winner_check", sql`winner_pair_id IS NULL OR winner_pair_id IN (challenger_pair_id, defender_pair_id)`),
+	check("ladder_challenges_played_check", sql`CASE status WHEN 'played' THEN winner_pair_id IS NOT NULL AND NOT forfeit WHEN 'lapsed' THEN (forfeit AND winner_pair_id = challenger_pair_id) OR (NOT forfeit AND winner_pair_id IS NULL) ELSE winner_pair_id IS NULL AND NOT forfeit END`),
+	check("ladder_challenges_forfeit_check", sql`NOT forfeit OR (status = 'lapsed' AND swapped AND bonus = 0)`),
+]);
+
+// One holiday pause of a pair (0067): the history the "twice in 12 months" rule counts, and the open one
+// (`ended_at` NULL, at most one per pair). `ended_by` is the player who ended it early; NULL when it ran out.
+export const ladder_pauses = pgTable("ladder_pauses", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	pair_id: integer().notNull(),
+	started_by: integer().notNull(),
+	started_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	until_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	ended_at: timestamp({ withTimezone: true, mode: 'string' }),
+	ended_by: integer(),
+	cancelled_challenges: smallint().default(0).notNull(),
+}, (table) => [
+	uniqueIndex("ladder_pauses_open_key").using("btree", table.tenant_id.asc().nullsLast(), table.pair_id.asc().nullsLast()).where(sql`(ended_at IS NULL)`),
+	index("ladder_pauses_pair_idx").using("btree", table.tenant_id.asc().nullsLast(), table.pair_id.asc().nullsLast(), table.started_at.asc().nullsLast()),
+	index("ladder_pauses_started_by_idx").using("btree", table.started_by.asc().nullsLast()),
+	index("ladder_pauses_ended_by_idx").using("btree", table.ended_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_pauses_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_pauses_pair_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.started_by], foreignColumns: [players.id], name: "ladder_pauses_started_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.ended_by], foreignColumns: [players.id], name: "ladder_pauses_ended_by_fkey" }).onDelete("restrict"),
+	check("ladder_pauses_length_check", sql`until_at > started_at AND until_at <= started_at + interval '21 days'`),
+	check("ladder_pauses_ended_check", sql`ended_at IS NULL OR ended_at >= started_at`),
+	check("ladder_pauses_cancelled_check", sql`cancelled_challenges BETWEEN 0 AND 2`),
+]);
+
+// A club's ended season (0067): when, and by which admin. A pair's ladder points are the bonuses of the challenges
+// settled after the club's latest season ended. A record: written once, never changed or deleted.
+export const ladder_seasons = pgTable("ladder_seasons", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	ended_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	ended_by: integer().notNull(),
+}, (table) => [
+	index("ladder_seasons_club_idx").using("btree", table.tenant_id.asc().nullsLast(), table.ended_at.desc().nullsFirst()),
+	index("ladder_seasons_ended_by_idx").using("btree", table.ended_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_seasons_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.ended_by], foreignColumns: [players.id], name: "ladder_seasons_ended_by_fkey" }).onDelete("restrict"),
+	unique("ladder_seasons_tenant_id_id_key").on(table.tenant_id, table.id),
+]);
+
+// A season's final table (0067): each active pair's position and ladder points at the moment it ended. Never changed.
+export const ladder_season_results = pgTable("ladder_season_results", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	season_id: integer().notNull(),
+	pair_id: integer().notNull(),
+	position: smallint().notNull(),
+	points: integer().notNull(),
+}, (table) => [
+	index("ladder_season_results_pair_idx").using("btree", table.tenant_id.asc().nullsLast(), table.pair_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_season_results_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.season_id], foreignColumns: [ladder_seasons.tenant_id, ladder_seasons.id], name: "ladder_season_results_season_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_season_results_pair_in_club_fkey" }).onDelete("restrict"),
+	unique("ladder_season_results_pair_key").on(table.tenant_id, table.season_id, table.pair_id),
+	unique("ladder_season_results_position_key").on(table.tenant_id, table.season_id, table.position),
+	check("ladder_season_results_position_check", sql`position BETWEEN 1 AND 200`),
+	check("ladder_season_results_points_check", sql`points >= 0`),
+]);
+
+// Link previews (build sheet C8c; 0064): a platform cache of public web pages' titles and site names, keyed by the link
+// in its normalised form. It names no person, post or club (which post shows a link is social_posts.link_preview).
+// `failed` rows are negative cache entries (a shorter expiry); expired rows are deleted by the app now and then.
+export const link_previews = pgTable("link_previews", {
+	url_key: text().primaryKey().notNull(),
+	status: text().notNull(),
+	title: text(),
+	site_name: text(),
+	fetched_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	expires_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+}, (table) => [
+	index("link_previews_expires_idx").using("btree", table.expires_at.asc().nullsLast()),
+	check("link_previews_url_key_check", sql`(url_key ~ '^https://'::text) AND (char_length(url_key) <= 2048)`),
+	check("link_previews_status_check", sql`status = ANY (ARRAY['ok'::text, 'failed'::text])`),
+	check("link_previews_ok_has_title_check", sql`(status <> 'ok'::text) OR (title IS NOT NULL)`),
+	check("link_previews_title_check", sql`(title IS NULL) OR ((char_length(title) >= 1) AND (char_length(title) <= 200))`),
+	check("link_previews_site_name_check", sql`(site_name IS NULL) OR ((char_length(site_name) >= 1) AND (char_length(site_name) <= 60))`),
 ]);

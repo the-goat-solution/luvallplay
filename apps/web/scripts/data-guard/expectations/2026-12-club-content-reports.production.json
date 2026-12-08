@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-club-content-reports (production run)",
+  "description": "Store launch U7, Apple 1.2 (lane S; migration 0029_club_content_reports): report and block outside Social. content_reports_target_type_check and moderation_actions_target_type_check also accept arena_note, pair_name, avatar and gallery_photo; one new, empty, club-owned table, player_blocks (row-level security, tenant_isolation); and two functions, moderation_club_target(type, id) and moderation_take_down(report_id, type, id) (SECURITY DEFINER, callable by the app's role only); the reader answers only for a reported target, the take-down only through its own open report about exactly that target (whose row it locks). Additive: no row of any existing table changes, and no account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

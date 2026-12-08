@@ -62,6 +62,18 @@ export function virtualOpponent(self: Opponent, partners: readonly Opponent[], o
   return { rating: opponentAverage + (self.rating - teamAverage), rd: Math.sqrt(variance) };
 }
 
+/**
+ * A rating brought up to the start of `period`: each whole week the player sat
+ * out after `lastPeriod` widens RD by one empty Glicko-2 period (never past
+ * `maxRd`). The rating and volatility don't move: there is no decay.
+ */
+export function idleRating(r: Rating & { lastPeriod: number }, period: number, options: Glicko2Options = {}): Rating {
+  let rating: Rating = { rating: r.rating, rd: r.rd, volatility: r.volatility };
+  const maxRd = options.maxRd ?? DEFAULT_RD;
+  for (let p = r.lastPeriod + 1; p < period && rating.rd < maxRd; p++) rating = updateRating(rating, [], options);
+  return rating;
+}
+
 export type PlayerRating = Rating & {
   playerId: number;
   /** Verified games that counted. */
@@ -111,13 +123,7 @@ export function rateMatches(matches: readonly VerifiedMatch[], options: RateOpti
     else byPeriod.set(p, [m]);
   }
 
-  /** Widen RD for the whole weeks a player sat out before `period`. */
-  const idleUntil = (r: PlayerRating, period: number): Rating => {
-    let rating: Rating = { rating: r.rating, rd: r.rd, volatility: r.volatility };
-    const maxRd = options.maxRd ?? DEFAULT_RD;
-    for (let p = r.lastPeriod + 1; p < period && rating.rd < maxRd; p++) rating = updateRating(rating, [], options);
-    return rating;
-  };
+  const idleUntil = (r: PlayerRating, period: number): Rating => idleRating(r, period, options);
 
   for (const period of [...byPeriod.keys()].sort((a, b) => a - b)) {
     const games = byPeriod.get(period)!;

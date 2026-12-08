@@ -1,20 +1,27 @@
 // The Arena board's cards: your pair (or a request), your challenges, games
 // live now, open challenges, and the crown, feed and hot streak.
 import { useState, type CSSProperties, type FormEvent } from "react";
+import { storage } from "../../app.ts";
+import { feedFor, readFeedView, saveFeedView, wonBy, type FeedView } from "./feed.ts";
 import { Link } from "@tanstack/react-router";
-import { useCurrentClub } from "../../hooks.tsx";
+import { useCurrentClub, useT } from "../../hooks.tsx";
 import { localeOf, openFor } from "../../lib/format.ts";
-import { errorCode, pairTitle, useArenaAction, type ArenaState, type Challenge, type Chip, type Pair } from "./data.ts";
+import { errorCode, faces, isSingles, pairTitle, useArenaAction, type ArenaState, type Challenge, type Chip, type Pair } from "./data.ts";
 import type { ArenaT } from "./words.ts";
 import { MatchStats } from "./Stats.tsx";
 import { RankIcon } from "../../components/RankIcon.tsx";
 import { useVisionStatus } from "../vision/data.ts";
 import { Icon } from "../../components/Icon.tsx";
 import { Duo, Rays, Sticker } from "../../components/Stage.tsx";
+import { ChallengeMore, PairMore } from "../safety/Safety.tsx";
+import type { SafetyAsk } from "../safety/logic.ts";
+import { InfoTip } from "../../components/InfoTip.tsx";
+import { recordStatsHint } from "../../lib/native/platform.ts";
+import { Picture } from "../../components/Picture.tsx";
 
-/** "Set up {visionName}", with "Free now" during the tracker's free trial (as on the website). */
+/** "Set up {visionName}", with "Free now" during the tracker's free trial (as on the website; the store app has its own dates and names no price). */
 function RecordStats({ id, t, hint = false }: { id: number; t: ArenaT; hint?: boolean }) {
-  const trial = !!useVisionStatus().data?.trial;
+  const { free: trial, hint: hintKey } = recordStatsHint(!!useVisionStatus().data?.trial);
   return (
     <span className="stack-tight">
       <Link to="/vision" search={{ challenge: id } as never} className="button">
@@ -22,7 +29,7 @@ function RecordStats({ id, t, hint = false }: { id: number; t: ArenaT; hint?: bo
         {noEmoji(t("rec_stats"))}
         {trial && <em className="tag free-tag">{t("rec_stats_free")}</em>}
       </Link>
-      {hint && <span className="muted small">{t(trial ? "rec_stats_hint_trial" : "rec_stats_hint")}</span>}
+      {hint && <span className="muted small">{t(hintKey)}</span>}
     </span>
   );
 }
@@ -30,7 +37,8 @@ function RecordStats({ id, t, hint = false }: { id: number; t: ArenaT; hint?: bo
 /** The shared dictionary's few emoji stand-ins, dropped: the app draws its own icons. */
 const noEmoji = (s: string) => s.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "");
 
-type Props = { t: ArenaT; rank: (i: number) => string; onError: (code: string) => void };
+/** `onAsk`: report or block from a card's "···" (screens/safety); without it, no "···". */
+type Props = { t: ArenaT; rank: (i: number) => string; onError: (code: string) => void; onAsk?: (ask: SafetyAsk) => void };
 type MeView = NonNullable<ArenaState["me"]>;
 const HOUR = 3_600_000;
 
@@ -38,7 +46,7 @@ function Person({ p, rank }: { p: Chip; rank: (i: number) => string }) {
   return (
     <span className="person">
       <span className="board-face">
-        <span className="avatar avatar-small" aria-hidden="true">{p.initials}</span>
+        <Picture className="avatar avatar-small" src={p.avatarUrl} initials={p.initials} />
         <RankIcon index={p.rank} px={20} className="board-face-rank" />
       </span>
       <span className="person-text">
@@ -55,6 +63,17 @@ function Person({ p, rank }: { p: Chip; rank: (i: number) => string }) {
  * each player on a line with the whole rank name.
  */
 function PairBlock({ pair, rank, full = false }: { pair: Pair; rank: (i: number) => string; full?: boolean }) {
+  const people = faces(pair.players);
+  // A singles side: one player, with their whole rank.
+  if (people.length === 1) {
+    return (
+      <div className="pair-block pair-compact">
+        <Duo players={people} size="sm" rankLabel />
+        <strong className="pair-name">{people[0].name}</strong>
+        <span className="muted small">{rank(people[0].rank).split(" + ")[0]}</span>
+      </div>
+    );
+  }
   if (full) {
     return (
       <div className="pair-block">
@@ -128,7 +147,7 @@ export function PairPanel({ me, state, t, rank, onError, lang }: { me: MeView; s
           <h2 className="title" id="pair-title">{pair.name || t("you_and", { name: partner.name })}</h2>
           <p className="muted small icon-line">
             {t("pair_record", { w: pair.record.won, l: pair.record.lost })}
-            {pair.record.streak >= 2 && <> · <Icon name="flame" size={14} className="streak-flame" /> {t("in_a_row", { n: pair.record.streak })}</>}
+            {pair.record.streak >= 2 && <> · {t("in_a_row", { n: pair.record.streak })}</>}
           </p>
         </div>
       </div>
@@ -200,17 +219,76 @@ export function PairPanel({ me, state, t, rank, onError, lang }: { me: MeView; s
 
 const scoreText = (c: Challenge, t: ArenaT) => (c.retiredBy ? t("retired_score") : `${c.scorePosting ?? 0}–${c.scoreAccepting ?? 0}`);
 
-/** One of your challenges that's under way: check in, call off, enter or answer a score. */
-function MyChallenge({ c, t, rank, onError, onScore }: { c: Challenge; onScore: (c: Challenge) => void } & Props) {
+/** Why you can't accept, in words: the board's short line for it, else the Arena's error line. */
+function blockerText(code: string, t: ArenaT): string {
+  const short = t(`block_${code}` as Parameters<ArenaT>[0]);
+  if (short !== `block_${code}`) return short;
+  const long = t(`err_${code}` as Parameters<ArenaT>[0]);
+  return long !== `err_${code}` ? long : t("err_generic");
+}
+
+/** "Singles · 1v1" on a singles card, so the format is never a guess (doubles is the board's usual). */
+function FormatTag({ c, t }: { c: Challenge; t: ArenaT }) {
+  return isSingles(c) ? (
+    <span className="tag tag-bonus icon-line format-tag"><Icon name="oneVsOne" size={14} />{t("singles_tag")}</span>
+  ) : null;
+}
+
+/** One of your challenges: a singles one waiting for an answer, or one under way (check in, call off, enter or answer a score). */
+function MyChallenge({ c, t, rank, onError, onScore, onAsk, meId }: { c: Challenge; onScore: (c: Challenge) => void; meId: number | null } & Props) {
   const action = useArenaAction();
   const run = (a: Parameters<typeof action.mutate>[0]) => action.mutate(a, { onError: (e) => onError(errorCode(e)) });
   const [disputing, setDisputing] = useState(false);
   const visionOn = !!useCurrentClub().config?.modules.includes("vision");
+  const info = useT(useCurrentClub().config)("info_label");
   const [note, setNote] = useState("");
   const them = c.mySide === "posting" ? c.accepting : c.posting;
   const names = them ? pairTitle(them) : "";
+  const singles = isSingles(c);
+  // A singles challenge waiting for its answer: sent by you (take it back) or to you (accept or decline).
+  if (singles && c.status === "open") {
+    const sentByMe = c.mySide === "posting";
+    const other = sentByMe ? (c.invited?.name ?? "") : pairTitle(c.posting);
+    return (
+      <article className={`card stack challenge${sentByMe ? "" : " challenge-invite"}`} id={`challenge-${c.id}`} aria-label={sentByMe ? t("singles_waiting_short", { name: other }) : t("singles_incoming", { name: other })}>
+        <p className="chips"><FormatTag c={c} t={t} /></p>
+        <div className="versus">
+          <PairBlock pair={c.posting} rank={rank} />
+          <span className="vs vs-disc" aria-hidden="true">{t("vs")}</span>
+          {c.invited ? <PairBlock pair={{ id: 0, name: null, players: [c.invited, c.invited], avgRank: c.invited.rank }} rank={rank} /> : <span />}
+        </div>
+        {c.note && <p className="note">“{c.note}”</p>}
+        {sentByMe ? (
+          <>
+            <p className="muted">{t("singles_waiting_short", { name: other })}</p>
+            <div className="actions">
+              <button type="button" className="button button-quiet" disabled={action.isPending} onClick={() => run({ action: "cancel", id: c.id })}>{t("singles_take_back")}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p><strong>{t("singles_incoming", { name: other })}</strong></p>
+            <p className="muted small">{t("singles_incoming_body")}</p>
+            {c.offer && (c.offer.giantKiller || c.offer.newRival) && (
+              <p className="chips">
+                {c.offer.giantKiller && <span className="tag tag-bonus"><Icon name="bolt" size={14} />{t("chip_gk")}</span>}
+                {c.offer.newRival && <span className="tag tag-bonus"><Icon name="sparkles" size={14} />{t("chip_nr")}</span>}
+              </p>
+            )}
+            {c.blocker && <p className="muted small">{blockerText(c.blocker, t)}</p>}
+            <div className="actions">
+              <button type="button" className="button button-accent" disabled={action.isPending || !!c.blocker} onClick={() => run({ action: "accept", id: c.id })}>{t("accept")}</button>
+              <button type="button" className="button button-quiet" disabled={action.isPending} onClick={() => run({ action: "decline", id: c.id })}>{t("decline")}</button>
+            </div>
+          </>
+        )}
+        <ChallengeMore c={c} meId={meId} onAsk={onAsk} />
+      </article>
+    );
+  }
   return (
     <article className="card stack challenge matchup" data-you={c.mySide === "accepting" ? "right" : "left"} id={`challenge-${c.id}`} aria-label={c.accepting ? `${pairTitle(c.posting)} ${t("vs")} ${pairTitle(c.accepting)}` : pairTitle(c.posting)}>
+      {singles && <p className="chips"><FormatTag c={c} t={t} /></p>}
       <div className="versus">
         <PairBlock pair={c.posting} rank={rank} />
         <span className="vs vs-disc" aria-hidden="true">{t("vs")}</span>
@@ -230,13 +308,13 @@ function MyChallenge({ c, t, rank, onError, onScore }: { c: Challenge; onScore: 
           <p className="icon-line"><span className="live-badge"><span className="live-dot" aria-hidden="true" />{t("live")}</span> {t("st_live")}</p>
           <div className="actions">
             <button type="button" className="button button-primary" onClick={() => onScore(c)}>{t("score_title")}</button>
-            {visionOn && <RecordStats id={c.id} t={t} />}
+            {visionOn && !singles && <RecordStats id={c.id} t={t} />}
             <button type="button" className="button button-quiet" disabled={action.isPending} onClick={() => run({ action: "call_off", id: c.id })}>{t("call_off")}</button>
           </div>
         </>
       )}
       {c.status === "awaiting" && c.enteredByMySide && (
-        <p className="muted">{t("st_awaiting_mine", { names, score: scoreText(c, t) })} {t("auto_confirm")}</p>
+        <p className="muted">{t("st_awaiting_mine", { names, score: scoreText(c, t) })} <InfoTip label={info}>{t("auto_confirm")}</InfoTip></p>
       )}
       {c.status === "awaiting" && !c.enteredByMySide && (
         <>
@@ -261,22 +339,26 @@ function MyChallenge({ c, t, rank, onError, onScore }: { c: Challenge; onScore: 
         </>
       )}
       {c.status === "disputed" && <p className="muted">{t("st_disputed")}</p>}
+      <ChallengeMore c={c} meId={meId} onAsk={onAsk} />
     </article>
   );
 }
 
 export function Mine({ state, ...props }: { state: ArenaState; onScore: (c: Challenge) => void } & Props) {
-  const list = state.mine.filter((c) => c.status !== "open");
+  // Your pair's open doubles challenge is on your pair's card; a singles one waiting for an answer is here, the ones sent to you first.
+  const list = state.mine
+    .filter((c) => c.status !== "open" || isSingles(c))
+    .sort((a, b) => Number(isSingles(b) && b.status === "open" && b.mySide === "accepting") - Number(isSingles(a) && a.status === "open" && a.mySide === "accepting"));
   if (!list.length) return null;
   return (
     <section className="stack" aria-labelledby="mine-title">
       <h2 id="mine-title" className="stage-title">{props.t("mine")}</h2>
-      {list.map((c) => <MyChallenge key={c.id} c={c} {...props} />)}
+      {list.map((c) => <MyChallenge key={c.id} c={c} meId={state.me?.id ?? null} {...props} />)}
     </section>
   );
 }
 
-export function Live({ state, t, rank }: { state: ArenaState } & Omit<Props, "onError">) {
+export function Live({ state, t, rank, onAsk }: { state: ArenaState } & Omit<Props, "onError">) {
   const config = useCurrentClub().config;
   const visionOn = !!config?.modules.includes("vision");
   // "<the club's tracker> · LIVE" (the shared dictionary's line names one club's tracker).
@@ -304,11 +386,13 @@ export function Live({ state, t, rank }: { state: ArenaState } & Omit<Props, "on
             </span>
             {c.accepting && <PairBlock pair={c.accepting} rank={rank} />}
           </div>
+          {isSingles(c) && <p className="chips"><FormatTag c={c} t={t} /></p>}
           {c.tracking ? (
             <p className="muted small icon-line"><span className="live-dot" aria-hidden="true" /> {trackingLive} · {t("wv_live_stats", { rallies: c.tracking.rallies, hits: c.tracking.hits })}</p>
           ) : (
-            visionOn && <RecordStats id={c.id} t={t} hint />
+            visionOn && !isSingles(c) && <RecordStats id={c.id} t={t} hint />
           )}
+          <ChallengeMore c={c} meId={state.me?.id ?? null} onAsk={onAsk} />
         </article>
       ))}
     </section>
@@ -316,7 +400,7 @@ export function Live({ state, t, rank }: { state: ArenaState } & Omit<Props, "on
 }
 
 /** An open challenge anyone's pair can take. */
-function FightCard({ c, i, count, me, now, t, rank, onError }: { c: Challenge; i: number; count: number; me: MeView | null; now: number } & Props) {
+function FightCard({ c, i, count, me, now, t, rank, onError, onAsk }: { c: Challenge; i: number; count: number; me: MeView | null; now: number } & Props) {
   const action = useArenaAction();
   const partner = me?.pair?.players.find((p) => p.id !== me.id);
   const leftMs = Date.parse(c.availableUntil) - now;
@@ -358,6 +442,7 @@ function FightCard({ c, i, count, me, now, t, rank, onError }: { c: Challenge; i
           </button>
         </div>
       )}
+      <ChallengeMore c={c} meId={me?.id ?? null} onAsk={onAsk} />
     </article>
   );
 }
@@ -366,10 +451,7 @@ export function Open({ state, ...props }: { state: ArenaState } & Props) {
   const now = Date.parse(state.now);
   return (
     <section className="stack" aria-labelledby="open-title">
-      <div className="section-head">
-        <h2 id="open-title" className="stage-title">{props.t("open_title")}</h2>
-        <p className="muted small">{props.t("open_sub")}</p>
-      </div>
+      <h2 id="open-title" className="stage-title" tabIndex={-1}>{props.t("open_title")}</h2>
       {state.open.length ? (
         state.open.map((c, i) => <FightCard key={c.id} c={c} i={i} count={state.open.length} me={state.me} now={now} {...props} />)
       ) : (
@@ -379,10 +461,22 @@ export function Open({ state, ...props }: { state: ArenaState } & Props) {
   );
 }
 
-export function Side({ state, t, rank, lang }: { state: ArenaState; lang: string } & Omit<Props, "onError">) {
+export function Side({ state, t, rank, lang, onAsk }: { state: ArenaState; lang: string } & Omit<Props, "onError">) {
+  const meId = state.me?.id ?? null;
   const now = Date.parse(state.now);
   const when = (iso: string) => new Date(iso).toLocaleString(localeOf(lang, ""), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const [statsFor, setStatsFor] = useState<number | null>(null);
+  const info = useT(useCurrentClub().config)("info_label");
+  // "All" or "Mine" in the feed, kept on this device; "Mine" needs you signed in.
+  const [view, setView] = useState<FeedView>(() => readFeedView(storage));
+  const mineOnly = view === "mine" && meId !== null;
+  const items = feedFor(state, mineOnly ? "mine" : "all", meId);
+  const pick = (v: FeedView) => { setView(v); saveFeedView(storage, v); };
+  const toOpen = () => {
+    const title = document.getElementById("open-title");
+    title?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    title?.focus({ preventScroll: true });
+  };
   return (
     <div className="stack">
       {statsFor !== null && <MatchStats id={statsFor} t={t} onClose={() => setStatsFor(null)} />}
@@ -396,11 +490,11 @@ export function Side({ state, t, rank, lang }: { state: ArenaState; lang: string
             <PairBlock pair={state.crown.pair} rank={rank} />
             <p className="muted small">{t("crown_held", { d: Math.max(0, Math.floor((now - Date.parse(state.crown.since)) / (24 * HOUR))), n: state.crown.defences })}</p>
             <p><Sticker>{t("crown_bounty")}</Sticker></p>
+            <PairMore pairs={[state.crown.pair]} meId={meId} onAsk={onAsk} />
           </>
         ) : (
           <>
-            <strong>{t("crown_vacant")}</strong>
-            <p className="muted small">{t("crown_vacant_body")}</p>
+            <strong>{t("crown_vacant")}<InfoTip label={info}>{t("crown_vacant_body")}</InfoTip></strong>
           </>
         )}
         {state.packLeader && (
@@ -414,22 +508,31 @@ export function Side({ state, t, rank, lang }: { state: ArenaState; lang: string
       </section>
       <section className="card stack feed-card" aria-labelledby="feed-title">
         <h2 id="feed-title">{t("feed")}</h2>
-        {state.feed.length ? (
+        {meId !== null && (
+          <div className="segmented" role="group" aria-label={t("feed_filter")}>
+            {(["all", "mine"] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={mineOnly === (v === "mine")} onClick={() => pick(v)}>{t(v === "all" ? "feed_all" : "feed_mine")}</button>
+            ))}
+          </div>
+        )}
+        {items.length ? (
           <ul className="rows feed">
-            {state.feed.map((f, i) => (
+            {items.map((f, i) => (
               <li key={f.kind === "result" ? `r${f.id}` : `u${i}`} className={`row feed-row${f.kind === "rankup" ? " feed-rankup" : ""}`}>
-                {f.kind === "result" ? <Duo players={f.winners.players} size="sm" /> : <RankIcon index={f.rank} px={46} className="feed-rank-art" />}
+                {f.kind === "result" ? <Duo players={faces(f.winners.players)} size="sm" /> : <RankIcon index={f.rank} px={46} className="feed-rank-art" />}
                 <span className="row-text">
                   {f.kind === "result" ? (
                     <span>
                       <strong>{pairTitle(f.winners)}</strong> {t("beat")} {pairTitle(f.losers)}{" "}
                       {f.retired ? t("retired_note") : f.scoreW != null && `${f.scoreW}–${f.scoreL}`}
+                      {f.format === "singles" && <> · {t("singles_tag")}</>}
                     </span>
                   ) : (
                     <span><strong>{f.player.name}</strong> {t("reached")} {rank(f.rank)}</span>
                   )}
                   <span className="muted small">
                     {when(f.at)}
+                    {mineOnly && wonBy(f, meId) !== null && <span className={`tag ${wonBy(f, meId) ? "tag-bonus" : "tag-quiet"} feed-sticker`}>{t(wonBy(f, meId) ? "feed_won" : "feed_lost")}</span>}
                     {f.kind === "result" && f.stickers.map((s, k) => <Sticker key={s} tone={k % 2 ? "them" : "flood"} className="feed-sticker">{t(`st_${s}` as Parameters<ArenaT>[0])}</Sticker>)}
                   </span>
                   {f.kind === "result" && f.hasStats && (
@@ -438,9 +541,16 @@ export function Side({ state, t, rank, lang }: { state: ArenaState; lang: string
                     </span>
                   )}
                 </span>
+                {/* A pair's name is someone's words: report it (or block its players) from here. Unnamed pairs are just their players' names. */}
+                {f.kind === "result" && (f.winners.name || f.losers.name) && <PairMore pairs={[f.winners, f.losers].filter((p) => p.name)} meId={meId} onAsk={onAsk} />}
               </li>
             ))}
           </ul>
+        ) : mineOnly ? (
+          <div className="stack-tight" role="status">
+            <p className="muted">{t("feed_mine_empty")}</p>
+            <div><button type="button" className="button" onClick={toOpen}>{t("feed_mine_open")}</button></div>
+          </div>
         ) : (
           <p className="muted">{t("feed_empty")}</p>
         )}

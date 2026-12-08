@@ -2,20 +2,27 @@
 // one list of the club's points for a period (month, quarter, year, all
 // time) from every source or one, with the tiers marked, your next tier,
 // and a card for each player with a "Challenge" button.
-import { useState, type CSSProperties } from "react";
+import { lazy, Suspense, useState, type CSSProperties } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { boardSearch, queryOf } from "../lib/board-search.ts";
 import { ITEMS, LADDER, nextRank } from "@luvallplay/core/ranks";
 import type { AppKey } from "@luvallplay/i18n/app";
-import { useCurrentClub, useLang, useT } from "../hooks.tsx";
+import { useCurrentClub, useLang, useUiLang, useT } from "../hooks.tsx";
 import { localeOf } from "../lib/format.ts";
 import { useArenaT } from "./arena/words.ts";
 import { useBoard, type Board, type BoardQuery, type BoardRow } from "./leaderboard/data.ts";
 import { PlayerCard } from "./leaderboard/PlayerCard.tsx";
 import { RankIcon } from "../components/RankIcon.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Meter, Stage } from "../components/Stage.tsx";
 import { Icon } from "../components/Icon.tsx";
+import { InfoTip } from "../components/InfoTip.tsx";
+import { Picture } from "../components/Picture.tsx";
+
+// Skill ratings (item 2.2): a card in a chunk of its own, drawn only where the club has the module.
+const RatingsCard = lazy(() => import("./ratings/Card.tsx"));
 
 type Source = NonNullable<BoardQuery["source"]>;
 type Period = NonNullable<BoardQuery["period"]>;
@@ -36,6 +43,7 @@ export default function LeaderboardScreen() {
   const { config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
+  const dateLang = useUiLang();
   const { rank } = useArenaT();
   // The board shown is the address's (lib/board-search.ts): a shared link opens the same one.
   const navigate = useNavigate({ from: "/leaderboard" });
@@ -45,7 +53,8 @@ export default function LeaderboardScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const board = useBoard(q);
   const b = board.data;
-  const locale = localeOf(lang, config?.club.country ?? "");
+  const phase = useSkeleton(!b && !board.isError);
+  const locale = localeOf(dateLang, config?.club.country ?? "");
 
   const breakdown = (r: BoardRow) => {
     if (b?.source !== "all") return "";
@@ -55,12 +64,12 @@ export default function LeaderboardScreen() {
     if (r.challenges) parts.push(r.challenges === 1 ? t("lb_ch_part1") : t("lb_ch_part", { n: r.challenges }));
     return parts.join(" · ");
   };
-  const row = (r: BoardRow, mine: boolean, i = 0) => (
+  const row = (r: BoardRow, mine: boolean, i = 0, pinned = false) => (
     <li key={`p${r.playerId}`} className={`board-row${mine ? " board-mine" : ""}${i < 12 ? " enter" : ""}`} style={{ "--i": i } as CSSProperties}>
       <button type="button" className="board-button" aria-haspopup="dialog" onClick={() => setSelected(r.playerId)}>
         <span className={`board-rank${r.rank <= 3 ? ` board-top${r.rank}` : ""}`}>{r.rank}</span>
         <span className="board-face">
-          <span className="avatar avatar-small" aria-hidden="true">{r.avatarUrl ? <img src={r.avatarUrl} alt="" loading="lazy" /> : r.initials}</span>
+          <Picture className="avatar avatar-small" src={r.avatarUrl} initials={r.initials} lazy />
           <RankIcon index={r.index} tarnished={r.tarnishing} px={22} className="board-face-rank" />
         </span>
         <span className="row-text">
@@ -70,11 +79,11 @@ export default function LeaderboardScreen() {
             {r.seat && (
               <span className="tag board-seat">
                 <RankIcon index={r.index} seat={r.seat} px={16} />
-                {t(r.seat === "alpha" ? "lb_alpha" : "lb_silver")}
+                <span className="board-seat-text">{t(r.seat === "alpha" ? "lb_alpha" : "lb_silver")}</span>
               </span>
             )}
           </span>
-          <span className="muted small">{[ITEMS[tierOf(r.index)][lang], breakdown(r)].filter(Boolean).join(" · ")}</span>
+          <span className="muted small">{[tiersInOrder && !pinned ? "" : ITEMS[tierOf(r.index)][lang], breakdown(r)].filter(Boolean).join(" · ")}</span>
         </span>
         <span className="board-value">{t("lb_wp_val", { n: r.value })}</span>
       </button>
@@ -94,16 +103,20 @@ export default function LeaderboardScreen() {
       <header className="stage-hero">
         {config && <p className="stage-kicker">{config.club.name}</p>}
         <h1>{t("lb_title")}</h1>
-        <p className="lead">{t("lb_sub")}</p>
         <nav className="segmented" aria-label={t("lb_period")}>
           {PERIODS.map(([p, label]) => (
             <button key={p} type="button" aria-pressed={q.period === p} onClick={() => setQ({ source: q.source, period: p })}>{t(label)}</button>
           ))}
         </nav>
       </header>
+      {config?.modules.includes("ratings") && (
+        <Suspense fallback={null}>
+          <RatingsCard />
+        </Suspense>
+      )}
       {board.isError && !b && <LoadError onRetry={() => void board.refetch()} />}
-      {!b ? (
-        !board.isError && <div className="skeleton skeleton-tall" aria-busy="true" />
+      {!b || phase === 1 ? (
+        !board.isError && <Bones page="leaderboard" />
       ) : (
         <div className="stack" aria-busy={board.isFetching}>
           {!b.me.visible && b.me.hiddenRank && <p className="notice">{t("lb_hidden_self", { rank: b.me.hiddenRank })}</p>}
@@ -119,7 +132,7 @@ export default function LeaderboardScreen() {
                 <div key={r.playerId} className={`podium-place podium-${r.rank}`} onClick={() => setSelected(r.playerId)}>
                   {r.rank === 1 && <Icon name="crown" size={26} className="podium-crown" />}
                   <span className="podium-face">
-                    {r.avatarUrl ? <img className="podium-disc" src={r.avatarUrl} alt="" /> : <span className="podium-disc">{r.initials}</span>}
+                    <Picture className="podium-disc" src={r.avatarUrl} initials={r.initials} />
                     <RankIcon index={r.index} tarnished={r.tarnishing} px={r.rank === 1 ? 30 : 24} className="podium-rank" />
                   </span>
                   <span className="podium-name">{r.name}</span>
@@ -130,7 +143,7 @@ export default function LeaderboardScreen() {
             </div>
           )}
           <div className="stack-tight">
-            <span className="muted small">{t("lb_points_from")}</span>
+            <span className="muted small">{t("lb_points_from")} <InfoTip label={t("info_label")}>{t("lb_how")}</InfoTip></span>
             <nav className="chips" aria-label={t("lb_points_from")}>
               {SOURCES.map(([s, label]) => (
                 <button key={s} type="button" className="chip-button" aria-pressed={b.source === s} onClick={() => setQ({ ...q, source: s, key: b.isCurrent ? undefined : b.range.key })}>{t(label)}</button>
@@ -151,7 +164,10 @@ export default function LeaderboardScreen() {
             </div>
           )}
           {b.rows.length === 0 ? (
-            <p className="muted">{t("lb_empty")}</p>
+            <div className="card stack empty-state">
+              <span className="empty-icon"><Icon name="trophy" size={28} /></span>
+              <p className="muted">{t("lb_empty")}</p>
+            </div>
           ) : (
             <>
               <ol className="board" key={`${b.source}-${b.range.key}`}>
@@ -171,10 +187,9 @@ export default function LeaderboardScreen() {
                   return out;
                 })}
               </ol>
-              {pinMe && me && <ol className="board board-pinned">{row(me, true)}</ol>}
+              {pinMe && me && <ol className="board board-pinned">{row(me, true, 0, true)}</ol>}
             </>
           )}
-          <p className="muted small">{t("lb_how")}</p>
         </div>
       )}
       {selected !== null && <PlayerCard id={selected} onClose={() => setSelected(null)} />}

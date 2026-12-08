@@ -1,22 +1,27 @@
 // The sheets every Social screen opens from a "···" menu: report (two taps),
 // block (said plainly what it does, then done), delete (asked once). One
-// host per screen, with the line that says what just happened.
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+// host per screen, with the line that says what just happened. A moderator's
+// "Take down" (build sheet C7) opens its own sheet, fetched on first use.
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useRouter } from "@tanstack/react-router";
 import { Dialog } from "../../components/Dialog.tsx";
 import { ReportSheet } from "../../components/ReportSheet.tsx";
 import { codeOf, useSocialActions } from "./data.ts";
 import { errorKey } from "./logic.ts";
-import { useSocialT } from "./words.ts";
+import { useSafetyT, useSocialT, useThreadsT } from "./words.ts";
+import type { RemoveAsk } from "./ModRemoveSheet.tsx";
+import { goesBack } from "../../lib/back.ts";
 
 type Who = { publicId: string; displayName: string };
-type ReportAsk = { type: "post" | "comment" | "profile"; id: number | string; title: string; author: Who | null };
+type ReportAsk = { type: "post" | "comment" | "profile" | "tag" | "club_cover"; id: number | string; title: string; author: Who | null };
+const ModRemoveSheet = lazy(() => import("./ModRemoveSheet.tsx"));
 type DeleteAsk = { kind: "post"; id: number } | { kind: "comment"; id: number; postId: number };
 
 export type SocialDialogs = {
   report: (ask: ReportAsk) => void;
   block: (who: Who) => void;
   confirmDelete: (ask: DeleteAsk) => void;
+  modRemove: (ask: RemoveAsk) => void;
 };
 
 /**
@@ -38,6 +43,7 @@ function focusHeadingIfLost() {
 
 /** A person's page or a post's page after its author was blocked from there: what happened, said as the heading, and the way back. */
 export function BlockedNotice({ name }: { name: string }) {
+  const router = useRouter();
   const { t } = useSocialT();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -46,7 +52,7 @@ export function BlockedNotice({ name }: { name: string }) {
       <div className="card stack empty-state" role="status">
         <h1 className="title" ref={heading} tabIndex={-1}>{t("blocked_page", { name })}</h1>
         <p>{t("block_body")}</p>
-        <Link to="/community" className="button button-primary">{t("back_to_feed")}</Link>
+        <Link to="/community" onClick={goesBack(router, "/community")} className="button button-primary">{t("back_to_feed")}</Link>
       </div>
     </section>
   );
@@ -54,7 +60,10 @@ export function BlockedNotice({ name }: { name: string }) {
 
 export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDeleted?: (ask: DeleteAsk) => void } = {}): { dialogs: SocialDialogs; element: ReactNode } {
   const { t } = useSocialT();
+  const th = useThreadsT();
+  const s = useSafetyT();
   const actions = useSocialActions();
+  const [remove, setRemove] = useState<RemoveAsk | null>(null);
   const [report, setReport] = useState<ReportAsk | null>(null);
   const [block, setBlock] = useState<Who | null>(null);
   const [del, setDel] = useState<DeleteAsk | null>(null);
@@ -66,7 +75,7 @@ export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDelet
     timer.current = window.setTimeout(() => setMessage(null), 5000);
   };
 
-  const dialogs: SocialDialogs = { report: setReport, block: setBlock, confirmDelete: setDel };
+  const dialogs: SocialDialogs = { report: setReport, block: setBlock, confirmDelete: setDel, modRemove: setRemove };
 
   const runBlock = (who: Who) =>
     actions.block.mutate(who.publicId, {
@@ -109,6 +118,20 @@ export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDelet
           block={report.author ? { name: report.author.displayName, run: () => setBlock(report.author) } : undefined}
         />
       )}
+      {remove && (
+        <Suspense fallback={null}>
+          <ModRemoveSheet
+            ask={remove}
+            onClose={() => setRemove(null)}
+            send={(reason, details) => actions.modRemove.mutateAsync({ targetType: remove.kind, targetId: remove.id, reason, details })}
+            onDone={() => {
+              setRemove(null);
+              say(true, s("mod_removed"));
+              focusHeadingIfLost();
+            }}
+          />
+        </Suspense>
+      )}
       {block && (
         <Dialog label={t("block_title", { name: block.displayName })} onClose={() => setBlock(null)}>
           <h2>{t("block_title", { name: block.displayName })}</h2>
@@ -122,6 +145,7 @@ export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDelet
       {del && (
         <Dialog label={t(del.kind === "post" ? "delete_post_q" : "delete_comment_q")} onClose={() => setDel(null)}>
           <p>{t(del.kind === "post" ? "delete_post_q" : "delete_comment_q")}</p>
+          {del.kind === "comment" && <p className="muted small">{th("delete_comment_replies")}</p>}
           <div className="actions">
             <button type="button" className="button button-danger" disabled={actions.deletePost.isPending || actions.deleteComment.isPending} onClick={() => runDelete(del)}>{t("delete")}</button>
             <button type="button" className="button" onClick={() => setDel(null)}>{t("cancel")}</button>

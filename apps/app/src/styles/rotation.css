@@ -1,0 +1,36 @@
+/* Rotating-partner nights (screens/rotation): loaded with the card, never with the first screen. */
+/* Colours only from the app's tokens, so light and dark follow the page. Nothing is told by colour alone: the player's row says "(you)", a live round says "Playing now". */
+
+.rotation h3 { margin: 0; font-size: var(--text-md, 1rem); }
+.rotation-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
+.rotation-title { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; color: var(--heading); overflow-wrap: anywhere; }
+
+/* My next match: the court is the one thing to read from across the room. */
+.rotation-mine { display: grid; gap: 0.25rem; padding: 0.75rem 1rem; border: 1.5px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.rotation-mine p { margin: 0; overflow-wrap: anywhere; }
+.rotation-mine-next { border-color: var(--primary); background: var(--surface-raised); }
+.rotation-court { font-family: var(--font-display); font-size: clamp(2rem, 11cqi, 2.75rem); font-weight: 700; line-height: 1.05; color: var(--heading); }
+.rotation-rank { font-weight: 600; color: var(--heading); }
+
+/* The table: five narrow numbers and a name that wraps rather than scrolls the page. */
+.rotation-table-wrap { overflow-x: auto; }
+.rotation-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.rotation-table th, .rotation-table td { padding: 0.5rem 0.375rem; text-align: right; border-bottom: 1px solid var(--line); }
+.rotation-table thead th { font-size: var(--text-xs); font-weight: 700; color: var(--ink-muted); }
+.rotation-table th:first-child, .rotation-table td:first-child { text-align: left; width: 1.75rem; color: var(--ink-muted); }
+.rotation-table th:nth-child(2), .rotation-table td:nth-child(2) { text-align: left; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.rotation-you { background: var(--accent-soft); }
+.rotation-note { font-size: var(--text-xs); }
+
+/* The rounds, newest first, folded away until asked for. */
+.rotation details > summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--heading); }
+.rotation-round-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.rotation-round { display: grid; gap: 0.375rem; }
+.rotation-round-head { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.rotation-matches { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.rotation-match { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.125rem 0.75rem; padding: 0.5rem 0.625rem; border: 1px solid var(--line); border-radius: var(--radius-md); font-size: var(--text-sm); }
+.rotation-match-court { grid-column: 1 / -1; font-size: var(--text-xs); font-weight: 700; color: var(--ink-muted); }
+.rotation-match-names { min-width: 0; overflow-wrap: anywhere; }
+.rotation-match-score { grid-row: 2 / span 2; grid-column: 2; align-self: center; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--heading); text-align: right; }
+
+.rotation-pick { width: 100%; min-height: 2.75rem; display: flex; justify-content: space-between; gap: 0.75rem; text-align: left; }

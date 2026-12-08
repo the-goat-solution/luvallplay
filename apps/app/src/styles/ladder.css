@@ -1,0 +1,35 @@
+/* The pairs ladder card (screens/ladder): loaded with the card, never with the first screen. */
+/* Colours only from the app's tokens, so light and dark follow the page. Nothing is told by colour alone: the person's own pair says "(you)". */
+
+.ladder h3 { margin: 0; font-size: var(--text-md, 1rem); }
+.ladder > .stack, .ladder-mine, .ladder-board, .ladder-open, .ladder-recent { display: grid; gap: 0.5rem; }
+.ladder-mine { padding: 0.75rem 1rem; border: 1.5px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.ladder-mine p { margin: 0; overflow-wrap: anywhere; }
+.ladder-mine[data-state="active"] { border-color: var(--primary); background: var(--surface-raised); }
+.ladder-error { margin: 0; color: var(--danger, var(--ink)); font-weight: 600; }
+
+.ladder-list { list-style: none; margin: 0; padding: 0; }
+.ladder-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+.ladder-place { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-muted); text-align: center; }
+.ladder-row .row-text { min-width: 0; overflow-wrap: anywhere; }
+.ladder-you { background: var(--accent-soft); }
+
+.ladder-challenge { display: grid; gap: 0.5rem; }
+.ladder-challenge .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.ladder-rules > summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--heading); }
+.ladder-rules ul { margin: 0; padding-left: 1.25rem; }
+/* Past the free decline: what declining would cost, said in words (and the button says it again). */
+.ladder-warn { display: block; margin-top: 0.25rem; color: var(--danger, var(--ink)); font-weight: 600; overflow-wrap: anywhere; }
+
+/* Holiday pause: the badge on the board (text, not colour alone), the form in your own pair's box, and the folded last-season table. */
+.ladder-badge { display: inline-block; justify-self: start; padding: 0.125rem 0.5rem; border-radius: 999px; border: 1.5px solid var(--primary); color: var(--heading); font-size: 0.8125rem; font-weight: 600; overflow-wrap: anywhere; }
+.ladder-badge-quiet { border-color: var(--line); color: var(--ink-muted); font-weight: 500; }
+.ladder-pause { display: grid; gap: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.ladder-pause h4 { margin: 0; font-size: var(--text-md, 1rem); }
+.ladder-pause p { margin: 0; overflow-wrap: anywhere; }
+.ladder-pause input[type="number"] { width: 100%; max-width: 8rem; }
+.ladder-check { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: 0.5rem; align-items: start; min-height: 2.75rem; }
+.ladder-check input { width: 1.5rem; height: 1.5rem; margin: 0.125rem 0 0; }
+.ladder-season > summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--heading); }
+.ladder-season .stack { display: grid; gap: 0.5rem; }

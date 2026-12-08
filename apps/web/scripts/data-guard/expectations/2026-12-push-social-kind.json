@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-push-social-kind",
+  "description": "Push notifications for Community (migration 0041_push_social_kind): push_prefs_category_check is dropped and added again with one more allowed kind, 'social'. Only a CHECK constraint changes; no row of any table is touched (push_prefs is read as 'on' for this kind when a person has no row, so nothing is backfilled). Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

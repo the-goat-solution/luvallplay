@@ -8,7 +8,7 @@ import { AchievementIcon, RankIcon } from "./RankIcon";
 import styles from "@/components/profile/profile.module.css";
 import r from "./rankcard.module.css";
 
-/** Player tab: rank, Wolf Points, kit bag and achievements (the ladder follows, see RankLadder). */
+/** Player tab: rank, Wolf Points, kit bag and achievements, each with its one-off WP bonus (the ladder follows, see RankLadder). */
 export function RankCard({ me }: { me: MeView }) {
   const { t, lang } = useArenaT();
   const rank = me.rank;
@@ -89,6 +89,8 @@ export function RankCard({ me }: { me: MeView }) {
               <div key={a.key} className={when ? undefined : r.off}>
                 <AchievementIcon kind={a.key} px={52} label={a[lang]} />
                 <div>{a[lang]}</div>
+                {/* The achievement's one-off bonus (packages/core ACHIEVEMENTS wp), counted in Bonuses above. */}
+                <b className={r.achWp}>+{a.wp} WP</b>
                 <small>{when ? new Date(`${when}T00:00:00Z`).toLocaleDateString(lang === "vi" ? "vi-VN" : "en-NZ", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : a.how[lang]}</small>
               </div>
             );

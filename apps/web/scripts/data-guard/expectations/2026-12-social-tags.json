@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-social-tags",
+  "description": "Community tags (build sheet items C4 and C5; migration 0048_social_tags): one new, empty, platform-wide table (social_tags), like social_posts and social_comments, with no tenant_id and no row-level security. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

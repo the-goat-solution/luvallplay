@@ -1,16 +1,18 @@
 // The stage: match night for the Arena, the Leaderboard and Vision. The
-// screen plays on a floodlit court in the club's own dark theme, whatever
-// the page's mode (system.css, "The stage"), so every scheme and imported
+// screen plays on a floodlit court in the club's own theme, by night or by
+// day as the person's appearance says (system.css, "The stage"), so every scheme and imported
 // brand gets the same excitement with no per-club code. The pieces here
 // (rays, confetti, a count-up, stickers, a pair's faces, a meter) are the
 // stage's shared props; their styles are in styles/stage.css, which loads
 // with the screens that use them, not with the app's first screen.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useCurrentClub } from "../hooks.tsx";
+import { useCurrentClub, useMode } from "../hooks.tsx";
 import { applyTheme } from "../lib/theme.ts";
+import { applyClubFonts } from "../lib/club-fonts.ts";
 import { RankIcon } from "./RankIcon.tsx";
 import "../styles/stage.css";
 import "../styles/fold-stage.css";
+import { Picture } from "./Picture.tsx";
 
 /** True when the person asked for less motion (read once per mount; the CSS also stops every animation). */
 export function prefersLessMotion(): boolean {
@@ -25,11 +27,14 @@ export function prefersLessMotion(): boolean {
 export function Stage({ children, foldSplit = true }: { children: ReactNode; foldSplit?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const theme = useCurrentClub().config?.theme ?? null;
+  // Night or day as the person's appearance says (My profile → Appearance), so Arena, Leaderboard and Vision match the pages around them.
+  const mode = useMode();
   useLayoutEffect(() => {
-    if (ref.current) applyTheme(ref.current, theme, "dark");
-  }, [theme]);
+    if (ref.current) applyTheme(ref.current, theme, mode);
+    applyClubFonts(theme?.fonts ?? []);
+  }, [theme, mode]);
   return (
-    <div ref={ref} className="stage" data-stage="" data-look-scope="" data-theme="dark" data-fold-split={foldSplit ? "" : undefined}>
+    <div ref={ref} className="stage" data-stage="" data-look-scope="" data-theme={mode} data-fold-split={foldSplit ? "" : undefined}>
       <div className="stage-backdrop" aria-hidden="true">
         <svg className="stage-court" viewBox="0 0 600 240" preserveAspectRatio="xMidYMin slice" focusable="false">
           {/* A court in perspective: the outline, a centre line and the service lines. Any sport's. */}
@@ -117,7 +122,7 @@ export function Duo({ players, side = "you", size = "md", rankLabel }: { players
     <span className={`duo duo-${size} duo-${side}`} aria-hidden={rankLabel ? undefined : "true"}>
       {players.map((p) => (
         <span key={p.id} className="duo-face">
-          {p.avatarUrl ? <img className="duo-disc" src={p.avatarUrl} alt="" /> : <span className="duo-disc" aria-hidden="true">{p.initials}</span>}
+          <Picture className="duo-disc" src={p.avatarUrl} initials={p.initials} />
           {p.rank != null && <RankIcon index={p.rank} tarnished={p.tarnishing} px={px} className="duo-rank" />}
         </span>
       ))}

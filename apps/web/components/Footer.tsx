@@ -27,7 +27,7 @@ export function Footer() {
         <div className="footer-grid">
           <div className="footer-brand-col">
             <img
-              src="/uploads/Three wolves logo transparent.svg"
+              src="/uploads/three-wolves-logo-transparent.svg"
               alt="Three Wolves Badminton Club"
               className="footer-logo"
             />

@@ -5,20 +5,20 @@
     "description": "Luvallplay's own: the floor we play on, with a lime shuttle.",
     "light": {
       "primary": "#0e6b4f",
-      "onPrimary": "#ffffff",
+      "onPrimary": "#fafaf7",
       "accent": "#d4f23c",
       "onAccent": "#0b1b2b"
     },
     "dark": {
       "primary": "#2b7d64",
-      "onPrimary": "#ffffff",
+      "onPrimary": "#fafaf7",
       "accent": "#d4f23c",
       "onAccent": "#0b1b2b"
     },
     "contrast": {
-      "on-primary/primary": 6.49,
+      "on-primary/primary": 6.21,
       "primary/light-bg": 6.21,
-      "on-primary-dark/primary-dark": 4.98,
+      "on-primary-dark/primary-dark": 4.76,
       "primary-dark/dark-grounds": 3.09,
       "ink/accent": 13.74,
       "accent/dark-grounds": 12.14,

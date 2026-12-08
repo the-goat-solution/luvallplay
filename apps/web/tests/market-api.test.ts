@@ -51,7 +51,8 @@ test("the Marketplace's endpoints are signed-in account endpoints with no module
     if (e.method !== "GET") assert.equal(e.rateLimit.failClosed, true, `${id}: a write's limit must fail closed`);
     assert.ok(existsSync(routeFile(e)), `${id}: no route file at ${routeFile(e)}`);
     const src = fs.readFileSync(routeFile(e), "utf8");
-    assert.match(src, /access: (marketGate|marketMeGate)\b/, `${id}: the route doesn't pass the Marketplace's access check`);
+    // marketMemberGate is marketGate plus joined under the current rules (writes that publish or reveal something).
+    assert.match(src, /access: (marketGate|marketMeGate|marketMemberGate)\b/, `${id}: the route doesn't pass the Marketplace's access check`);
   }
   // Reports and blocks are Moderation's, for Social or the Marketplace.
   for (const [id, e] of all().filter(([id]) => id.startsWith("moderation."))) assert.match(fs.readFileSync(routeFile(e), "utf8"), /access: moderationGate\b/, id);
@@ -266,7 +267,12 @@ describe("the Marketplace's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_
     for (const [id, e] of guarded()) {
       const r = await call(id, PETE, { raw: '"not a body"' });
       assert.notEqual(r.json.error, "module_off", id);
-      if (e.body) assert.equal(said(r), '400 {"error":"bad_request"}', id);
+      // Pete hasn't joined: a write that needs the current rules says so before it reads the body.
+      const membersOnly = new RegExp(`appRoute\\(\\s*"${id.replace(".", "\\.")}"[\\s\\S]*?access: marketMemberGate\\b`).test(
+        fs.readFileSync(routeFile(e), "utf8").split(/\n(?=const |export )/).find((part) => part.includes(`"${id}"`)) ?? "",
+      );
+      if (membersOnly) assert.equal(said(r), '403 {"error":"not_member"}', id);
+      else if (e.body) assert.equal(said(r), '400 {"error":"bad_request"}', id);
       else assert.ok(r.status < 500, `${id}: ${said(r)}`);
     }
     assert.deepEqual((await call("moderation.blocks", PETE)).json, { blocked: [] });

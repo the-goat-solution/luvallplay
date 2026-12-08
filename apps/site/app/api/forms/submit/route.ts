@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { dbConfigured } from "@/lib/db";
 import { allowRate, parseSubmission, rateBucket, saveSubmission, verifyTurnstile } from "@/lib/forms";
+import { isProductionDeployment } from "@/lib/site";
 import { isLang } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -25,7 +26,11 @@ export async function POST(req: NextRequest) {
     if (!(await verifyTurnstile(typeof turnstile === "string" ? turnstile : null, ip))) return to("error");
     const saved = await saveSubmission(parsed.value);
     if (saved.mail === "failed") return to("error");
-    return to(saved.status === "already-confirmed" ? "confirmed" : saved.mail === "captured" ? "pending-preview" : "pending");
+    if (saved.status === "already-confirmed") return to("confirmed");
+    // Email is captured, not sent, on previews. On the live site it only is when no email key is set yet: the details
+    // are saved and the team follows up, but the person must not be told a link is on its way, or that this is a preview.
+    if (saved.mail === "captured") return to(isProductionDeployment() ? "received" : "pending-preview");
+    return to("pending");
   } catch (err) {
     console.error("[forms] submit failed", err);
     return to("error");

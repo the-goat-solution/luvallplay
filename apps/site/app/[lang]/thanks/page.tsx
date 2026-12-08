@@ -20,6 +20,7 @@ export default async function Thanks({ params, searchParams }: Props) {
   const copy: Record<string, [string, string]> = {
     pending: [th.pendingTitle, th.pendingBody],
     "pending-preview": [th.pendingTitle, `${th.pendingBody} ${th.previewNote}`],
+    received: [th.receivedTitle, th.receivedBody],
     confirmed: [th.confirmedTitle, th.confirmedBody],
     removed: [th.removedTitle, th.removedBody],
     invalid: [th.invalidTitle, th.invalidBody],

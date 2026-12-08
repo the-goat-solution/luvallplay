@@ -4,6 +4,7 @@
 // off is kept on this device.
 import { useEffect, useRef } from "react";
 import { RankIcon } from "../../components/RankIcon.tsx";
+import { focus } from "../../lib/focus.ts";
 import { faces, isSingles, pairTitle, type Challenge, type Pair } from "./data.ts";
 export { useVersus } from "./versus-store.ts";
 import type { ArenaT } from "./words.ts";
@@ -30,6 +31,14 @@ export function Versus({ c, t, onGo, onLater }: { c: Challenge; t: ArenaT; onGo:
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onLater]);
+  // The splash is a whole screen of its own: the shell (and, on the iPhone app, the system's top bar and tabs,
+  // which sit above the web view) steps aside while it shows. Otherwise the bar hides "Later" and the tabs hide "Let's go".
+  const showing = !!c.accepting;
+  useEffect(() => {
+    if (!showing) return;
+    focus.set(true);
+    return () => focus.set(false);
+  }, [showing]);
   if (!c.accepting) return null;
   const offer = c.mySide === "accepting" ? c.offer : null;
   return (

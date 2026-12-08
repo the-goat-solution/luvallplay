@@ -189,7 +189,7 @@ function hasPhone(text: string): boolean {
 
 /** Letters typed one at a time with spaces or dots between ("z a l o", "z.a.l.o"), as the word they spell. */
 const SPACED_LETTERS = /(?<![\p{L}\p{N}])(?:[\p{L}\p{N}][\s.\-_*·]{1,3}){3,}[\p{L}\p{N}](?![\p{L}\p{N}])/gu;
-const joinSpacedLetters = (text: string) => text.replace(SPACED_LETTERS, (letters) => ` ${letters.replace(/[^\p{L}\p{N}]/gu, "")} `);
+export const joinSpacedLetters = (text: string) => text.replace(SPACED_LETTERS, (letters) => ` ${letters.replace(/[^\p{L}\p{N}]/gu, "")} `);
 
 /** Digits glued to a word, apart from it ("zalo123" is "zalo 123"); a single look-alike digit ("zal0") stays. */
 const unglueDigits = (text: string) => text.replace(/(\p{L})(\p{N}{2,})/gu, "$1 $2").replace(/(\p{N}{2,})(\p{L})/gu, "$1 $2");

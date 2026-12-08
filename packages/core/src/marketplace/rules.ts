@@ -8,7 +8,7 @@ import { screenText, type WordLists } from "../social/screen.ts";
 import { foldForSearch } from "../text-fold.ts";
 import { BANNED_EXCEPTIONS, BANNED_ITEMS, type BannedKind } from "./banned.ts";
 import { foldLookAlikes } from "./confusables.ts";
-import { contactDetail } from "./contact.ts";
+import { contactDetail, joinSpacedLetters } from "./contact.ts";
 
 export const MARKET_LIMITS = {
   title: [3, 80],
@@ -101,7 +101,10 @@ const EXCEPTIONS = new RegExp(
  */
 export function bannedItem(text: string): BannedKind | null {
   const rest = foldLookAlikes(text).replace(EXCEPTIONS, " ");
-  for (const { kind, lists } of BANNED_LISTS) if (screenText(rest, lists) !== "ok") return kind;
+  // Also with letters typed one at a time put back together ("v a p e", "V.A.P.E", "v-a-p-e"), as contact.ts does for app names.
+  for (const candidate of [rest, joinSpacedLetters(rest)]) {
+    for (const { kind, lists } of BANNED_LISTS) if (screenText(candidate, lists) !== "ok") return kind;
+  }
   return null;
 }
 
@@ -131,13 +134,24 @@ const screenWords = (text: string) => screenText(foldLookAlikes(text));
 
 /**
  * The screens every public word on the Marketplace goes through: contact
- * details, then the word screen. `not_allowed` when either refuses; `held`
+ * details and banned items, then the word screen. `not_allowed` when either refuses; `held`
  * when the word screen would hold it.
  */
 function screenPublic(text: string): "ok" | "hold" | "not_allowed" {
-  if (contactDetail(text) !== null) return "not_allowed";
+  // Banned items too: a question or answer may not offer what a listing may not (security review, 8 Dec 2026).
+  if (contactDetail(text) !== null || bannedItem(text) !== null) return "not_allowed";
   const screened = screenWords(text);
   return screened === "reject" ? "not_allowed" : screened;
+}
+
+/**
+ * Whether a Marketplace display name may be shown: shown on every listing and
+ * question, so it gets the same screens as a title (look-alike letters read as
+ * Latin, contact details, banned items) and nothing the word screen would even
+ * hold (a name can't wait for a moderator).
+ */
+export function publicNameAllowed(name: string): boolean {
+  return screenPublic(name) === "ok";
 }
 
 // ── Listings ────────────────────────────────────────────────────────────────

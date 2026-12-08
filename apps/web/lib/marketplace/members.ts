@@ -24,8 +24,8 @@
 // the rules accepted now: it is how a person accepts new rules.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import { MARKET_RULES_VERSION, contactDetail } from "@luvallplay/core/marketplace";
-import { SOCIAL_LIMITS, cleanText, screenText } from "@luvallplay/core/social";
+import { MARKET_RULES_VERSION, publicNameAllowed } from "@luvallplay/core/marketplace";
+import { SOCIAL_LIMITS, cleanText } from "@luvallplay/core/social";
 import { err, ok, type Result } from "../moderation/result.ts";
 import { activeSuspension } from "../moderation/suspensions.ts";
 import { pilotModuleOn, pilotScope, type Env } from "../juniors/switch-rule.ts";
@@ -104,11 +104,12 @@ export async function marketClubIdsDespiteSuspension(db: Db, playerId: number, e
   return rows[0] ? allowed(rows[0].clubs, env) : [];
 }
 
-/** A display name as it is saved: cleaned, and refused when the word screen says anything but "ok" or it carries contact details. */
+/** A display name as it is saved: cleaned, and refused unless publicNameAllowed (@luvallplay/core/marketplace). */
 function checkName(raw: unknown): Result<string, "name_required" | "name_too_long" | "not_allowed"> {
   const name = cleanText(raw, MARKET_NAME_MAX);
   if (!name.ok) return err(name.code === "too_long" ? "name_too_long" : "name_required");
-  if (screenText(name.text) !== "ok" || contactDetail(name.text) !== null) return err("not_allowed");
+  // The listings' screens (look-alike letters, contact details, banned items), not the plain word screen: the name is public on every listing and question.
+  if (!publicNameAllowed(name.text)) return err("not_allowed");
   return ok(name.text);
 }
 

@@ -41,6 +41,21 @@ export async function marketGate({ player }: AccessAsk): Promise<MarketOn | AppA
   return access.code === "suspended" ? fail(403, "suspended") : fail(404, "module_off");
 }
 
+/**
+ * For writes that publish or reveal something (photos, edit, renew, answer,
+ * confirm, contact): marketGate, and joined under the current rules (403
+ * not_member otherwise, as create, ask and commit already answer). The ways
+ * out stay on marketGate, so nobody is stuck: withdraw, decline, release,
+ * mark sold, remove. Security review, 8 Dec 2026: someone who never joined
+ * (never said they are 18 or over) could upload photos, and a member whose
+ * rules went out of date could still answer, confirm or edit.
+ */
+export async function marketMemberGate(ask: AccessAsk): Promise<MarketOn | AppApiError> {
+  const access = await marketGate(ask);
+  if (access instanceof AppApiError) return access;
+  return access.member && access.rulesCurrent ? access : fail(403, "not_member");
+}
+
 /** market.me's: someone suspended is answered (access "suspended"), anyone without the Marketplace isn't. */
 export async function marketMeGate({ player }: AccessAsk): Promise<MarketAccess | AppApiError> {
   const access = await marketAccess(sql, player.id);

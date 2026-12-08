@@ -7,17 +7,18 @@ import { useArenaT } from "@/lib/arena-i18n";
 
 type Base = { px?: number; className?: string; title?: string; color?: string };
 
-function Svg({ markup, label, px = 24, className, color }: { markup: string; label: string; px?: number; className?: string; color?: string }) {
+function Svg({ markup, label, px = 24, className, color, tarnished = false }: { markup: string; label: string; px?: number; className?: string; color?: string; tarnished?: boolean }) {
+  // No label: the icon is decoration next to words, so it is hidden from screen readers (an empty aria-label would read as "image").
+  const decorative = !label;
   return (
     <svg
       viewBox="0 0 64 64"
       width={px}
       height={px}
-      role="img"
-      aria-label={label}
+      {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": label })}
       className={className}
-      style={{ color: color ?? "#184467", flex: "none", overflow: "visible" }}
-      dangerouslySetInnerHTML={{ __html: `<title>${label.replace(/[<&]/g, "")}</title>${markup}` }}
+      style={{ color: color ?? "#184467", flex: "none", overflow: "visible", ...(tarnished ? { filter: "grayscale(1)", opacity: 0.85 } : null) }}
+      dangerouslySetInnerHTML={{ __html: `${decorative ? "" : `<title>${label.replace(/[<&]/g, "")}</title>`}${markup}` }}
     />
   );
 }
@@ -39,20 +40,21 @@ export function RankIcon({ index, seat = null, tarnished = false, px = 24, class
       px={px}
       className={className}
       color={color}
+      tarnished={tarnished}
     />
   );
 }
 
-export function CrownIcon({ kind, px = 48, className, label }: Base & { kind: CrownKind; label: string }) {
+export function CrownIcon({ kind, px = 48, className, label, color }: Base & { kind: CrownKind; label: string }) {
   const raw = useId().replace(/[^a-zA-Z0-9]/g, "");
-  return <Svg markup={crownArt(kind, px > 32 ? "lg" : "sm", `ci${raw}`)} label={label} px={px} className={className} />;
+  return <Svg markup={crownArt(kind, px > 32 ? "lg" : "sm", `ci${raw}`)} label={label} px={px} className={className} color={color} />;
 }
 
 export function BonusIcon({ kind, px = 18, className, color }: Base & { kind: BonusKind }) {
   return <Svg markup={bonusArt(kind)} label="" px={px} className={className} color={color} />;
 }
 
-export function AchievementIcon({ kind, px = 48, className, label }: Base & { kind: AchievementKey; label: string }) {
+export function AchievementIcon({ kind, px = 48, className, label, color }: Base & { kind: AchievementKey; label: string }) {
   const raw = useId().replace(/[^a-zA-Z0-9]/g, "");
-  return <Svg markup={achievementArt(kind, px > 32 ? "lg" : "sm", `ai${raw}`)} label={label} px={px} className={className} />;
+  return <Svg markup={achievementArt(kind, px > 32 ? "lg" : "sm", `ai${raw}`)} label={label} px={px} className={className} color={color} />;
 }

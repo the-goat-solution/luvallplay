@@ -12,7 +12,7 @@
 // Environment: APPLY (true to write; anything else is a dry run), SCREENSHOTS
 // (false to leave the pictures alone; default true), SCREENSHOT_DIR (the
 // store:screenshots output folder), BUNDLE_ID, VERSION (default 2.0.0),
-// ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE. The key is never printed.
+// ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE, ASC_DUO_OUTER_DISPLAY_TYPE, ASC_DUO_INNER_DISPLAY_TYPE. The key is never printed.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
@@ -24,7 +24,7 @@ import { readServiceAccount } from "../../apps/native/scripts/play-upload.mjs";
 import { PLAY_LISTINGS, findPlayImages, parsePlayListing, playClient, syncPlay, validatePlayListing } from "../../apps/native/scripts/play-store.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { APPLY, SCREENSHOTS = "true", SCREENSHOT_DIR, BUNDLE_ID = "com.luvallplay.app", VERSION = "2.0.0", ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE, SUBMIT_IOS, IOS_BUILD, IOS_RELEASE_TYPE, PLAY_RELEASE = "none", PLAY_VERSION_CODE } = process.env;
+const { APPLY, SCREENSHOTS = "true", SCREENSHOT_DIR, BUNDLE_ID = "com.luvallplay.app", VERSION = "2.0.0", ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE, ASC_DUO_OUTER_DISPLAY_TYPE, ASC_DUO_INNER_DISPLAY_TYPE, SUBMIT_IOS, IOS_BUILD, IOS_RELEASE_TYPE, PLAY_RELEASE = "none", PLAY_VERSION_CODE } = process.env;
 const apply = APPLY === "true";
 const withShots = SCREENSHOTS !== "false";
 const haveKey = Boolean(process.env.ASC_KEY_P8 && process.env.ASC_KEY_ID && process.env.ASC_ISSUER_ID);
@@ -40,7 +40,7 @@ const bad = Object.entries(loaded).flatMap(([lang, { problems }]) => problems.ma
 if (bad.length) fail("Store listing", bad);
 console.log(`Listing text: ${Object.keys(loaded).join(", ")} parsed, every length limit met.`);
 
-const opts = { iphoneType: ASC_IPHONE_DISPLAY_TYPE || undefined, ipadType: ASC_IPAD_DISPLAY_TYPE || undefined };
+const opts = { iphoneType: ASC_IPHONE_DISPLAY_TYPE || undefined, ipadType: ASC_IPAD_DISPLAY_TYPE || undefined, duoOuterType: ASC_DUO_OUTER_DISPLAY_TYPE || undefined, duoInnerType: ASC_DUO_INNER_DISPLAY_TYPE || undefined };
 let shots = null;
 if (withShots) {
   if (!SCREENSHOT_DIR) {

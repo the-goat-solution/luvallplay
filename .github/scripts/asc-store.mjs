@@ -23,6 +23,11 @@ export const IPAD_DISPLAY_TYPE = "APP_IPAD_PRO_3GEN_129";
 export const SHOT_SETS = [
   { id: "iphone-6.9", w: 1320, h: 2868, type: (o) => o.iphoneType ?? IPHONE_DISPLAY_TYPE },
   { id: "ipad-13", w: 2064, h: 2752, type: (o) => o.ipadType ?? IPAD_DISPLAY_TYPE },
+  // iPhone Duo ("Made for iPhone Duo" badge). App Store Connect's display-type names for these two are not
+  // known here, so they are uploaded only when the workflow is given them (ASC_DUO_OUTER_DISPLAY_TYPE,
+  // ASC_DUO_INNER_DISPLAY_TYPE, the names the API's screenshot-set error or docs list); without them they are skipped.
+  { id: "iphone-duo-outer", w: 1398, h: 2034, optional: true, type: (o) => o.duoOuterType },
+  { id: "iphone-duo-inner", w: 2007, h: 2853, optional: true, type: (o) => o.duoInnerType },
 ];
 /** App Store Connect won't let a version be edited in these states; the others (and no state) are editable. */
 const EDITABLE = new Set(["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"]);
@@ -39,6 +44,7 @@ export function findScreenshots(dir, lang, opts = {}) {
   const sets = [];
   const problems = [];
   for (const set of SHOT_SETS) {
+    if (set.optional && !set.type(opts)) continue;
     const folder = path.join(dir, "ios", lang, set.id);
     let names = [];
     try {

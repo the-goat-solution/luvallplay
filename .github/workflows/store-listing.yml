@@ -41,6 +41,14 @@ on:
         type: choice
         options: [APP_IPHONE_67, APP_IPHONE_69]
         default: APP_IPHONE_67
+      duo_outer_display_type:
+        description: "iPhone Duo outer display (1398x2034) screenshot display type, exactly as App Store Connect names it. Empty = skip Duo pictures (no 'Made for iPhone Duo' badge)"
+        type: string
+        default: ""
+      duo_inner_display_type:
+        description: "iPhone Duo inner display (2007x2853) screenshot display type. Empty = skip"
+        type: string
+        default: ""
 
       submit_ios:
         description: "SEND FOR APP REVIEW (needs apply): attaches the newest build and submits the version to Apple"
@@ -120,6 +128,8 @@ jobs:
           SCREENSHOTS: ${{ inputs.screenshots }}
           VERSION: ${{ inputs.version }}
           ASC_IPHONE_DISPLAY_TYPE: ${{ inputs.iphone_display_type }}
+          ASC_DUO_OUTER_DISPLAY_TYPE: ${{ inputs.duo_outer_display_type }}
+          ASC_DUO_INNER_DISPLAY_TYPE: ${{ inputs.duo_inner_display_type }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           SUBMIT_IOS: ${{ inputs.submit_ios }}
           IOS_BUILD: ${{ inputs.ios_build }}

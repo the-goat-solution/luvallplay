@@ -11,12 +11,12 @@ Luvallplay: Club Sport
 
 ## Subtitle (max 30)
 ```
-Book, play, rank. Club sport.
+Book sessions, rank, compete
 ```
 
 ## Promotional text (max 170)
 ```
-Find your club, book your next session, answer club polls, challenge players and track matches with Vision. One app for club sport.
+Book your next session, challenge players, climb the club leaderboard and track every rally with Vision. One app for everything your club does.
 ```
 
 ## Description (max 4000)
@@ -67,7 +67,7 @@ Players aged 18 and over. Questions or a safety concern: hello@luvallplay.com an
 
 ## Keywords (max 100 bytes, comma-separated, no spaces after commas)
 ```
-badminton,club,sports,booking,membership,leaderboard,match,tracker,court,players,doubles,racket
+badminton,sports,booking,membership,leaderboard,match,tracker,court,players,doubles,racket
 ```
 
 ## What's new in this version (max 4000)

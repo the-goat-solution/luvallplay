@@ -18,7 +18,7 @@ export const CAPTION_MAX = 30;
  * Every picture size, by store. `w`×`h` is the file in pixels. `css` is the
  * width the app is laid out at (its window class decides the layout, so a
  * tablet size shows the tablet layout); the app's capture is scaled to fill
- * the frame. Apple: iPhone 6.9" 1320×2868, iPad 13" 2064×2752. Google Play:
+ * the frame. Apple: iPhone 6.9" 1320×2868, iPad 13" 2064×2752, iPhone Duo outer 1398×2034 and inner 2007×2853. Google Play:
  * phone 9:16 at 1080×1920, 7" and 10" tablets (each side 1080–7680 px, at most
  * 2:1), feature graphic 1024×500.
  */
@@ -26,6 +26,11 @@ export const SIZES = {
   ios: [
     { id: "iphone-6.9", w: 1320, h: 2868, css: 430, frame: 0.84, radius: 0.085, caption: 0.088 },
     { id: "ipad-13", w: 2064, h: 2752, css: 1024, frame: 0.8, radius: 0.04, caption: 0.062 },
+    // iPhone Duo (App Store's "Made for iPhone Duo" badge). Pixel sizes are from press coverage, not Apple's
+    // own page: check them in App Store Connect before the first upload. The app is laid out at the pixel
+    // width / 3, the page's own iPhone Duo rules (outer: phone, inner: tablet-width portrait) then apply.
+    { id: "iphone-duo-outer", w: 1398, h: 2034, css: 466, frame: 0.84, radius: 0.085, caption: 0.088 },
+    { id: "iphone-duo-inner", w: 2007, h: 2853, css: 669, frame: 0.8, radius: 0.04, caption: 0.062 },
   ],
   android: [
     { id: "phone", w: 1080, h: 1920, css: 412, frame: 0.84, radius: 0.075, caption: 0.09 },

@@ -2,7 +2,7 @@
 
 Package `com.luvallplay.app` · Category: **Sports** · Tags: Sports, Social · Content rating: **Mature 17+** (see `docs/plans/store/age-rating.md`) · Target audience: 18 and over
 
-The limits in each heading are Play's; `apps/native/tests/store-listing.test.ts` checks them. The text describes the 2.1.2 build: Social is in (pilot clubs only), Vision is free until 31 March 2027, Find a club is in, and Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned.
+The limits in each heading are Play's; `apps/native/tests/store-listing.test.ts` checks them. The text describes the 2.1.3 build: Social is in (pilot clubs only), the Marketplace ("From players") is in for pilot clubs only (from 2.1.3: lib/modules.ts), Vision is free until 31 March 2027, Find a club is in, and Juniors, Vision passes and Connected apps are not in the store build and are not mentioned.
 
 ## App name (max 30)
 ```
@@ -60,17 +60,12 @@ Luvallplay is made for clubs of every size. Ask your club to join at luvallplay.
 Players aged 18 and over. Questions or a safety concern: hello@luvallplay.com and safety@luvallplay.com.
 ```
 
-## Release notes (version 2.1.2; max 500)
+## Release notes (version 2.1.3; max 500)
 ```
-Luvallplay 2.1.2:
-• Community: up to six photos per post, link previews, five reactions and kudos lists
-• Report a problem from Settings
-• Sign in with your phone number
-• Challenge someone to singles, or ask them to team up
-• Change plan or cancel your membership in the app
-• Achievements earn bonus points
-• How you play: pick Left, Right, Front, Back or Any
-• Simplified Chinese in Settings
+Luvallplay 2.1.3:
+• From players: buy and sell used sport gear with adults in your club, on Home where your club has it
+• No payments in the app: buyer and seller arrange payment and pick-up themselves
+• Report and block on every listing, question and answer
 ```
 Luvallplay 2.1.2:
 • Kudos lists, and report a problem from Settings

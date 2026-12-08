@@ -70,23 +70,13 @@ cầu lông,câu lạc bộ,thể thao,đặt sân,thành viên,bảng xếp h�
 
 ## Có gì mới (tối đa 4000)
 ```
-Luvallplay 2.1.2
+Luvallplay 2.1.3
 
-CỘNG ĐỒNG
-• Tối đa sáu ảnh mỗi bài
-• Xem trước liên kết trong bài viết
-• Năm loại phản ứng ngoài kudos, và danh sách người đã gửi kudos
-
-CHƠI
-• Thách đấu đơn từ hồ sơ của một người, hoặc mời họ ghép đôi
-• Đổi gói hoặc hủy thành viên ngay trong ứng dụng
-
-BẠN
-• Đăng nhập bằng số điện thoại
-• Cách chơi: chọn Trái, Phải, Trước, Sau hoặc Bất kỳ
-• Thành tích được cộng điểm thưởng
-• Tiếng Trung giản thể trong Cài đặt
-• Báo cáo sự cố trong Cài đặt
+TỪ NGƯỜI CHƠI
+• Mua bán đồ thể thao đã qua sử dụng với người lớn trong câu lạc bộ: trên Trang chủ, mục Khắp Luvallplay, nơi câu lạc bộ có tính năng này
+• Tham gia với một tên, xác nhận bạn từ 18 tuổi trở lên và đồng ý với quy tắc của Chợ
+• Không thanh toán trong ứng dụng: khi người bán chấp nhận yêu cầu, hai bên nhận email của nhau để thỏa thuận việc trả tiền và nhận đồ
+• Báo cáo và chặn trên mọi tin rao, câu hỏi và câu trả lời
 ```
 
 ## URL

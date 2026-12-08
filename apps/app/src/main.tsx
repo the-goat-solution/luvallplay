@@ -24,6 +24,7 @@ import { isNative } from "./lib/native/platform.ts";
 import { loadLang, pickLang } from "./lib/messages.ts";
 import { resolveMode } from "./lib/theme.ts";
 import { loadSignIn, router } from "./router.tsx";
+import { loadShellVersion } from "./lib/native/shell-version.ts";
 
 // Errors while the page starts up are kept for crash reports (off without VITE_SENTRY_DSN).
 listenForCrashes();
@@ -46,6 +47,8 @@ const queryClient = new QueryClient({
 // In the store app the token comes from the phone's secret store: wait for
 // it, so the first screen is the right one (Home, not sign-in). At once in a browser.
 await guardStartup(() => store.ready());
+// The store app's own version, for the modules that show only from a reviewed version (lib/modules.ts).
+await loadShellVersion();
 // Signed out, sign-in is the first screen: its code (a chunk of its own, router.tsx) is fetched now, beside the rest.
 if (!store.get().token) void loadSignIn();
 

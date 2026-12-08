@@ -2,6 +2,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { offeredModules, storeModules, STORE_HELD_MODULES, withProductRules } from "../src/lib/modules.ts";
+import { atLeast, loadShellVersion, shellVersion } from "../src/lib/native/shell-version.ts";
 
 describe("Vision is for badminton clubs", () => {
   test("a badminton club keeps Vision; any other sport, or none known, doesn't", () => {
@@ -18,24 +19,49 @@ describe("Vision is for badminton clubs", () => {
   });
 });
 
-describe("the store app leaves out Marketplace and Juniors until their store paperwork is done", () => {
+describe("the store app shows Marketplace only from 2.1.3 (the version the stores reviewed with it), Juniors in none yet", () => {
   const club = { modules: ["arena", "marketplace", "shop", "juniors"], club: { sports: ["badminton"] } };
-  test("a production store build drops them whatever the server sends; a store test build keeps them", () => {
-    assert.deepEqual(STORE_HELD_MODULES, ["marketplace", "juniors"]);
-    assert.deepEqual(storeModules(club.modules, true), ["arena", "shop"]);
-    assert.deepEqual(storeModules(club.modules, false), club.modules);
+  test("a production store build drops them by the shell's version, whatever the server sends; a store test build keeps them", () => {
+    assert.deepEqual(STORE_HELD_MODULES, { marketplace: "2.1.3", juniors: null });
+    assert.deepEqual(storeModules(club.modules, true, "2.1.2"), ["arena", "shop"], "2.1.2: reviewed without the Marketplace, also after an update over the air");
+    assert.deepEqual(storeModules(club.modules, true, "2.1.3"), ["arena", "marketplace", "shop"]);
+    assert.deepEqual(storeModules(club.modules, true, "2.2.0"), ["arena", "marketplace", "shop"]);
+    assert.deepEqual(storeModules(club.modules, true, null), ["arena", "shop"], "the version unknown: held");
+    assert.deepEqual(storeModules(club.modules, false, null), club.modules);
   });
-  test("the club's config follows: untouched in a browser, without the two in the store app", () => {
+  test("the club's config follows: untouched in a browser, by the shell's version in the store app", () => {
     const g = globalThis as { Capacitor?: unknown };
     assert.equal(withProductRules(club), club, "a browser: the same object");
     g.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
     try {
-      assert.deepEqual(withProductRules(club).modules, ["arena", "shop"]);
+      assert.deepEqual(withProductRules(club).modules, ["arena", "shop"], "no version read: held");
       const plain = { modules: ["arena", "shop"], club: { sports: ["badminton"] } };
       assert.equal(withProductRules(plain), plain, "nothing to drop: the same object");
     } finally {
       delete g.Capacitor;
     }
+  });
+});
+
+describe("the shell's version", () => {
+  test("read once from the App plugin; anything odd, slow or missing is null", async () => {
+    assert.equal(await loadShellVersion({ getInfo: async () => ({ version: "2.1.3" }) }), "2.1.3");
+    assert.equal(shellVersion(), "2.1.3");
+    assert.equal(await loadShellVersion({ getInfo: async () => ({ version: "2.1" }) }), null);
+    assert.equal(await loadShellVersion({ getInfo: async () => { throw new Error("no"); } }), null);
+    assert.equal(await loadShellVersion({ getInfo: () => new Promise(() => {}) }, 10), null);
+    assert.equal(await loadShellVersion(undefined), null);
+    assert.equal(shellVersion(), null);
+  });
+  test("compared as numbers, part by part", () => {
+    assert.equal(atLeast("2.1.3", "2.1.3"), true);
+    assert.equal(atLeast("2.1.10", "2.1.3"), true);
+    assert.equal(atLeast("2.2.0", "2.1.3"), true);
+    assert.equal(atLeast("3.0.0", "2.1.3"), true);
+    assert.equal(atLeast("2.1.2", "2.1.3"), false);
+    assert.equal(atLeast("1.9.9", "2.1.3"), false);
+    assert.equal(atLeast(null, "2.1.3"), false);
+    assert.equal(atLeast("2.1", "2.1.3"), false);
   });
 });
 

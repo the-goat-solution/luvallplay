@@ -788,7 +788,7 @@
       "collectedIn": [
         "app"
       ],
-      "inStoreBuild": false,
+      "inStoreBuild": true,
       "linked": true,
       "required": "optional",
       "purpose": "The Marketplace (adults only): how other members see a seller or a buyer, never by real name. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
@@ -822,7 +822,7 @@
       "collectedIn": [
         "app"
       ],
-      "inStoreBuild": false,
+      "inStoreBuild": true,
       "linked": true,
       "required": "optional",
       "purpose": "The Marketplace: members of the same club sell sport gear to each other; nothing is paid in the app. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
@@ -852,7 +852,7 @@
       "collectedIn": [
         "app"
       ],
-      "inStoreBuild": false,
+      "inStoreBuild": true,
       "linked": true,
       "required": "optional",
       "purpose": "Shown with the listing once approved (the image check, or an admin in Admin -> Photos). Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
@@ -883,7 +883,7 @@
       "collectedIn": [
         "app"
       ],
-      "inStoreBuild": false,
+      "inStoreBuild": true,
       "linked": true,
       "required": "optional",
       "purpose": "Agreeing a sale between two members; no payment is made or recorded. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
@@ -912,7 +912,7 @@
       "collectedIn": [
         "app"
       ],
-      "inStoreBuild": false,
+      "inStoreBuild": true,
       "linked": true,
       "required": "optional",
       "purpose": "So buyer and seller can arrange payment and pick-up by email (there is no chat). A club's own listing gives the club's contact address, never an admin's own. The record traces misuse of someone's email. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",

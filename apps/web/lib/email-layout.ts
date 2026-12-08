@@ -32,7 +32,7 @@ function palette() {
 // the one mailbox that's actually read) are read when an email is built, so
 // they are the club's whose brand is applied (lib/club-brand.ts).
 
-// Resend sends whatever's in EMAIL_FROM/ALERT_FROM_EMAIL verbatim as the
+// Resend sends whatever's in EMAIL_FROM verbatim as the
 // From header — a bare address (no display name) shows up in a member's
 // inbox as just the raw email, not the club name. Wrap it unless it's
 // already in "Name <email>" form.

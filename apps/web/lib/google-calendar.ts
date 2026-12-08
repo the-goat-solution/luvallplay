@@ -1,4 +1,5 @@
 import { JWT } from "google-auth-library";
+import { googleServiceAccount } from "./google-key.ts";
 
 export type CalendarEvent = {
   id: string;
@@ -9,14 +10,11 @@ export type CalendarEvent = {
 };
 
 function getCalendarClient(): JWT {
-  const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const key = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.replace(/\\n/g, "\n");
-  if (!email || !key) {
-    throw new Error("Google service account is not configured");
-  }
+  const account = googleServiceAccount();
+  if (!account.ok) throw new Error(`Google service account is not usable: ${account.problem}`);
   return new JWT({
-    email,
-    key,
+    email: account.email,
+    key: account.key,
     scopes: ["https://www.googleapis.com/auth/calendar.readonly"],
   });
 }

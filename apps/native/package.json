@@ -14,6 +14,7 @@
     "google-services": "node scripts/write-google-services.mjs",
     "google-service-info": "node scripts/write-google-service-info.mjs",
     "store:screenshots": "node scripts/store-screenshots.mjs",
+    "version:set": "node scripts/set-version.mjs",
     "release:check": "node scripts/check-release.mjs",
     "play:upload": "node scripts/play-upload.mjs",
     "typecheck": "tsc --noEmit",

@@ -56,9 +56,9 @@ test("the app declares it uses no non-exempt encryption, so TestFlight builds do
   assert.match(plist, /<key>ITSAppUsesNonExemptEncryption<\/key>\n\t<false\/>/);
 });
 
-test("the marketing version comes from package.json (2.1.3); the build number is run_number * 10 + run_attempt", () => {
+test("the marketing version comes from package.json alone, on both platforms; the build number is run_number * 10 + run_attempt", () => {
   const pkg = JSON.parse(read("../package.json"));
-  assert.equal(pkg.version, "2.1.3");
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   const ios = read("../../../.github/workflows/ios-release.yml");
   const android = read("../../../.github/workflows/android-release.yml");
   assert.match(ios, /MARKETING_VERSION="\$VERSION"/);
@@ -68,9 +68,13 @@ test("the marketing version comes from package.json (2.1.3); the build number is
   assert.doesNotMatch(android, /github\.run_number \*/, "no arithmetic inside a GitHub expression");
   assert.match(android, /ANDROID_VERSION_NAME: \$\{\{ steps\.version\.outputs\.name \}\}/);
   const gradle = read("../android/app/build.gradle");
-  assert.match(gradle, /versionName System\.getenv\("ANDROID_VERSION_NAME"\) \?: "2\.1\.3"/);
+  assert.match(gradle, /versionName System\.getenv\("ANDROID_VERSION_NAME"\) \?: packageVersion/);
+  assert.match(gradle, /parse\(file\("\$\{rootDir\}\/\.\.\/package\.json"\)\)\.version/);
+  assert.doesNotMatch(gradle, /versionName[^\n]*"\d+\.\d+\.\d+"/, "no version typed into build.gradle");
   const pbx = read("../ios/App/App.xcodeproj/project.pbxproj");
-  assert.equal((pbx.match(/MARKETING_VERSION = 2\.1\.3;/g) ?? []).length, 2);
+  const marketing = [...pbx.matchAll(/MARKETING_VERSION = ([^;]+);/g)].map((m) => m[1]);
+  assert.equal(marketing.length, 2, "debug and release");
+  assert.deepEqual(marketing, [pkg.version, pkg.version], "run `pnpm --filter native version:set <x.y.z>` to bump both stores together");
 });
 
 test("both release workflows run the full release check, with no placeholder or platform shortcuts", () => {

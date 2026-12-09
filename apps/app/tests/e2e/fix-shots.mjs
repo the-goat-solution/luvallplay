@@ -521,7 +521,7 @@ async function runSteps({ step, context, settle, save, APP, api, tokens, base })
     await c.page.locator(".board-button", { hasText: "Kai" }).first().click();
     await dialog(c.page).waitFor();
     await c.page.waitForTimeout(700);
-    await save(c.page, "36-rank-modal", "Kai's rank card: fits its frame, with Challenge to a singles game (1v1) and Team up at its foot");
+    await save(c.page, "36-rank-modal", "Kai's rank card: fits its frame, with Challenge 1v1 and Team up at its foot");
     await dialog(c.page).getByRole("button", { name: /singles game/ }).first().click();
     await c.page.waitForTimeout(600);
     await save(c.page, "37-singles-confirm", "The singles challenge confirmation: you vs Kai, Singles · 1v1, the rules, a note, Send");
@@ -567,7 +567,7 @@ async function runSteps({ step, context, settle, save, APP, api, tokens, base })
   await step("42-profile", async () => {
     const c = await open("member", `/community/people/${tokens.nia.publicId}`, null);
     await c.page.waitForTimeout(800);
-    await save(c.page, "42-social-profile", "Another player's (Nia's) profile with Challenge to a singles game (1v1) and Team up");
+    await save(c.page, "42-social-profile", "Another player's (Nia's) profile with Challenge 1v1 and Team up");
     await c.ctx.close();
   });
 }

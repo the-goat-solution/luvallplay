@@ -67,8 +67,10 @@
 .share-rank-actions .button { width: 100%; }
 
 /* ── Get the app (components/GetTheApp.tsx): Luvallplay's look, a sheet from the bottom on a phone (.dialog.sheet) ── */
+/* Its own box scrolls (overflow-x only is hidden, for the hero's corners): on a short screen (landscape) the button and
+   Not now are reached by scrolling, never cut off below the sheet's edge. */
 .dialog.get-app {
-  padding: 0; overflow: hidden; max-width: 30rem; margin-inline: auto;
+  padding: 0; overflow: hidden auto; max-width: 30rem; margin-inline: auto;
   background: var(--surface-raised); color: var(--ink); font-family: var(--font-text);
 }
 .get-app-hero {

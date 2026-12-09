@@ -30,6 +30,5 @@
 .avatar-edit-button:hover { background: transparent; }
 .avatar-edit-button:hover::before { background: var(--surface-sunken); }
 .avatar-edit-button[aria-busy="true"] { cursor: progress; opacity: 0.6; }
-.avatar-edit .overflow-menu-list { right: auto; left: 0; }
 .avatar-edit[data-busy] .avatar { opacity: 0.6; }
 .avatar-note-error { color: var(--danger); }

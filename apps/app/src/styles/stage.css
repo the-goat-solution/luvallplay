@@ -515,18 +515,23 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
 .dialog.player-card { padding: 0; overflow: hidden; width: min(26rem, calc(100vw - var(--dialog-left) - var(--dialog-right) - 2rem)); }
 .dialog.player-card[open] { display: flex; flex-direction: column; }
 .player-card > .stack { display: flex; flex-direction: column; gap: 0; flex: 1 1 auto; min-height: 0; }
-.pc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 1rem; align-content: start; padding: 1rem 1.25rem; padding-top: 3.25rem; }
+/* The body gives way first when the foot grows (the singles confirmation): a far larger shrink, so the foot keeps its
+   size until the body is gone, then scrolls itself; nothing is ever cut off at the sheet's edge. */
+.pc-body { flex: 1 1000 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 1rem; align-content: start; padding: 0.25rem 1.25rem 1.25rem; }
 .pc-body > * { min-width: 0; margin: 0; }
 /* The hero keeps its size when the foot grows (the singles confirmation): the body scrolls instead. */
 .pc-body > .card-face { flex-shrink: 0; min-height: min-content; }
 .pc-body .card-name { overflow-wrap: anywhere; }
-.pc-close { position: absolute; top: 0.5rem; inset-inline-end: 0.5rem; z-index: 1; }
-.pc-actions { flex: none; display: grid; gap: 0.5rem; padding: 0.75rem 1.25rem 1rem; border-top: 1px solid var(--line); background: var(--surface-raised); }
+.pc-head { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; padding: 0.375rem 0.5rem 0; }
+.pc-head .card-more { margin: 0; }
+.pc-actions { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 0.5rem; padding: 0.75rem 1.25rem 1rem; border-top: 1px solid var(--line); background: var(--surface-raised); }
 .pc-actions .button { width: 100%; }
 @media (max-width: 37.4375rem) {
   .dialog.player-card[open] { width: auto; padding: 0; }
   .pc-actions { padding-bottom: calc(1rem + var(--dialog-bottom)); }
 }
+/* A short screen (a small phone, landscape): the foot's Close goes, the ✕ at the head stays, so the card keeps its room. */
+@media (max-height: 40rem) { .pc-actions > .pc-foot-close { display: none; } }
 .card-face {
   position: relative; isolation: isolate; display: grid; justify-items: center; gap: 0.375rem; padding: 1.25rem 0.75rem 1rem; margin: 0;
   border-radius: var(--radius-lg); overflow: hidden;

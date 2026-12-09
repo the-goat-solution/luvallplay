@@ -1,7 +1,7 @@
 ---
 title: "Privacy policy"
 summary: "What the Luvallplay apps and website collect, why, who helps us run them, how long we keep it, and how to download or delete your data."
-updated: 2026-12-03
+updated: 2026-12-09
 ---
 
 ## The short version
@@ -10,6 +10,7 @@ updated: 2026-12-03
 - We collect what you give us (your name, email, phone if you add it, photos and posts you share), what your club records about your play, and a little technical information to keep things working and safe.
 - We use it to run your account and your club's activities. We don't sell it, we don't show ads, and we don't track you across other apps or websites.
 - If you let the app use your location to put the closest clubs first, your location stays on your phone. We never receive it.
+- In the Marketplace, your email address goes only to the one person you agree a sale with, and you're told before it does.
 - Companies that host and run parts of the service for us see some of it. They are listed below.
 - You can download your data or delete your account at any time, in the app or on the web. Some records stay after you delete your account, and we say which and why.
 - Questions: email hello@luvallplay.com.
@@ -61,6 +62,17 @@ Community is for adults only and is switched on club by club. Each post has a "W
 - That you confirmed you're 18 or older, and which version of the community rules you agreed to, with the time. We don't ask for your date of birth.
 - Your posts, photos, comments and kudos, who you follow and who you block.
 - Reports you make. The details you write in a report are stored encrypted, and only moderators can read them.
+
+**Marketplace**
+
+The Marketplace is where adult players in the same club buy and sell used sport gear to each other. It is switched on club by club, and nothing is paid through Luvallplay. If you join it, we keep:
+
+- Your Marketplace display name and a random public id. Other players see these, never your real name.
+- That you confirmed you're 18 or older, and which version of the Marketplace rules you agreed to, with the time.
+- Your listings (title, description, price, category, condition, sport, and the town you type in; never your address or your location), with their photos.
+- Questions you ask on listings, and your answers to questions on yours.
+- Requests to buy that you send or receive, the seller's answer, and short in-app notices about them.
+- A record each time someone is given your email address through the Contact button (which listing, who and when; not the email itself). It lets us trace misuse of someone's email.
 
 **Vision**
 
@@ -115,7 +127,7 @@ The website's forms (the waitlist, booking a walkthrough, inviting a club, "noti
 We use your information only to:
 
 - Run your account and sign you in.
-- Run your club's memberships, bookings, play days, shop, leaderboard, Arena and Community.
+- Run your club's memberships, bookings, play days, shop, leaderboard, Arena, Community and Marketplace.
 - Take payments and send receipts, reminders and the messages you asked for.
 - Keep the service safe: stop spam and abuse, and act on reports.
 - Fix problems and keep the service working.
@@ -128,6 +140,7 @@ We don't sell your information, we don't use it for advertising, and we don't us
 - **Your club's admins** see what they need to run the club (see "Luvallplay and your club").
 - **Other players** see your name or display name, your profile picture, your rank and results on the leaderboard (unless you switch the leaderboard off), and in Community your posts, photos, comments and Community profile. By default only members of your club see a post; if you choose "Everyone on Luvallplay" for a post, players in other clubs who have joined Community can also see that post, its photo, comments and kudos, and your display name.
 - **Polls, lineups and games:** your club's admins see your name with your answers, places and games. Other members see your name there only if you're shown on the leaderboard or, for a game, if they're in it with you. A request to join a club is seen by that club's admins.
+- **The Marketplace:** players in your club who have joined the Marketplace see your listings, their photos, questions and answers, with your Marketplace display name. When you send a request to buy and the seller accepts it, the two of you get each other's email address so you can arrange payment and pick-up; you're told this before you send the request. A club's own listing gives the club's contact address, never an admin's own.
 - **Moderators** see reports and the content reported.
 - **Service providers** that run parts of Luvallplay for us, listed below.
 - **Authorities**, when the law requires it. If someone reports content that endangers a child, we may pass what we hold to the police or the relevant authority.
@@ -141,7 +154,7 @@ These companies process information to provide their service to Luvallplay. Some
 - **Stripe:** card payments for memberships, session fees and shop orders.
 - **Firebase Cloud Messaging** (Google): delivers push notifications.
 - **Google Identity Platform:** sends sign-in codes by text message, with Google reCAPTCHA to stop abuse.
-- **Google Cloud Vision:** when we switch this check on, checks gallery and Community photos for unsafe images before they are shown. Profile pictures aren't checked.
+- **Google Cloud Vision:** when we switch this check on, checks gallery, Community and Marketplace photos for unsafe images before they are shown. Profile pictures aren't checked.
 - **Google Cloud Storage:** serves the file Vision downloads to run on your phone. It sees the download request, nothing else.
 - **Resend:** sends our emails.
 - **Sanity:** holds the website's pages. It holds no information about you.
@@ -161,6 +174,8 @@ Apart from Akahu, these providers are based outside New Zealand, and your inform
 
 - **Your account and profile:** until you delete your account.
 - **Community posts, comments, photos, follows and blocks:** until you delete them or your account.
+- **Marketplace listings, photos, questions, answers and requests to buy:** until you delete them or your account. A listing leaves the Marketplace after 30 days unless you renew it.
+- **The record of each email given through the Marketplace's Contact button** (ids and a time, no email): kept so misuse can still be traced, including after an account is deleted, for as long as we run the Marketplace.
 - **Sessions:** a sign-in lasts 90 days from the last time you used it, or until you sign out.
 - **Sign-in codes:** they work for 10 minutes. A used or expired code can never be used again, and we clear out old sign-in records from time to time.
 - **Push addresses:** until you turn notifications off or delete your account.
@@ -179,7 +194,7 @@ Apart from Akahu, these providers are based outside New Zealand, and your inform
 
 **In the iPhone and Android apps:** open **Settings** (the gear at the top), then **Your data**. **In the web app:** go to **My profile**, then **Settings**, then **Your data**.
 
-- **Download my data** gives you a file of your account and club data: your profile, how you play, memberships, bookings, orders, attendance, messages, photos, challenges, poll answers, lineup places, games, requests to join a club and Community.
+- **Download my data** gives you a file of your account and club data: your profile, how you play, memberships, bookings, orders, attendance, messages, photos, challenges, poll answers, lineup places, games, requests to join a club, Community and the Marketplace.
 - **Delete my account** deletes it. You are signed out everywhere.
 
 **On the web:** sign in to your club's website, open your profile's **Settings** and use the **Privacy** section, which has the same two buttons. Or use our account deletion page at [luvallplay.com/delete-account](/delete-account), which works without the app.
@@ -198,6 +213,7 @@ This is exactly what deleting your account does today. It deletes or empties:
 - In every club on Luvallplay: your past absences, your casual-play name and level, the players you hid and who hid you, and any connected-app keys and webhooks.
 - In every club on Luvallplay: your poll answers, your places in lineups, your requests to join a club and your places in other people's games. Games you posted lose the place and note you wrote, and ones still to come are cancelled.
 - Your active Arena pairs and your open challenges, which are ended or cancelled.
+- Everything you did in the Marketplace: your Marketplace profile, your listings with their photos and every question on them, your questions and answers, your requests to buy and your notices. A listing someone had agreed to buy disappears for them too.
 - Your name and the details you wrote in reports you made. The report itself stays in the moderation queue.
 
 These stay, each for the reason given:
@@ -211,6 +227,7 @@ These stay, each for the reason given:
 - **Hashed records of texts sent**, which limit how many codes a number can ask for. They hold no readable phone number.
 - **Other club records**: reasons you gave for cancelling a membership and, if you were club staff, your roles, the admin log, and the polls and lineups you made. They are the club's records.
 - **The record that a game you posted existed** (its time and number of places), with nothing left that names you. Other players were part of it.
+- **The Marketplace's Contact records**: which listing, who was given an email and whose it was, with a time. They hold no email or name. An email address the other person already received is theirs, and we can't take it back. A listing your club posted is the club's and stays.
 - **Moderation records.** If you were suspended, a scrambled fingerprint of your email and phone is kept so a new account with them stays suspended. It can't be turned back into your email or phone.
 - **Evidence kept for a child-safety report**, including a reported photo or profile picture and its file, and, if a child-safety report is about something you posted, your profile picture's file. We may need it for the authorities.
 - **The database history**, for up to 6 hours (see "How long we keep it").
@@ -231,7 +248,7 @@ If you're not happy with how we've handled your information, please tell us firs
 
 ## Safety and young people
 
-The Luvallplay apps are for people aged 18 and over. Community asks every member to confirm they are 18 or older. If you believe a child is using Luvallplay, or you have a concern about a child's safety, email safety@luvallplay.com. Our [child safety standards](/safety/child-safety) say how we act.
+The Luvallplay apps are for people aged 18 and over. Community and the Marketplace ask every member to confirm they are 18 or older. If you believe a child is using Luvallplay, or you have a concern about a child's safety, email safety@luvallplay.com. Our [child safety standards](/safety/child-safety) say how we act.
 
 ## Keeping it safe
 

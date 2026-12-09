@@ -232,6 +232,33 @@ try {
         await page.screenshot({ path: file, fullPage: true });
         console.log(path.relative(ROOT, file));
       }
+      // SHOTS_POPUPS=1: popups opened over content: a post's ··· menu, an info tip, a calendar day's menu, the composer's @-tag list.
+      if (process.env.SHOTS_POPUPS) {
+        await page.setViewportSize(viewport);
+        const shot = async (name) => {
+          await page.waitForTimeout(400);
+          const f = path.join(DIR, `${device}-${colorScheme}-popup-${name}.png`);
+          await page.screenshot({ path: f });
+          console.log(path.relative(ROOT, f));
+        };
+        const open = async (route, selector, name, before) => {
+          await page.goto(`${APP}/${route}`);
+          await page.waitForSelector("[data-screen]", { timeout: 15_000 }).catch(() => {});
+          await page.waitForLoadState("networkidle").catch(() => {});
+          await page.waitForTimeout(600);
+          if (before) await before();
+          const el = page.locator(selector).first();
+          await el.scrollIntoViewIfNeeded().catch(() => {});
+          await el.click().catch((e) => console.error(`${name}: ${e.message.split("\n")[0]}`));
+          await shot(name);
+        };
+        await open("community", ".overflow-menu > button", "post-menu");
+        await open("settings", ".info-tip-button", "info-tip");
+        await open("home", ".cal-card .overflow-menu > button, .cal-card button[aria-haspopup]", "day-menu");
+        await open("community", "textarea", "tag-list", async () => {});
+        await page.keyboard.type("Great game @Co");
+        await shot("tag-list");
+      }
       await context.close();
     }
   }

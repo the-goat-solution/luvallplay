@@ -88,7 +88,7 @@
 }
 .find-field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 30%, transparent); }
 .club-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
-.card.club-card { position: relative; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.card.club-card { position: relative; padding: 0; overflow: hidden; background: var(--surface-raised); display: flex; flex-direction: column; }
 .club-card-cover {
   position: relative; overflow: hidden; height: 6rem; color: var(--on-primary-strong);
   background:
@@ -113,7 +113,7 @@
 .find-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .find-tools .find-view { flex: 1 1 10rem; width: auto; max-width: 16rem; }
 .find-where { display: inline-flex; align-items: center; gap: 0.375rem; }
-.card.club-rows { list-style: none; margin: 0; padding: 0 0.875rem; }
+.card.club-rows { list-style: none; margin: 0; padding: 0; }
 .club-rows li + li { border-top: 1px solid var(--line); }
 .club-row { display: flex; align-items: center; gap: 0.75rem; min-height: 4rem; padding: 0.625rem 0; color: var(--ink); text-decoration: none; }
 .club-row:hover strong { text-decoration: underline; }

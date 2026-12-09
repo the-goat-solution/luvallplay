@@ -9,12 +9,11 @@
 //   whatever the server sends. Test builds and the browser keep them.
 import { TEST_BUILD } from "./build.ts";
 import { isNative } from "./native/platform.ts";
-import { atLeast, shellVersion } from "./native/shell-version.ts";
 
 /**
  * Not in a production store build, even when a club's server lists them: their screens (/market/*, /family) must not
  * be reachable there until the stores have reviewed them. Each name says from which store version (the shell's own,
- * lib/native/shell-version.ts) it may show; null: in no store version yet.
+ * set at start by lib/native/shell-version.ts) it may show; null: in no store version yet.
  * - "marketplace": from 2.1.3, the version submitted to Apple and Google with the Marketplace's review notes
  *   (docs/plans/store/marketplace-review-notes.md). An older version keeps it hidden even after an update over the
  *   air, whose code is newer than what App Review saw in that version (Apple 2.3.1, "no hidden features").
@@ -22,14 +21,21 @@ import { atLeast, shellVersion } from "./native/shell-version.ts";
  */
 export const STORE_HELD_MODULES: Readonly<Record<string, string | null>> = { marketplace: "2.1.3", juniors: null };
 
+let installed: string | null = null;
+
+/** The store app's own version, set once at start by lib/native/shell-version.ts (which checks its form). */
+export const setShellVersion = (v: string | null) => (installed = v);
+
+/** Each part padded, so versions compare as text ("2.1.10" after "2.1.3"). */
+const key = (v: string) => v.replace(/\d+/g, (n) => n.padStart(4, "0"));
+
+/** Whether `version` ("2.1.10") is at least `min` ("2.1.3"); false without one. */
+export const atLeast = (version: string | null, min: string) => key(version ?? "") >= key(min);
+
 /** The modules a production store build shows: all of them in a browser and in a store test build. */
-export function storeModules(modules: readonly string[], store: boolean = isNative() && !TEST_BUILD, version: string | null = shellVersion()): string[] {
-  if (!store) return [...modules];
-  return modules.filter((m) => {
-    if (!(m in STORE_HELD_MODULES)) return true;
-    const from = STORE_HELD_MODULES[m];
-    return from !== null && atLeast(version, from);
-  });
+export function storeModules(modules: readonly string[], store: boolean = isNative() && !TEST_BUILD, version: string | null = installed): string[] {
+  // A held module shows from its version on (undefined: not held; null: never).
+  return store ? modules.filter((m) => STORE_HELD_MODULES[m] === undefined || atLeast(version, STORE_HELD_MODULES[m] ?? "~")) : [...modules];
 }
 
 /** Modules that need a sport, and the sports they work for. */

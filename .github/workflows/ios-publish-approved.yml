@@ -3,6 +3,9 @@
 name: iOS publish approved version
 run-name: iOS publish approved version (${{ inputs.version }}${{ inputs.release && ', RELEASE' || ', check' }})
 on:
+  push:
+    branches: [claude/clever-cray-0e90oh]
+    paths: [.github/workflows/ios-publish-approved.yml]
   workflow_dispatch:
     inputs:
       version:
@@ -25,8 +28,8 @@ jobs:
           node-version: 22
       - run: node .github/scripts/asc-release.mjs
         env:
-          VERSION: ${{ inputs.version }}
-          RELEASE: ${{ inputs.release }}
+          VERSION: ${{ inputs.version || '2.1.3' }}
+          RELEASE: ${{ inputs.release || 'false' }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}

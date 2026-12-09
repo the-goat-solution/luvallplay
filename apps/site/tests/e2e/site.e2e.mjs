@@ -549,7 +549,6 @@ test("forms: honeypot, consent, double opt-in, duplicates, removal, rate limit",
     ["/en/contact", "contact", async () => { await page.getByLabel("Your name").fill("Sam Tester"); await page.getByLabel("Message").fill("Hello there"); }],
     ["/en/walkthrough", "walkthrough", async () => { await page.getByLabel("Your name").fill("Sam Tester"); await page.getByLabel("Club name").fill("Test Club"); }],
     ["/en/invite-a-club", "invite", async () => { await page.getByLabel("Club name").fill("Another Club"); await page.getByLabel(/You may tell the club/).check(); }],
-    ["/en/get-the-app", "app", async () => {}],
   ];
   for (const [p, kind, fill] of others) {
     await page.goto(BASE + p);
@@ -561,6 +560,12 @@ test("forms: honeypot, consent, double opt-in, duplicates, removal, rate limit",
     assert.ok((await rows("sam@example.test")).some((r) => r.kind === kind), `${kind} stored`);
   }
   assert.equal((await rows("sam@example.test")).find((r) => r.kind === "invite").extra.mentionMe, true);
+
+  // With both stores linked, Get the app offers the two store buttons and no notify form.
+  await page.goto(BASE + "/en/get-the-app");
+  assert.equal(await page.locator("form.form").count(), 0, "no notify form once both stores are linked");
+  assert.ok(await page.locator('main a[href^="https://apps.apple.com/"]').count(), "App Store link");
+  assert.ok(await page.locator('main a[href^="https://play.google.com/"]').count(), "Google Play link");
 
   // "Remove my details" deletes the row.
   const removeLink = /https?:\/\/\S+\/api\/forms\/remove\?t=\S+/.exec((await outbox("sam@example.test"))[0].body)[0];

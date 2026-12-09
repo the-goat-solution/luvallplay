@@ -56,8 +56,11 @@ export function Versus({ c, t, onGo, onLater }: { c: Challenge; t: ArenaT; onGo:
         <strong className="vs-who">{pairTitle(c.accepting)}</strong>
         <span className="vs-sub">{t("vs_took")}</span>
       </div>
-      <span className="vs-spark" aria-hidden="true" />
-      <div className="vs-big" aria-hidden="true">{t("vs")}</div>
+      {/* On the seam between the two halves (styles/app.css), never over a face. */}
+      <div className="vs-seam" aria-hidden="true">
+        <span className="vs-spark" />
+        <div className="vs-big">{t("vs")}</div>
+      </div>
       <div className="vs-foot stack-tight">
         <h2 id="vs-title" className="vs-kicker">{t("vs_accepted")}</h2>
         {isSingles(c) && <p className="vs-kicker">{t("singles_tag")}</p>}

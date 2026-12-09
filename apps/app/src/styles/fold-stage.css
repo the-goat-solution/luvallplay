@@ -52,8 +52,8 @@
   }
   /* The versus splash: one pair on each half. */
   .stage .vs-screen { grid-template-columns: var(--seg-0-width, 50vw) var(--seg-1-width, 50vw); column-gap: var(--fold, 0px); grid-template-rows: 1fr auto; }
-  .stage .vs-half-top { grid-column: 1; grid-row: 1; clip-path: none; }
-  .stage .vs-half-bottom { grid-column: 2; grid-row: 1; clip-path: none; margin-top: 0; padding-top: max(3.5rem, env(safe-area-inset-top)); }
+  .stage .vs-half-top { grid-column: 1; grid-row: 1; clip-path: none; padding: calc(var(--vs-later-top) + 3.25rem) 1rem 1rem; }
+  .stage .vs-half-bottom { grid-column: 2; grid-row: 1; clip-path: none; margin: 0; padding: calc(var(--vs-later-top) + 3.25rem) 1rem 1rem; }
   .stage .vs-foot { grid-column: 2; grid-row: 2; }
-  .stage .vs-big, .stage .vs-spark { display: none; }
+  .stage .vs-seam { display: none; }
 }

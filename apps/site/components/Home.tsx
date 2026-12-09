@@ -245,7 +245,7 @@ export function Vision({ lang, content, page = false }: P & { page?: boolean }) 
             <p className="lead-sm muted">{pick(v.lead, lang)}</p>
             <div className="cta-row">
               {page ? (
-                <a className="btn btn-lime btn-lg" href={href(lang, "/get-the-app")}><Icon name="video" size={20} />{m.form.submit.app}</a>
+                <a className="btn btn-lime btn-lg" href={href(lang, "/get-the-app")}><Icon name="video" size={20} />{m.form.getApp}</a>
               ) : (
                 <a className="btn btn-lime btn-lg" href={href(lang, "/vision")}><Icon name="video" size={20} />{pick(v.primaryCta, lang)}</a>
               )}

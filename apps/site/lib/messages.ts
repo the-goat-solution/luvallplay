@@ -15,7 +15,7 @@ const en = {
   badge: { new: "New", soon: "Coming soon", live: "Live", limited: "Early access", demo: "Demo", illustration: "Illustration", sample: "Sample" },
   switchLang: "Language",
   theme: { label: "Theme", light: "Light", dark: "Dark", auto: "Auto" },
-  footer: { tagline: "Love all, play.", productOf: "A product of", sep: ".", rights: "No tracking cookies. No ads.", stores: "Android app: coming soon", onAppStore: "iPhone app on the App Store" },
+  footer: { tagline: "Love all, play.", productOf: "A product of", sep: ".", rights: "No tracking cookies. No ads.", onAppStore: "iPhone app on the App Store", onPlayStore: "Android app on Google Play" },
   trust: {
     eyebrow: "Security", title: "Your members’ details are locked down.", lead: "Encryption and careful sign-in are built in, not added later.", link: "How we protect your data",
     items: [
@@ -148,6 +148,7 @@ const en = {
     honeypot: "Leave this field empty",
     required: "required",
     submit: { waitlist: "Join the waitlist", walkthrough: "Ask for a walkthrough", invite: "Send the invite", app: "Notify me", contact: "Send message" },
+    getApp: "Get the app",
     scheduling: "Pick a time",
     schedulingNote: "Or pick a time straight away:",
   },
@@ -362,7 +363,7 @@ const vi: Messages = {
   badge: { new: "Mới", soon: "Sắp ra mắt", live: "Đã có", limited: "Dùng thử sớm", demo: "Mẫu", illustration: "Minh hoạ", sample: "Ví dụ" },
   switchLang: "Ngôn ngữ",
   theme: { label: "Giao diện", light: "Sáng", dark: "Tối", auto: "Tự động" },
-  footer: { tagline: "Love all, play.", productOf: "Một sản phẩm của", sep: ".", rights: "Không cookie theo dõi. Không quảng cáo.", stores: "Ứng dụng Android: sắp ra mắt", onAppStore: "Ứng dụng iPhone trên App Store" },
+  footer: { tagline: "Love all, play.", productOf: "Một sản phẩm của", sep: ".", rights: "Không cookie theo dõi. Không quảng cáo.", onAppStore: "Ứng dụng iPhone trên App Store", onPlayStore: "Ứng dụng Android trên Google Play" },
   trust: {
     eyebrow: "Bảo mật", title: "Thông tin thành viên được khóa chặt.", lead: "Mã hóa và đăng nhập cẩn trọng được xây từ đầu, không phải thêm sau.", link: "Cách chúng tôi bảo vệ dữ liệu",
     items: [
@@ -495,6 +496,7 @@ const vi: Messages = {
     honeypot: "Hãy để trống ô này",
     required: "bắt buộc",
     submit: { waitlist: "Vào danh sách chờ", walkthrough: "Đăng ký buổi giới thiệu", invite: "Gửi lời mời", app: "Báo cho tôi", contact: "Gửi lời nhắn" },
+    getApp: "Tải ứng dụng",
     scheduling: "Chọn giờ",
     schedulingNote: "Hoặc chọn giờ ngay:",
   },

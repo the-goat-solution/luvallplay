@@ -1,16 +1,19 @@
 import { ctaTarget } from "@/lib/site";
-import { appStoreBadge, appStoreUrl } from "@/lib/store";
+import { appStoreBadge, appStoreUrl, playStoreBadge, playStoreUrl } from "@/lib/store";
 import { t } from "@/lib/messages";
 import type { Lang, SiteSettings } from "@/lib/types";
 
 // The App Store button: Apple's own badge (black or white by theme) once the
-// link is set, a plain text button until then. Google Play stays "coming soon".
+// link is set, a plain text button until then. Google Play: Google's own badge
+// once its link is set (outlined on a dark ground), else the same text button.
 export function StoreButtons({ lang, settings }: { lang: Lang; settings: SiteSettings }) {
   const m = t(lang);
   const apple = ctaTarget("appStore", lang, settings);
   const play = ctaTarget("playStore", lang, settings);
   const badge = appStoreBadge(lang);
   const live = Boolean(appStoreUrl(settings));
+  const playBadge = playStoreBadge(lang);
+  const playLive = Boolean(playStoreUrl(settings));
   return (
     <div className="stores">
       {live ? (
@@ -24,10 +27,16 @@ export function StoreButtons({ lang, settings }: { lang: Lang; settings: SiteSet
           {m.mock.appStore}
         </a>
       )}
-      <a className="btn btn-dark btn-store" href={play.href} rel={play.external ? "noopener" : undefined}>
-        {play.soon ? <small>{m.badge.soon}</small> : null}
-        {m.mock.playStore}
-      </a>
+      {playLive ? (
+        <a className="store-badge store-badge-play" href={play.href} rel="noopener" aria-label={m.mock.playStore}>
+          <img src={playBadge.src} width={playBadge.width} height={playBadge.height} alt={m.mock.playStore} />
+        </a>
+      ) : (
+        <a className="btn btn-dark btn-store" href={play.href} rel={play.external ? "noopener" : undefined}>
+          {play.soon ? <small>{m.badge.soon}</small> : null}
+          {m.mock.playStore}
+        </a>
+      )}
     </div>
   );
 }

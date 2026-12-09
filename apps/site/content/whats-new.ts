@@ -5,9 +5,23 @@
 // Keep claims in step with content/availability.ts (a feature it calls "soon" must not read as fully live here).
 import type { Entry } from "../lib/whats-new";
 
-export const UPDATED = "2026-12-06";
+export const UPDATED = "2026-12-09";
 
 export const WHATS_NEW: Entry[] = [
+  {
+    key: "android-app",
+    status: "new",
+    date: "2026-12-09",
+    highlight: true,
+    feature: "androidApp",
+    title: { en: "Luvallplay is on Google Play", vi: "Luvallplay đã có trên Google Play", zh: "Luvallplay 已登陆 Google Play" },
+    line: {
+      en: "The Android app is out. Download it free from Google Play; the iPhone app is on the App Store.",
+      vi: "Ứng dụng Android đã ra mắt. Tải miễn phí trên Google Play; ứng dụng iPhone đã có trên App Store.",
+      zh: "Android 版 App 已上线，可在 Google Play 免费下载；iPhone 版在 App Store。",
+    },
+    href: "/get-the-app",
+  },
   {
     key: "vision-court",
     status: "new",

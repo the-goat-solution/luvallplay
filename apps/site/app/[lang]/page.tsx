@@ -6,7 +6,7 @@ import { WhatsNewStrip } from "@/components/WhatsNewStrip";
 import { getContent } from "@/lib/content";
 import { alternateLangs, jsonLd, pageMeta } from "@/lib/meta";
 import { originFor } from "@/lib/site";
-import { appStoreUrl } from "@/lib/store";
+import { appStoreUrl, playStoreUrl } from "@/lib/store";
 import { htmlLang, isLang, pick } from "@/lib/types";
 
 type Props = { params: Promise<{ lang: string }> };
@@ -25,6 +25,7 @@ export default async function HomePage({ params }: Props) {
   const content = await getContent();
   const origin = originFor(lang);
   const inLanguage = alternateLangs(content, "").map(htmlLang);
+  const downloadUrls = [appStoreUrl(content.settings), playStoreUrl(content.settings)].filter((u): u is string => Boolean(u));
   const ld = [
     {
       "@context": "https://schema.org",
@@ -51,8 +52,8 @@ export default async function HomePage({ params }: Props) {
       "@type": "SoftwareApplication",
       name: "Luvallplay",
       applicationCategory: "SportsApplication",
-      operatingSystem: appStoreUrl(content.settings) ? "iOS, Web" : "Web",
-      ...(appStoreUrl(content.settings) ? { downloadUrl: appStoreUrl(content.settings) } : {}),
+      operatingSystem: [appStoreUrl(content.settings) && "iOS", playStoreUrl(content.settings) && "Android", "Web"].filter(Boolean).join(", "),
+      ...(downloadUrls.length ? { downloadUrl: downloadUrls.length === 1 ? downloadUrls[0] : downloadUrls } : {}),
       description: pick(content.home.seoDescription, lang),
       inLanguage,
       offers: { "@type": "Offer", price: "0", priceCurrency: "NZD", description: pick(content.home.pricing.players.body, lang) },

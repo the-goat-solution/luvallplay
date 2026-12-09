@@ -17,7 +17,7 @@ export const settings: SiteSettings = {
   searchIndexing: true,
   wizardUrl: "",
   appStoreUrl: "https://apps.apple.com/nz/app/luvallplay/id6840187077",
-  playStoreUrl: "",
+  playStoreUrl: "https://play.google.com/store/apps/details?id=com.luvallplay.app",
   bookingUrl: "",
   // Luvallplay's role mailboxes (owner, 1 Dec 2026): support, and the child-safety contact
   // that the child-safety lead and their backup read (docs/plans/store/child-safety-process.md).
@@ -231,9 +231,9 @@ export const home: HomePage = {
       { _key: "s3", title: l("Bring new players in", "Đón thêm người chơi mới", "带新球员进来"), body: l("Your club can appear in the club finder, so new players can try a casual session.", "Câu lạc bộ có thể xuất hiện trong mục tìm câu lạc bộ, để người mới chơi thử một buổi.", "你的俱乐部可以出现在“找俱乐部”里，新球员能先来试一场临时场次。") },
     ],
     storeNote: l(
-      "The iPhone app is on the App Store. The Android app is coming soon; until then Luvallplay runs in your phone’s browser.",
-      "Ứng dụng iPhone đã có trên App Store. Ứng dụng Android sắp ra mắt; trong lúc chờ, Luvallplay chạy ngay trên trình duyệt điện thoại.",
-      "iPhone App 已在 App Store 上架。Android 版即将推出；在此之前，Luvallplay 可以在手机浏览器里使用。",
+      "The Luvallplay app is on the App Store for iPhone and on Google Play for Android.",
+      "Ứng dụng Luvallplay đã có trên App Store cho iPhone và trên Google Play cho Android.",
+      "Luvallplay App 已在 App Store 上架 iPhone 版，也已在 Google Play 上架 Android 版。",
     ),
   },
   rankings: {
@@ -289,7 +289,7 @@ export const home: HomePage = {
       eyebrow: l("For players", "Cho người chơi", "面向球员"),
       price: l("Free", "Miễn phí", "免费"),
       body: l("Find clubs, book sessions, track your games. Your club sets its own fees.", "Tìm câu lạc bộ, đặt buổi chơi, theo dõi các trận của bạn. Phí chơi do câu lạc bộ tự đặt.", "找俱乐部，预订场次，记录你的比赛。费用由你的俱乐部自己定。"),
-      cta: l("Get the Luvallplay app for iPhone", "Tải ứng dụng Luvallplay cho iPhone", "下载 iPhone 版 Luvallplay App"),
+      cta: l("Get the Luvallplay app", "Tải ứng dụng Luvallplay", "下载 Luvallplay App"),
     },
     clubs: {
       eyebrow: l("For clubs", "Cho câu lạc bộ", "面向俱乐部"),
@@ -601,9 +601,9 @@ export const pages: Page[] = [
       [
         l("Where it’s going", "Hướng đi", "未来的方向"),
         l(
-          "The same tools suit any club that plays regularly, whatever the sport. Badminton is live. Pickleball, tennis, futsal, netball, volleyball, squash and table tennis are coming soon, along with the Android app, social features and a marketplace.",
-          "Những công cụ ấy hợp với mọi câu lạc bộ chơi đều đặn, bất kể môn nào. Cầu lông đã hoạt động. Pickleball, quần vợt, futsal, bóng lưới, bóng chuyền, bóng quần và bóng bàn sắp có, cùng với ứng dụng Android, tính năng kết nối và chợ đồ thể thao.",
-          "同样的工具适合任何定期打球的俱乐部，不管哪项运动。羽毛球已上线。匹克球、网球、五人制足球、无板篮球、排球、壁球和乒乓球即将推出，还有 Android App、社交功能和市场。",
+          "The same tools suit any club that plays regularly, whatever the sport. Badminton is live. Pickleball, tennis, futsal, netball, volleyball, squash and table tennis are coming soon, along with social features and a marketplace.",
+          "Những công cụ ấy hợp với mọi câu lạc bộ chơi đều đặn, bất kể môn nào. Cầu lông đã hoạt động. Pickleball, quần vợt, futsal, bóng lưới, bóng chuyền, bóng quần và bóng bàn sắp có, cùng với tính năng kết nối và chợ đồ thể thao.",
+          "同样的工具适合任何定期打球的俱乐部，不管哪项运动。羽毛球已上线。匹克球、网球、五人制足球、无板篮球、排球、壁球和乒乓球即将推出，还有社交功能和市场。",
         ),
       ],
       [
@@ -630,9 +630,9 @@ export const pages: Page[] = [
     "availability",
     l("What’s live", "Đã có gì", "已上线功能"),
     l(
-      "What you can use on Luvallplay today, what is in early use at the first club, and what is still coming. The iPhone app is on the App Store, and the Android app is coming to Google Play; until then Luvallplay runs in your phone’s browser.",
-      "Những gì bạn dùng được trên Luvallplay hôm nay, những gì đang dùng thử tại câu lạc bộ đầu tiên và những gì sắp có. Ứng dụng iPhone đã có trên App Store, ứng dụng Android sắp có trên Google Play; trong lúc chờ, Luvallplay chạy ngay trên trình duyệt điện thoại.",
-      "今天你能用的功能、第一家俱乐部正在早期使用的功能，以及还在路上的功能。iPhone App 已在 App Store 上架，Android 版即将登陆 Google Play；在此之前，Luvallplay 可以在手机浏览器里使用。",
+      "What you can use on Luvallplay today, what is in early use at the first club, and what is still coming. The Luvallplay app is on the App Store for iPhone and on Google Play for Android.",
+      "Những gì bạn dùng được trên Luvallplay hôm nay, những gì đang dùng thử tại câu lạc bộ đầu tiên và những gì sắp có. Ứng dụng Luvallplay đã có trên App Store cho iPhone và trên Google Play cho Android.",
+      "今天你能用的功能、第一家俱乐部正在早期使用的功能，以及还在路上的功能。Luvallplay App 已在 App Store 上架 iPhone 版，也已在 Google Play 上架 Android 版。",
     ),
     l(
       "What is available on Luvallplay today, what is in early use, and what is coming soon, kept current as features ship.",
@@ -769,13 +769,13 @@ export const pages: Page[] = [
   ),
   page(
     "get-the-app",
-    l("Get the Luvallplay app for iPhone", "Tải ứng dụng Luvallplay cho iPhone", "下载 iPhone 版 Luvallplay App"),
+    l("Get the Luvallplay app", "Tải ứng dụng Luvallplay", "下载 Luvallplay App"),
     l(
-      "Luvallplay is on the App Store for iPhone. Download it free, sign in with your email or Apple, and book your club’s next session. The Android app is coming soon: leave your email and we’ll tell you the day it’s out.",
-      "Luvallplay đã có trên App Store cho iPhone. Tải miễn phí, đăng nhập bằng email hoặc Apple và giữ chỗ buổi chơi tới của câu lạc bộ. Ứng dụng Android sắp ra mắt: để lại email, chúng tôi sẽ báo ngay ngày phát hành.",
-      "Luvallplay 已在 App Store 上架 iPhone 版。免费下载，用邮箱或 Apple 登录，预订你俱乐部的下一场。Android 版即将推出：留下邮箱，上线当天我们就告诉你。",
+      "Luvallplay is on the App Store for iPhone and on Google Play for Android. Download it free, sign in, and book your club’s next session.",
+      "Luvallplay đã có trên App Store cho iPhone và trên Google Play cho Android. Tải miễn phí, đăng nhập và giữ chỗ buổi chơi tới của câu lạc bộ.",
+      "Luvallplay 已在 App Store 上架 iPhone 版，也已在 Google Play 上架 Android 版。免费下载，登录后即可预订你俱乐部的下一场。",
     ),
-    l("Download the Luvallplay iPhone app from the App Store. Android is coming soon: be told the day it reaches Google Play.", "Tải ứng dụng Luvallplay cho iPhone trên App Store. Android sắp ra mắt: nhận tin khi có trên Google Play.", "在 App Store 下载 Luvallplay iPhone 版。Android 版即将推出：上架 Google Play 当天会通知你。"),
+    l("Download the Luvallplay app: iPhone on the App Store, Android on Google Play.", "Tải ứng dụng Luvallplay: iPhone trên App Store, Android trên Google Play.", "下载 Luvallplay App：iPhone 版在 App Store，Android 版在 Google Play。"),
     [],
   ),
 ];

@@ -1,5 +1,5 @@
 // Where the site lives, its routes, and where each call to action leads.
-import { appStoreUrl } from "./store.ts";
+import { appStoreUrl, playStoreUrl } from "./store.ts";
 import type { Kind } from "./forms-shared.ts";
 import type { Availability, AvailabilityItem, Lang, SiteSettings } from "./types";
 
@@ -138,12 +138,13 @@ export function ctaTarget(kind: CtaKind, lang: Lang, s: SiteSettings): CtaTarget
     case "startClub":
       return live && s.wizardUrl ? external(s.wizardUrl) : internal("/waitlist");
     case "getApp":
-      return internal("/get-the-app", !(appStoreUrl(s) || (live && s.playStoreUrl)));
+      return internal("/get-the-app", !(appStoreUrl(s) || playStoreUrl(s)));
     case "appStore":
       // The App Store is live: its link works whatever the launch mode (that mode governs the club wizard).
       return appStoreUrl(s) ? external(appStoreUrl(s) as string) : internal("/get-the-app", true);
     case "playStore":
-      return live && s.playStoreUrl ? external(s.playStoreUrl) : internal("/get-the-app", true);
+      // Google Play is live too: its link works whatever the launch mode.
+      return playStoreUrl(s) ? external(playStoreUrl(s) as string) : internal("/get-the-app", true);
     case "walkthrough":
       return s.bookingUrl ? external(s.bookingUrl) : internal("/walkthrough");
   }

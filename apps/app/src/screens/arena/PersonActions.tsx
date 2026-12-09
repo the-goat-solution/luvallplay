@@ -4,7 +4,8 @@
 //     against one) and a short confirmation (you vs them, the format, what's at stake) before it is sent.
 //     Doubles challenges stay where they are: a pair puts itself up on the Arena's board.
 //   "Team up": asks them to be your doubles partner; they accept or decline (it waits a day).
-// What is already waiting between you shows instead of a button, with its answer or "take it back" right
+// The two buttons sit side by side with one "i" beside them that says what each does (a sheet on a short screen keeps
+// its room for the card). What is already waiting between you shows instead of a button, with its answer or "take it back" right
 // there: a challenge or request you sent, or one they sent you. Nothing shows on your own profile, for
 // someone not in this club's Arena, or for someone you can't reach (blocked or suspended: the server says).
 import { useId, useState } from "react";
@@ -14,6 +15,7 @@ import { useArena, useArenaPerson, usePersonAction, type ArenaPerson } from "./d
 import { useArenaT, type ArenaKey } from "./words.ts";
 import "../../styles/arena-person.css";
 import { Picture } from "../../components/Picture.tsx";
+import { InfoTip } from "../../components/InfoTip.tsx";
 
 const initialsOf = (name: string) =>
   name
@@ -54,6 +56,8 @@ export function PersonActions({ who, name, avatarUrl = null }: { who: string; na
   const singles = p.singles;
   const singlesBlock = blockText(p.singlesBlocker);
   const pairBlock = p.pairBlocker === "already_asked" ? null : blockText(p.pairBlocker);
+  const singlesButton = !singles && !confirming;
+  const teamButton = !confirming && !p.partner && !p.pairAsk;
 
   return (
     <div className="person-arena stack-tight">
@@ -119,15 +123,7 @@ export function PersonActions({ who, name, avatarUrl = null }: { who: string; na
             <button type="button" className="button button-quiet" onClick={() => setConfirming(false)}>{t("singles_back")}</button>
           </div>
         </section>
-      ) : (
-        <div className="stack-tight">
-          <button type="button" className="button button-accent person-arena-main" disabled={!!p.singlesBlocker} onClick={() => { setSaid(null); setConfirming(true); }}>
-            <Icon name="oneVsOne" size={20} />
-            {t("singles_btn")}
-          </button>
-          <p className="muted small">{singlesBlock ?? t("singles_help", { name })}</p>
-        </div>
-      )}
+      ) : null}
 
       {/* Team up: you're partners, a request is waiting either way, or the button. */}
       {!confirming &&
@@ -147,15 +143,36 @@ export function PersonActions({ who, name, avatarUrl = null }: { who: string; na
               <button type="button" className="button button-quiet" disabled={act.isPending} onClick={() => run({ action: "pair_respond", accept: false, from: who })}>{t("decline")}</button>
             </div>
           </div>
-        ) : (
-          <div className="stack-tight">
-            <button type="button" className="button" disabled={!!p.pairBlocker || act.isPending} onClick={() => run({ action: "pair_ask", to: who }, t("team_sent", { name }))}>
-              <Icon name="userPlus" size={20} />
-              {t("team_btn_profile")}
-            </button>
-            <p className="muted small">{pairBlock ?? (me?.pair ? `${t("team_help", { name })} ${t("team_replaces")}` : t("team_help", { name }))}</p>
+        ) : null)}
+
+      {/* The buttons side by side, so a short screen keeps room for the card above them; what each does is behind the
+          "i" (a reason one can't be used now stays in view under them). */}
+      {(singlesButton || teamButton) && (
+        <div className="stack-tight">
+          <div className="person-arena-row">
+            <div className="person-arena-buttons">
+              {singlesButton && (
+                <button type="button" className="button button-accent person-arena-main" disabled={!!p.singlesBlocker} onClick={() => { setSaid(null); setConfirming(true); }}>
+                  <Icon name="oneVsOne" size={20} />
+                  {t("singles_btn")}
+                </button>
+              )}
+              {teamButton && (
+                <button type="button" className="button" disabled={!!p.pairBlocker || act.isPending} onClick={() => run({ action: "pair_ask", to: who }, t("team_sent", { name }))}>
+                  <Icon name="userPlus" size={20} />
+                  {t("team_btn_profile")}
+                </button>
+              )}
+            </div>
+            <InfoTip label={t("person_info")}>
+              {singlesButton && <span className="person-tip-line">{t("singles_help", { name })}</span>}
+              {teamButton && <span className="person-tip-line">{me?.pair ? `${t("team_help", { name })} ${t("team_replaces")}` : t("team_help", { name })}</span>}
+            </InfoTip>
           </div>
-        ))}
+          {singlesButton && singlesBlock && <p className="muted small">{singlesBlock}</p>}
+          {teamButton && pairBlock && <p className="muted small">{pairBlock}</p>}
+        </div>
+      )}
 
       <div aria-live="polite">{said && <p className={`notice${said.ok ? "" : " notice-error"}`} role={said.ok ? "status" : "alert"}>{said.text}</p>}</div>
     </div>

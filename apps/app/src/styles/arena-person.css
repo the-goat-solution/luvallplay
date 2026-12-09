@@ -1,10 +1,20 @@
 /* The Arena's buttons on another player's profile and rank card (screens/arena/PersonActions.tsx): a singles (1v1)
    challenge with its short confirmation, and Team up. Loaded with that component only. Tokens only. */
 
-.person-arena { width: 100%; min-width: 0; }
+.person-arena { width: 100%; min-width: 0; container: person-arena / inline-size; }
 .person-arena .button { gap: 0.5rem; }
-/* The main action fills the width on a phone, so it can't be mistaken for a quiet link. */
-.person-arena-main { width: 100%; justify-content: center; }
+/* Challenge and Team up side by side, then the "i" with what each does. Each column is as wide as its label wants and
+   they share what's left, so a label wraps (between words, never inside one) only when the row is short of room. A
+   narrow row drops the icons; one narrow for its text size (very large text) puts Team up under Challenge. */
+.person-arena-row { display: flex; align-items: center; gap: 0.5rem; }
+.person-arena-buttons { flex: 1 1 0; min-width: 0; display: grid; grid-auto-flow: column; gap: 0.5rem; }
+.person-arena-buttons > .button { padding-inline: 0.75rem; text-align: center; line-height: 1.15; overflow-wrap: normal; }
+.person-arena-buttons > .button > .icon { flex: none; }
+.person-arena-row > .info-tip { flex: none; margin-inline: 0.25rem; }
+@container person-arena (max-width: 20rem) { .person-arena-buttons > .button > .icon { display: none; } .person-arena-buttons > .button { padding-inline: 0.5rem; } }
+@container person-arena (max-width: 16em) { .person-arena-buttons { grid-auto-flow: row; } }
+.person-tip-line { display: block; }
+.person-tip-line + .person-tip-line { margin-top: 0.5rem; }
 .person-arena p { margin: 0; }
 
 /* Something waiting between you two: the line, then its answer. */

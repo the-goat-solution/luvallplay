@@ -160,13 +160,16 @@ span.social-name:hover { text-decoration: none; }
 .social-join-foot::after { content: ""; position: absolute; inset: calc(100% + 1px) -0.5rem auto; height: 2.5rem; background: var(--surface); pointer-events: none; }
 /* The Duo's side layout scrolls the shell itself, which keeps no bottom room: the bar stays clear of the home indicator. */
 .shell[data-nav="side"] .social-join { --join-gap: max(0.5rem, env(safe-area-inset-bottom, 0px)); }
+/* A short screen (a phone on its side): the bar would cover half of what can be seen, so it stays at the form's end. */
+@media (max-height: 28rem) { .social-join-foot { position: relative; bottom: auto; } .social-join-foot::after { display: none; } }
 .social-join-foot p { margin: 0; }
 .social-join-foot .button { width: 100%; }
 
 /* The "···" menu. */
 .overflow-menu { position: relative; flex: none; }
+/* Fixed, placed by lib/popup-place.ts: under or over its button, never clipped by a scrolling box or under a foot. */
 .overflow-menu-list {
-  position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 20; min-width: 12rem; margin: 0; padding: 0.25rem;
+  position: fixed; z-index: 40; min-width: 12rem; max-width: calc(100vw - 1rem); overflow-y: auto; margin: 0; padding: 0.25rem;
   list-style: none; background: var(--surface-raised); border: 1px solid var(--card-border); border-radius: var(--radius-md); box-shadow: var(--shadow-2);
 }
 .overflow-menu-item {

@@ -1798,10 +1798,10 @@ describe("APP · the Arena", () => {
         await coraRow.getByRole("button").click();
         const card = page.getByRole("dialog");
         await card.locator("svg[role=img]").first().waitFor();
-        await card.getByRole("button", { name: "Challenge to a singles game (1v1)" }).click();
+        await card.getByRole("button", { name: "Challenge 1v1" }).click();
         await card.getByRole("heading", { name: "Send a singles challenge?" }).waitFor();
         await card.getByRole("button", { name: "Back" }).click();
-        await card.getByRole("button", { name: "Challenge to a singles game (1v1)" }).waitFor();
+        await card.getByRole("button", { name: "Challenge 1v1" }).waitFor();
       }
       assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
@@ -1931,7 +1931,7 @@ describe("APP · the Leaderboard", () => {
         const card = page.getByRole("dialog", { name: other.name });
         await card.getByText("Recent form").waitFor();
         // Singles from here (doubles stay on the Arena's board): a confirmation first, and Back sends nothing.
-        const singles = card.getByRole("button", { name: "Challenge to a singles game (1v1)" });
+        const singles = card.getByRole("button", { name: "Challenge 1v1" });
         await singles.waitFor();
         if (await singles.isEnabled()) {
           await singles.click();

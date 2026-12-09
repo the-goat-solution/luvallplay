@@ -32,7 +32,9 @@ export const ARENA_COPY = {
     // Singles (1v1) and team-up requests, from a player's profile or rank card.
     singles_tag: "Singles · 1v1",
     doubles_tag: "Doubles · 2v2",
-    singles_btn: "Challenge to a singles game (1v1)",
+    singles_btn: "Challenge 1v1",
+    // The "i" beside Challenge and Team up (PersonActions.tsx): what each does is in its note.
+    person_info: "What Challenge and Team up do",
     singles_help: "Just you against {name}: one game to 21. Doubles challenges are played with your partner from the Arena.",
     singles_confirm_title: "Send a singles challenge?",
     singles_you: "You",
@@ -114,7 +116,8 @@ export const ARENA_COPY = {
     ranks_sub: "Hạng tính theo tổng {pointsName}. {alphaName} và {silverName} dành cho bốn người dẫn đầu trong 90 ngày.",
     singles_tag: "Đơn · 1v1",
     doubles_tag: "Đôi · 2v2",
-    singles_btn: "Thách đấu đơn (1v1)",
+    singles_btn: "Thách đấu 1v1",
+    person_info: "Thách đấu và Ghép cặp là gì",
     singles_help: "Chỉ bạn với {name}: một ván đến 21. Thách đấu đôi chơi cùng đồng đội trong Đấu Trường.",
     singles_confirm_title: "Gửi thách đấu đơn?",
     singles_you: "Bạn",

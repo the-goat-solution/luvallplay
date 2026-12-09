@@ -1,25 +1,42 @@
 // The "···" menu on a post, a comment, a profile (and, later, a Marketplace
 // listing): a button that opens a short list of actions. Report and Block
-// for other people's things, Delete for your own. Opens under its button;
-// Escape, a tap outside or choosing an item closes it, and focus goes back
+// for other people's things, Delete for your own. Opens under its button,
+// or over it when there's no room below (a sheet's foot, the tab bar, the
+// screen's edge: lib/popup-place.ts), never cut off by a scrolling box. Escape, a tap outside or choosing an item closes it, and focus goes back
 // to the button. Arrow keys move between the items.
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { placePopup } from "../lib/popup-place.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 import "../styles/social.css";
 
 export type MenuItem = { label: string; onSelect: () => void; danger?: boolean };
 
-/** `icon`, `className` and `buttonClass` dress the same menu for another place (the pencil on Me's picture, screens/me/AvatarEdit.tsx); `busy` marks the button while an item's work is going. */
-export function OverflowMenu({ label, items, icon = "more", className, buttonClass, busy }: { label: string; items: readonly MenuItem[]; icon?: IconName; className?: string; buttonClass?: string; busy?: boolean }) {
+/** `icon`, `className` and `buttonClass` dress the same menu for another place (the pencil on Me's picture, screens/me/AvatarEdit.tsx); `busy` marks the button while an item's work is going; `align` "start" lines the menu up with the button's left edge instead of its right. */
+export function OverflowMenu({ label, items, icon = "more", className, buttonClass, busy, align = "end" }: { label: string; items: readonly MenuItem[]; icon?: IconName; className?: string; buttonClass?: string; busy?: boolean; align?: "start" | "end" }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
+  // Placed before it is painted, and again when the window or a box around it moves.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => button.current && list.current && placePopup(button.current, list.current, align);
+    place();
+    window.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("resize", place);
+    document.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
+      document.removeEventListener("scroll", place, true);
+    };
+  }, [open, align]);
+
   useEffect(() => {
     if (!open) return;
-    list.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    list.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
     const outside = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -51,8 +68,9 @@ export function OverflowMenu({ label, items, icon = "more", className, buttonCla
       <button ref={button} type="button" className={buttonClass ? `icon-button ${buttonClass}` : "icon-button"} aria-busy={busy || undefined} aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((o) => !o)}>
         <Icon name={icon} size={20} />
       </button>
+      {/* A popover (the top layer, where the browser has it): no card's stacking or scrolling box can paint over it or cut it off. */}
       {open && (
-        <ul ref={list} id={id} className="overflow-menu-list" role="menu" aria-label={label} onKeyDown={onKey}>
+        <ul ref={list} id={id} className="overflow-menu-list" role="menu" aria-label={label} onKeyDown={onKey} popover="manual">
           {items.map((item) => (
             <li key={item.label} role="none">
               <button

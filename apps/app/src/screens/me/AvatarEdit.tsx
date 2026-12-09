@@ -42,7 +42,7 @@ export function AvatarEdit({ url, initials, onNote }: { url: string | null; init
   return (
     <div className="avatar-edit" data-busy={busy || undefined}>
       <Picture as="div" className="avatar avatar-large" src={url} initials={initials} />
-      <OverflowMenu label={t("av_edit")} items={items} icon="pencil" className="avatar-edit-menu" buttonClass="avatar-edit-button" busy={busy} />
+      <OverflowMenu label={t("av_edit")} items={items} icon="pencil" className="avatar-edit-menu" buttonClass="avatar-edit-button" busy={busy} align="start" />
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="visually-hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => void choose(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
     </div>
   );

@@ -52,7 +52,11 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
         <LazyShareRank id={id} onClose={() => setSharing(false)} />
       ) : (
         <>
-          <button type="button" className="icon-button pc-close" onClick={onClose}><Icon name="close" size={20} label={t("card_close")} /></button>
+          {/* The card's head: its "···" (report their photo, block) and the close, where the body never scrolls under them. */}
+          <div className="pc-head">
+            {c && !c.isMe && <CardMore card={c} onAsk={safety.ask} />}
+            <button type="button" className="icon-button pc-close" onClick={onClose}><Icon name="close" size={20} label={t("card_close")} /></button>
+          </div>
           <div className="pc-body">
             {card.isError ? (
               <p>{(card.error as { status?: number }).status === 404 ? t("card_hidden") : t("err_generic")}</p>
@@ -89,7 +93,6 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
                   <p className="muted">{t("card_partner")}</p>
                 ) : null}
                 {error && <p className="notice notice-error" role="alert">{error}</p>}
-                <CardMore card={c} onAsk={safety.ask} />
                 {safety.element}
               </>
             )}
@@ -113,7 +116,7 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
                 )}
               </>
             ) : null}
-            <button type="button" className="button button-quiet" onClick={onClose}>{t("card_close")}</button>
+            <button type="button" className="button button-quiet pc-foot-close" onClick={onClose}>{t("card_close")}</button>
           </div>
         </>
       )}

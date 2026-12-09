@@ -2,7 +2,7 @@
 
 Bundle id `com.luvallplay.app` · Team `75XLUPLLJ9` · Primary category **Sports**, secondary **Social Networking** · Age rating **18+**, the adult tier (see [`docs/plans/store/age-rating.md`](../plans/store/age-rating.md)).
 
-The **Store listing** workflow sends each block to App Store Connect (`docs/store/README.md`); the App Review contact and sign-in are typed there by the owner. `apps/native/tests/store-listing.test.ts` checks every limit; the limit in each heading is Apple's. The text describes only what the 2.1.2 build does: Social is on for the pilot club only, so the description speaks of Community where the club has it. Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned. Find a club lists only clubs that chose to be listed, and its map and closest-first order need a club's position (`theme.directory`).
+The **Store listing** workflow sends each block to App Store Connect (`docs/store/README.md`); the App Review contact and sign-in are typed there by the owner. `apps/native/tests/store-listing.test.ts` checks every limit; the limit in each heading is Apple's. The text describes only what the 2.1.3 build does: Social is on for the pilot club only, so the description speaks of Community where the club has it. Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned. Find a club lists only clubs that chose to be listed, and its map and closest-first order need a club's position (`theme.directory`).
 
 ## Name (max 30)
 ```
@@ -72,23 +72,15 @@ badminton,sports,booking,membership,leaderboard,match,tracker,court,players,doub
 
 ## What's new in this version (max 4000)
 ```
-Luvallplay 2.1.2
+Luvallplay 2.1.3
 
 COMMUNITY
-• Up to six photos per post
-• Link previews in posts
-• Five reactions beyond kudos, and a list of who gave kudos
+• Tag people in posts and comments, and see who is tagged
+• People's profile pictures show everywhere, not just their initials
 
 PLAY
-• Challenge someone to singles from their profile, or ask them to team up
-• Change plan or cancel your membership in the app
-
-YOU
-• Sign in with your phone number
-• How you play: pick Left, Right, Front, Back or Any
-• Achievements earn bonus points
-• Simplified Chinese in Settings
-• Report a problem from Settings
+• Photos in the Arena
+• Fixed: the Later and Let's go buttons on the Versus screen can be tapped again
 ```
 
 ## URLs
@@ -113,7 +105,7 @@ Privacy URL:   https://luvallplay.com/en/privacy
 
 ## App Review notes (max 4000)
 ```
-Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.1.2: Community photos and reactions, problem reports, phone sign-in, singles challenges, cash membership payments, Chinese.
+Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.1.3: tagging in Community, profile pictures, photos in the Arena, a Versus screen fix.
 
 SIGNING IN
 The User name above is the review email address and the Password is a 6-digit sign-in code that works only for that address. On the sign-in screen enter the email address, tap the button to get a code, and type that code (no email is sent to the review address). Sign in with Apple is offered too; a new account made that way belongs to no club yet, so please use the review address to see the app in full.

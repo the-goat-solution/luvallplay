@@ -70,23 +70,15 @@ cầu lông,câu lạc bộ,thể thao,đặt sân,thành viên,bảng xếp h�
 
 ## Có gì mới (tối đa 4000)
 ```
-Luvallplay 2.1.2
+Luvallplay 2.1.3
 
 CỘNG ĐỒNG
-• Tối đa sáu ảnh mỗi bài
-• Xem trước liên kết trong bài viết
-• Năm loại phản ứng ngoài kudos, và danh sách người đã gửi kudos
+• Gắn thẻ người khác trong bài viết và bình luận, và xem ai được gắn thẻ
+• Ảnh đại diện của mọi người hiện ở khắp nơi, không chỉ chữ cái đầu
 
 CHƠI
-• Thách đấu đơn từ hồ sơ của một người, hoặc mời họ ghép đôi
-• Đổi gói hoặc hủy thành viên ngay trong ứng dụng
-
-BẠN
-• Đăng nhập bằng số điện thoại
-• Cách chơi: chọn Trái, Phải, Trước, Sau hoặc Bất kỳ
-• Thành tích được cộng điểm thưởng
-• Tiếng Trung giản thể trong Cài đặt
-• Báo cáo sự cố trong Cài đặt
+• Ảnh trong Đấu trường
+• Đã sửa: nút Để sau và Bắt đầu trên màn hình Đối đầu bấm được trở lại
 ```
 
 ## URL

@@ -265,18 +265,25 @@ export function tagErrorKey(code: string | undefined): SocialTagsKey | null {
 /** A name being typed after an "@": where the "@" is, and the letters after it. */
 export type Mention = { start: number; query: string };
 const MENTION_MAX = 30;
+const MENTION_WORDS = 3;
+const MENTION_END = /[!?,;:()"“”]/;
 
 /**
  * The "@name" the caret is in, or null. The "@" must begin the words or follow a space or a new line (so an email
  * address isn't one), and the letters after it stay on one line and within a name's length. A bare "@" counts (its
  * `query` is ""): the picker opens at once, as on Facebook, and asks for a name.
  */
-export function activeMention(text: string, caret: number): Mention | null {
+export function activeMention(text: string, caret: number, tagged: readonly number[] = []): Mention | null {
   const before = text.slice(0, caret);
   const at = before.lastIndexOf("@");
   if (at < 0 || (at > 0 && !/\s/.test(before[at - 1] ?? ""))) return null;
+  // A name already picked is finished: whatever is typed after it is words, not more of the name to search.
+  if (tagged.includes(at)) return null;
   const query = before.slice(at + 1);
   if (query.length > MENTION_MAX || /[\n@{}]/.test(query) || query.startsWith(" ")) return null;
+  // The name is over once the typing reads like a sentence: punctuation that no name has, or more words than a name
+  // ("Mary Jane S." is three), so the list never lingers over the words that follow.
+  if (MENTION_END.test(query) || query.trim().split(/\s+/).length > MENTION_WORDS) return null;
   return { start: at, query };
 }
 

@@ -167,6 +167,8 @@ test("replay: the crown starts with Wooden+ pairs, transfers with a bounty, and 
   assert.equal(crownStillHeld(crown, "2027-01-10", new Map())?.pairId, 30);
   assert.equal(crownStillHeld(crown, "2027-01-30", new Map()), null, "idle for more than 14 days");
   assert.equal(crownStillHeld(crown, "2027-01-05", new Map([[30, "2027-01-04"]])), null, "the pair split");
+  assert.equal(crownStillHeld(crown, "2027-01-03", new Map([[30, "2027-01-03"]]))?.pairId, 30, "ending the pair the day it won does not take the crown back");
+  assert.equal(replayChallenges(games, wp, new Map([[30, "2027-01-03"]])).crown?.pairId, 30);
 });
 
 test("achievements from history", () => {

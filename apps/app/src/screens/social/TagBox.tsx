@@ -59,7 +59,7 @@ export default function TagBox({ value, onChange, picks, onPicks, scope, id, inp
   }, [spans, picks, onPicks]);
 
   const full = picks.length >= MAX_TAGS;
-  const mention = useMemo(() => activeMention(value, caret), [value, caret]);
+  const mention = useMemo(() => activeMention(value, caret, spans.map((sp) => sp.start)), [value, caret, spans]);
   const open = !!mention && dismissed !== mention.start;
   const asking = open && !full && mention?.query === "";
 
@@ -82,7 +82,9 @@ export default function TagBox({ value, onChange, picks, onPicks, scope, id, inp
   // Someone already picked isn't offered again.
   const people = (search.data ?? []).filter((p) => !picks.some((k) => k.publicId === p.publicId));
   const shown = open && !full && !!query && search.isSuccess;
-  const panel = asking || shown || (open && full);
+  // No one found for a name with a second word in it: the person has gone back to writing, so the panel steps aside.
+  const nobody = shown && people.length === 0 && /\s\S/.test(query);
+  const panel = asking || (shown && !nobody) || (open && full);
 
   // Room: below the box when there is some (the keyboard covers the window's lower part), else above it.
   useLayoutEffect(() => {
@@ -255,7 +257,7 @@ export default function TagBox({ value, onChange, picks, onPicks, scope, id, inp
             </li>
           ))}
         </ul>
-        {shown && people.length === 0 && <p className="tag-start tag-none">{tt("picker_none")}</p>}
+        {shown && people.length === 0 && !/\s\S/.test(query) && <p className="tag-start tag-none">{tt("picker_none")}</p>}
       </div>
       <span className="visually-hidden" role="status" aria-live="polite">{said}</span>
     </div>

@@ -152,7 +152,7 @@ Journeys APP71–APP75 (`apps/app/tests/e2e/app.mjs`) walk each of these on the 
 
 - **The rules after joining.** Done since the follow-ups: My listings links to the rules (`/market/rules`). Check the link on the 1.1 build.
 - **A club with the Marketplace and not the club feed** now has "Blocked people" in My profile; "Report a safety concern" is still shown with Social only. Three Wolves will have both, so the review isn't affected; a club with the Marketplace alone would be. **For the app (lane S)** before such a club goes live.
-- **The response time is a published promise.** 24 hours is the plan's number; the named moderator is the owner's decision at gate Z. Don't paste it until someone is on the rota.
+- **The response time is a published promise.** 24 hours is the plan's number. **Done:** the owner, Timba, is the Marketplace's named moderator (owner decision, 9 Dec 2026); their sign-in email must be in `PLATFORM_MODERATOR_EMAILS`.
 - **The Marketplace rules** were written in Task 7a, when none existed; **the owner and counsel read them** before the first submission with the Marketplace.
 - **The Vietnamese** of the screens and the rules is a first draft; a Vietnamese speaker checks it first.
 - **The website's terms** gained a Marketplace paragraph beside the club feed's (30 Nov 2026); the apps' own terms and privacy policy, when written, must say the same.

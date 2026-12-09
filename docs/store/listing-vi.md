@@ -58,17 +58,12 @@ Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc b�
 Dành cho người từ 18 tuổi trở lên. Câu hỏi hoặc lo ngại về an toàn: hello@luvallplay.com và safety@luvallplay.com.
 ```
 
-## Ghi chú phát hành (bản 2.1.2; tối đa 500)
+## Ghi chú phát hành (bản 2.1.3; tối đa 500)
 ```
-Luvallplay 2.1.2:
-• Cộng đồng: tối đa sáu ảnh mỗi bài, xem trước liên kết, năm loại phản ứng và danh sách kudos
-• Báo cáo sự cố trong Cài đặt
-• Đăng nhập bằng số điện thoại
-• Thách đấu đơn, hoặc mời người khác ghép đôi
-• Đổi gói hoặc hủy thành viên ngay trong ứng dụng
-• Thành tích được cộng điểm thưởng
-• Cách chơi: chọn Trái, Phải, Trước, Sau hoặc Bất kỳ
-• Tiếng Trung giản thể trong Cài đặt
+Luvallplay 2.1.3:
+• Từ người chơi: mua bán đồ thể thao đã qua sử dụng với người lớn trong câu lạc bộ, trên Trang chủ nơi câu lạc bộ có tính năng này
+• Không thanh toán trong ứng dụng: người mua và người bán tự thỏa thuận việc trả tiền và nhận đồ
+• Báo cáo và chặn trên mọi tin rao, câu hỏi và câu trả lời
 ```
 Luvallplay 2.1.2:
 • Danh sách kudos, và báo cáo sự cố trong Cài đặt

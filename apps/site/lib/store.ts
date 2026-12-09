@@ -39,6 +39,16 @@ export function appStoreId(settings: Pick<SiteSettings, "appStoreUrl">, env: Env
 }
 
 /**
+ * Google's official "Get it on Google Play" artwork (public/badges/), one file
+ * per language, exactly as Google supplies it (black, with its own colours).
+ * Google supplies no light version, so on a dark ground the page adds a thin
+ * light outline around the unaltered badge (.store-badge-play in globals.css).
+ */
+export function playStoreBadge(lang: "en" | "vi" | "zh"): { src: string; width: number; height: number } {
+  return { src: `/badges/google-play-${lang}.svg`, width: 239, height: 71 };
+}
+
+/**
  * Apple's official "Download on the App Store" artwork (public/badges/), one
  * file per language and per colour, exactly as Apple supplies it. Apple allows
  * only its black or white version, unaltered, so the brand fit is picking the

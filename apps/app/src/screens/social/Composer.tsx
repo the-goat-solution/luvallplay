@@ -254,7 +254,9 @@ export function Composer({ me, inputRef, startClub, lockClub = false, onClose }:
   return (
     <form className="card stack social-composer" onSubmit={(e) => void submit(e)}>
       {onClose && (
-        <button type="button" className="icon-button social-composer-close" aria-label={app("close")} onClick={onClose}>×</button>
+        <button type="button" className="icon-button social-composer-close" aria-label={app("close")} onClick={onClose}>
+          <Icon name="close" size={20} />
+        </button>
       )}
       <label className="field">
         <span>{t("compose_label")}</span>

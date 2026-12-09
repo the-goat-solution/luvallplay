@@ -46,7 +46,9 @@ import path from "node:path";
 // script, putting it 0.004 KB over. No code on the first screen grew.
 // js: 162.8 (was 162.7; owner decision 9 Dec 2026) for the store version gate (lib/modules.ts: the Marketplace only
 // from store version 2.1.3; about 0.1 KB after moving the version read to a chunk of its own), main being at the limit.
-const BUDGET_KB = { js: 162.8, css: 17.7, fonts: 150 };
+// js: 162.9 (was 162.8; owner decision 9 Dec 2026) for the rank badges' dark-page fix (rank-art.ts: the detail on a badge's
+// light fills keeps the navy ink, about 0.1 KB of drawing code, which is on the first screen), main being at the limit.
+const BUDGET_KB = { js: 162.9, css: 17.7, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

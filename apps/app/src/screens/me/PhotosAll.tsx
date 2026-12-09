@@ -77,7 +77,7 @@ export default function PhotosAllScreen() {
                           disabled={remove.isPending && remove.variables === ph.id}
                           onClick={() => window.confirm(t("ph_delete_confirm")) && remove.mutate(ph.id)}
                         >
-                          ×
+                          <Icon name="close" size={18} />
                         </button>
                       </>
                     )}

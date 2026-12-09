@@ -13,6 +13,7 @@
   border: 1.5px solid var(--control-border); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--ink);
   font: inherit; font-size: max(1rem, 16px); transition: border-color var(--ease), box-shadow var(--ease);
 }
+.market-search .button { flex: none; white-space: nowrap; }
 .market-search input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 30%, transparent); }
 
 /* The filters: one row of chips each, scrolling sideways (as Home's club filter). */

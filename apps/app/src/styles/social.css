@@ -12,6 +12,8 @@
 
 .social-avatar {
   display: inline-grid; place-items: center; flex: none;
+  /* The one cell is the circle itself, so a tall or wide picture is cropped to it and never stretches it into an oval. */
+  grid-template: 100% / 100%; overflow: hidden;
   width: 2.75rem; height: 2.75rem; border-radius: 50%;
   background: var(--primary-soft); color: var(--primary-ink);
   font-weight: 700; font-size: var(--text-sm); letter-spacing: 0.02em;

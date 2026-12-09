@@ -22,6 +22,13 @@ const C = {
   bronzeLight: "#e2ae60",
 };
 const INK = "currentColor";
+/**
+ * Detail drawn on the badges' fixed light fills (cream frames, medallions)
+ * keeps the navy ink whatever the page colour is: with currentColor it turned
+ * cream on a dark page and vanished into the cream fill. Only the outer outline
+ * of a badge follows currentColor.
+ */
+const onLight = (inner: string) => `<g color="${C.navy}">${inner}</g>`;
 
 type Mat = { a: string; b: string };
 const M: Record<string, Mat> = {
@@ -56,7 +63,7 @@ function frame(league: League, large: boolean): string {
   let s = `<path d="${f.d}" fill="${f.fill}" stroke="${INK}" stroke-width="${large ? 2.2 : 3.6}" stroke-linejoin="round"/>`;
   if (league === 4)
     s += `<path d="${f.d}" fill="none" stroke="${C.bronze}" stroke-width="${large ? 1 : 1.6}" stroke-linejoin="round" transform="translate(32 32) scale(.86) translate(-32 -32)"/>`;
-  if (f.facets && large) s += `<path d="${f.facets}" fill="none" stroke="${INK}" stroke-width="1" opacity=".35" stroke-linejoin="round"/>`;
+  if (f.facets && large) s += `<path d="${f.facets}" fill="none" stroke="${C.navy}" stroke-width="1" opacity=".35" stroke-linejoin="round"/>`;
   return s;
 }
 
@@ -275,7 +282,7 @@ export function rankArt(index: number, size: ArtSize, id: string, set: ArtSet = 
   const large = size === "lg";
   const plain = set === "luvallplay";
   let s = frame(r.league, large);
-  s += `<g transform="${INSET[r.league]}">${(plain ? GENERIC_ITEM : ITEM_ART)[r.item](large, id)}</g>`;
+  s += `<g transform="${INSET[r.league]}" color="${C.navy}">${(plain ? GENERIC_ITEM : ITEM_ART)[r.item](large, id)}</g>`;
   if (r.league === 4) s += ribbon(large);
   // League 1 has no kit; show the step with pips there.
   if (r.league === 1 && large) {
@@ -283,7 +290,7 @@ export function rankArt(index: number, size: ArtSize, id: string, set: ArtSet = 
     const x0 = 32 - ((r.steps - 1) * gap) / 2;
     for (let i = 0; i < r.steps; i++) {
       const on = i < r.step;
-      s += `<circle cx="${x0 + i * gap}" cy="53" r="1.6" fill="${on ? C.bronze : "none"}" stroke="${on ? C.bronze : INK}" stroke-width=".8" ${on ? "" : 'opacity=".35"'}/>`;
+      s += `<circle cx="${x0 + i * gap}" cy="53" r="1.6" fill="${on ? C.bronze : "none"}" stroke="${on ? C.bronze : C.navy}" stroke-width=".8" ${on ? "" : 'opacity=".35"'}/>`;
     }
   }
   s += kitBadges(r.kit, r.league, large);
@@ -322,7 +329,7 @@ export function seatArt(seat: "alpha" | "silver", size: ArtSize, id: string, set
 
 // ── Crowns, bonuses, achievements ─────────────────────────────────────
 const medal = (inner: string, ring: string, large: boolean, fill: string = C.cream) =>
-  `<circle cx="32" cy="32" r="27" fill="${fill}" stroke="${INK}" stroke-width="${large ? 2.2 : 3.6}"/><circle cx="32" cy="32" r="22.5" fill="none" stroke="${ring}" stroke-width="${large ? 1.4 : 2}"/>${inner}`;
+  `<circle cx="32" cy="32" r="27" fill="${fill}" stroke="${INK}" stroke-width="${large ? 2.2 : 3.6}"/><circle cx="32" cy="32" r="22.5" fill="none" stroke="${ring}" stroke-width="${large ? 1.4 : 2}"/>${onLight(inner)}`;
 
 function trophy(large: boolean, id: string, laurel = false): string {
   const sw = large ? 1.8 : 3;

@@ -220,14 +220,20 @@ export function PhotoViewer({ images, start, alt, onClose, t }: { images: string
           <ZoomPane key={src} src={src} alt={alt(n)} missing={t("shop_photo_failed")} active={n === i} kick={kick} onClose={onClose} onZoomed={(z) => n === i && setZoomed(z)} />
         ))}
       </div>
-      <button type="button" className="icon-button viewer-close" onClick={onClose} aria-label={t("close")}>✕</button>
+      <button type="button" className="icon-button viewer-close" onClick={onClose} aria-label={t("close")}>
+        <Icon name="close" size={22} />
+      </button>
       <button type="button" className="icon-button viewer-zoom" onClick={() => setKick((k) => k + 1)} aria-label={t(zoomed ? "shop_zoom_out" : "shop_zoom_in")}>
         <Icon name={zoomed ? "zoomOut" : "zoomIn"} size={22} />
       </button>
       {many && (
         <>
-          <button type="button" className="icon-button viewer-nav viewer-prev" onClick={() => go(i - 1)} aria-label={t("shop_prev_photo")}>‹</button>
-          <button type="button" className="icon-button viewer-nav viewer-next" onClick={() => go(i + 1)} aria-label={t("shop_next_photo")}>›</button>
+          <button type="button" className="icon-button viewer-nav viewer-prev" onClick={() => go(i - 1)} aria-label={t("shop_prev_photo")}>
+            <Icon name="chevronLeft" size={24} />
+          </button>
+          <button type="button" className="icon-button viewer-nav viewer-next" onClick={() => go(i + 1)} aria-label={t("shop_next_photo")}>
+            <Icon name="chevronRight" size={24} />
+          </button>
           <p className="viewer-count" aria-live="polite">{i + 1} / {images.length}</p>
         </>
       )}

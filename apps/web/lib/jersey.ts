@@ -52,7 +52,7 @@ export const BANK_ACCOUNT_NUMBER = "01-0798-0949150-00";
 export const SPONSOR_NAME = "House of Barber";
 export const SPONSOR_URL = "https://houseofbarber.co.nz";
 
-// Keep in step with the supplier's size chart (public/uploads/jersey/size-chart.jpg).
+// Keep in step with the supplier's size chart (public/uploads/jersey/shirt-measurements.jpg).
 export const JERSEY_SIZES = ["S", "M", "L", "XL", "XXL"] as const;
 export type JerseySize = (typeof JERSEY_SIZES)[number];
 

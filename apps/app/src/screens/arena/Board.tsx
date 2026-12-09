@@ -375,7 +375,7 @@ export function Live({ state, t, rank, onAsk }: { state: ArenaState } & Omit<Pro
         <article key={c.id} className="card stack challenge live-card enter" style={{ "--i": i } as CSSProperties} aria-label={`${pairTitle(c.posting)} ${t("vs")} ${c.accepting ? pairTitle(c.accepting) : ""}`}>
           {/* The rally: a ball flies once along the arc between the two pairs. */}
           <svg className="live-arc" viewBox="0 0 360 80" aria-hidden="true" focusable="false">
-            <path className="live-arc-path" d="M30 66 Q 180 -14 330 66" />
+            <path className="live-arc-path" d="M30 40 Q 180 -30 330 40" />
             <circle className="live-ball" r="5" />
           </svg>
           <div className="versus">

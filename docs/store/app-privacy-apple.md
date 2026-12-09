@@ -1,8 +1,8 @@
 # App Store Connect "App Privacy": draft answers
 
-For App Store Connect → the app → **App Privacy**. Answers describe the **1.0 store build** (`com.luvallplay.app`): Social on for the pilot club, Juniors, Marketplace, Vision passes, Find a club and Connected apps hidden, Sentry crash reports added in the same release (store plan W4).
+For App Store Connect → the app → **App Privacy**. Answers describe the **store app from 2.1.3** (`com.luvallplay.app`): Social, and the Marketplace for clubs that have it switched on (Three Wolves first); Juniors, Vision passes and Connected apps hidden; Sentry crash reports since 1.0 (store plan W4). The Marketplace adds **no new data type** to what 1.0 declared, so the answers to tick are the same; only the wording below is wider, and the privacy manifest is unchanged.
 
-Written 1 Dec 2026 from [`data-map.json`](./data-map.json), which traces every field to its code. The privacy manifest (`apps/native/ios/App/App/PrivacyInfo.xcprivacy`) declares the same types, and `apps/native/tests/privacy-manifest.test.ts` keeps them in step. **Change the code, then the data map, then this sheet and the manifest.** The owner submits; whoever submits attests the answers.
+Written 1 Dec 2026 and updated for the Marketplace on 9 Dec 2026 from [`data-map.json`](./data-map.json), which traces every field to its code. The privacy manifest (`apps/native/ios/App/App/PrivacyInfo.xcprivacy`) declares the same types, and `apps/native/tests/privacy-manifest.test.ts` keeps them in step. **Change the code, then the data map, then this sheet and the manifest.** The owner submits; whoever submits attests the answers.
 
 ## Before you start
 
@@ -20,22 +20,22 @@ Every type: **Purpose: App Functionality** only (Apple's App Functionality inclu
 
 | Apple category → type | Collected | Linked | What it is in Luvallplay | Data-map rows |
 |---|---|---|---|---|
-| Contact Info → **Name** | Yes | Yes | First and last name; a display name; the Social display name | `account.name`, `social.profile`, `club.bookings` |
-| Contact Info → **Email Address** | Yes | Yes | Sign-in by code, receipts, club messages; keyed fingerprints for suspensions. With Sign in with Apple it can be Apple's relay address | `account.email`, `club.bookings` |
+| Contact Info → **Name** | Yes | Yes | First and last name; a display name; the Social display name; the Marketplace display name | `account.name`, `social.profile`, `club.bookings`, `market.membership` |
+| Contact Info → **Email Address** | Yes | Yes | Sign-in by code, receipts, club messages; keyed fingerprints for suspensions. With Sign in with Apple it can be Apple's relay address. In the Marketplace, given to the one person the user agreed a sale with, when that person presses Contact (the buyer agrees first; the seller accepts); a club's own listing gives the club's address | `account.email`, `club.bookings`, `market.contact` |
 | Contact Info → **Phone Number** | Yes | Yes | Optional: sign-in by text message, club contact, a booking's contact number | `account.phone`, `club.bookings` |
 | Financial Info → **Payment Info** | Yes | Yes | Card details typed into Stripe's payment form, which runs inside the app (Stripe.js and Elements in the WebView), with the device signals Stripe uses against fraud. They go to Stripe, never to our server; Stripe links them to the customer record we create | `club.card-details` |
 | Purchases → **Purchase History** | Yes | Yes | Memberships, session fees and shop orders (real-world services and goods, paid through Stripe) | `club.membership`, `club.bookings`, `club.shop`, `club.payment-customer` |
-| User Content → **Photos or Videos** | Yes | Yes | Profile picture, club gallery photos, photos attached to Social posts. **No video:** Vision works on the phone | `profile.photo`, `photos.gallery`, `social.post-photo` |
+| User Content → **Photos or Videos** | Yes | Yes | Profile picture, club gallery photos, photos attached to Social posts, photos of items listed for sale in the Marketplace. **No video:** Vision works on the phone | `profile.photo`, `photos.gallery`, `social.post-photo`, `market.listing-photo` |
 | User Content → **Gameplay Content** | Yes | Yes | Arena challenges and scores, match statistics saved from Vision, attendance and round-robin results | `club.arena`, `vision.match-stats`, `club.attendance` |
 | User Content → **Customer Support** | Yes | Yes | The inbox: messages between the person and their club | `club.inbox` |
-| User Content → **Other User Content** | Yes | Yes | Social posts, comments, kudos, follows, bio, reports and blocks; the optional "help train the AI" numbers and labelling set | `social.profile`, `social.content`, `moderation.blocks-and-bans`, `moderation.reports`, `vision.training` |
-| Identifiers → **User ID** | Yes | Yes | The account id, the Social public id, Apple's id for a Sign in with Apple account | `account.ids`, `account.apple-signin` |
+| User Content → **Other User Content** | Yes | Yes | Social posts, comments, kudos, follows, bio, reports and blocks; Marketplace listings, public questions and answers, and requests to buy; the optional "help train the AI" numbers and labelling set | `social.profile`, `social.content`, `market.listings`, `market.commitments`, `moderation.blocks-and-bans`, `moderation.reports`, `vision.training` |
+| Identifiers → **User ID** | Yes | Yes | The account id, the Social public id, the Marketplace public id, Apple's id for a Sign in with Apple account | `account.ids`, `market.membership`, `account.apple-signin` |
 | Identifiers → **Device ID** | Yes | Yes | The push address, only if notifications are turned on | `account.push-device` |
 | Usage Data → **Product Interaction** | Yes | Yes | A few app events kept with the account: welcome card dismissed, sign-in handed over from the website, Sign in with Apple used; and once a day whether a member used the website's members' pages or the app (kept 90 days, the club's own count, no analytics company) | `account.app-events`, `account.where-used` |
 | Diagnostics → **Crash Data** | Yes | **No** | Sentry crash reports. Crash reports are not linked to the person: the app sends no user details, and identifiers added by the crash library are removed before storage. Scrubbed of email, phone, tokens, cookies and ids in page paths | `diagnostics.crash` |
 | Diagnostics → **Other Diagnostic Data** | Yes | **No** | The device model, system and app version Sentry sends with each report. Matches Play's "Diagnostics" | `diagnostics.crash` |
 | Diagnostics → **Performance Data** | Yes | **No** | Declared because Sentry's own iOS manifest (sentry-cocoa 9.28.0) declares it. We send none: tracing, profiling, replay, app-hang tracking and session pings are all off | `diagnostics.crash` |
-| Other Data → **Other Data Types** | Yes | Yes | The Social "I'm 18 or older" confirmation and the rules version accepted, with times. Not a birth date. Matches Play's "Other info" | `social.profile` |
+| Other Data → **Other Data Types** | Yes | Yes | The "I'm 18 or older" confirmation and the rules version accepted, with times, for Social and for the Marketplace. Not a birth date. Matches Play's "Other info" | `social.profile`, `market.membership` |
 
 ## Not collected (answer "No")
 
@@ -50,20 +50,14 @@ Every type: **Purpose: App Functionality** only (Apple's App Functionality inclu
 | Browsing History, Search History | Not collected |
 | Advertising Data | Not collected |
 
-## When the Marketplace is switched on (not in 1.0)
+## The Marketplace (from 2.1.3)
 
-The Marketplace is hidden in 1.0 and switched on for Three Wolves with 1.1 ([`../plans/store/marketplace-review-notes.md`](../plans/store/marketplace-review-notes.md), Ruling). It adds **no new data type**: each one below is already declared for 1.0. Before submitting the version that switches it on, widen these rows' "What it is", set the `market.*` rows of [`data-map.json`](./data-map.json) to `inStoreBuild: true`, and change nothing in the manifest (the privacy-manifest test then checks the types still match).
+Folded into the rows above on 9 Dec 2026, for the 2.1.3 submission ([`../plans/store/marketplace-review-notes.md`](../plans/store/marketplace-review-notes.md)). **Not added**, with the reason:
 
-| Type (already declared) | Add to "What it is" | Data-map rows |
-|---|---|---|
-| Contact Info → **Name** | the Marketplace display name | `market.membership` |
-| Contact Info → **Email Address** | given to the one person the user agreed a sale with, when that person presses Contact (the buyer agrees first; the seller accepts); a club's listing gives the club's address | `market.contact` |
-| Identifiers → **User ID** | the Marketplace public id | `market.membership` |
-| User Content → **Photos or Videos** | photos of items listed for sale | `market.listing-photo` |
-| User Content → **Other User Content** | listings, public questions and answers, requests to buy | `market.listings`, `market.commitments` |
-| Other Data Types | the Marketplace's "I'm 18 or older" confirmation and rules version | `market.membership` |
-
-Not added: **Purchase History** stays as it is (memberships, session fees, shop orders): a request to buy from another member isn't a purchase made in or through the app, and no payment is recorded. **Location**: the town on a listing is typed by the seller as part of the listing, never read from the device. Payments: none (guideline 3.1 doesn't apply; the review notes say why).
+- **Purchase History** stays as it is (memberships, session fees, shop orders): a request to buy from another member isn't a purchase made in or through the app, and no payment is recorded.
+- **Location**: the town on a listing is typed by the seller as part of the listing, never read from the device.
+- **Payment Info**: nothing is paid in the Marketplace (guideline 3.1 doesn't apply; the review notes say why).
+- **Third-party sharing**: Apple's form asks only about collection; the email given to a trade partner is another user of the app, at the user's own action, not a third-party partner.
 
 ## Notes for the reviewer and the owner
 

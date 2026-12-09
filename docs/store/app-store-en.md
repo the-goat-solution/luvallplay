@@ -2,7 +2,7 @@
 
 Bundle id `com.luvallplay.app` · Team `75XLUPLLJ9` · Primary category **Sports**, secondary **Social Networking** · Age rating **18+**, the adult tier (see [`docs/plans/store/age-rating.md`](../plans/store/age-rating.md)).
 
-The **Store listing** workflow sends each block to App Store Connect (`docs/store/README.md`); the App Review contact and sign-in are typed there by the owner. `apps/native/tests/store-listing.test.ts` checks every limit; the limit in each heading is Apple's. The text describes only what the 2.1.3 build does: Social is on for the pilot club only, so the description speaks of Community where the club has it. Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned. Find a club lists only clubs that chose to be listed, and its map and closest-first order need a club's position (`theme.directory`).
+The **Store listing** workflow sends each block to App Store Connect (`docs/store/README.md`); the App Review contact and sign-in are typed there by the owner. `apps/native/tests/store-listing.test.ts` checks every limit; the limit in each heading is Apple's. The text describes only what the 2.1.3 build does: Social and the Marketplace ("From players", from 2.1.3) are on for the pilot club only, so the description speaks of them where the club has them. Juniors, Vision passes and Connected apps are not in the store build and are not mentioned. Find a club lists only clubs that chose to be listed, and its map and closest-first order need a club's position (`theme.directory`).
 
 ## Name (max 30)
 ```
@@ -74,13 +74,11 @@ badminton,sports,booking,membership,leaderboard,match,tracker,court,players,doub
 ```
 Luvallplay 2.1.3
 
-COMMUNITY
-• Tag people in posts and comments, and see who is tagged
-• People's profile pictures show everywhere, not just their initials
-
-PLAY
-• Photos in the Arena
-• Fixed: the Later and Let's go buttons on the Versus screen can be tapped again
+FROM PLAYERS
+• Buy and sell used sport gear with adults in your club: on Home, under Across Luvallplay, where your club has it
+• Join with a name, confirm you're 18 or older and agree to the Marketplace rules
+• No payments in the app: when a seller accepts your request, you both get the other's email to arrange payment and pick-up
+• Report and block on every listing, question and answer
 ```
 
 ## URLs
@@ -105,37 +103,38 @@ Privacy URL:   https://luvallplay.com/en/privacy
 
 ## App Review notes (max 4000)
 ```
-Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.1.3: tagging in Community, profile pictures, photos in the Arena, a Versus screen fix.
+Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.1.3: From players, a small marketplace where adult members of the same club buy and sell used sport gear (see MARKETPLACE).
 
 SIGNING IN
-The User name above is the review email address and the Password is a 6-digit sign-in code that works only for that address. On the sign-in screen enter the email address, tap the button to get a code, and type that code (no email is sent to the review address). Sign in with Apple is offered too; a new account made that way belongs to no club yet, so please use the review address to see the app in full.
+User name: the review email address. Password: a 6-digit sign-in code for that address only. Enter the email, tap the button to get a code, and type that code (no email is sent). Sign in with Apple makes a new account with no club, so please use the review address.
 
 THE CLUB YOU WILL SEE
-The review account is an ordinary member of Three Wolves Badminton Club (Christchurch, New Zealand), our launch club, with its committee's agreement. Its play days, leaderboard, members and Community posts are real, so please post or book only what the review needs.
+The review account is an ordinary member of Three Wolves Badminton Club (Christchurch, New Zealand), our launch club, with its committee's agreement. Its play days, members, posts and listings are real, so please post, list or book only what you need to.
 
 WHERE THINGS ARE
-- Tabs: Home (first tab), Community (second tab), Clubs (third tab), Challenges (fourth tab: the Arena and the Leaderboard), Me (fifth tab).
-- Top right: search (Find a club), Announcements and Settings (the gear).
-- The club's page: Clubs → Three Wolves, with Play (play days, polls, open games), Membership, Shop and Vision.
-- Vision (Clubs → Three Wolves → Vision): the match tracker. It is free in the app until 31 March 2027, so there is no payment step; "Phone camera" and "Analyse a video" open it. It asks for the camera and microphone only when you start live tracking.
-- Community: Community → Join. Joining asks for a display name, a confirmation that you are 18 or older, and agreement to the community rules.
+- Tabs: Home (first tab), Community (second tab), Clubs (third tab), Challenges (fourth tab: the Arena and the Leaderboard), Me (fifth tab). Top right: Find a club, Announcements, Settings (the gear).
+- Clubs → Three Wolves: Play, Membership, Shop and Vision. Vision (Clubs → Three Wolves → Vision) is the match tracker, free in the app until 31 March 2027; it asks for the camera and microphone only for live tracking.
+- Community → Join asks for a name, a confirmation of being 18 or older and agreement to the community rules. Home → Across Luvallplay → From players → Join the Marketplace asks the same, with the Marketplace rules.
 
-PAYMENTS (guideline 3.1.3(e))
-Club memberships, session fees and club shop goods are real-world services and goods used outside the app, at the club's courts. They are paid by card through Stripe, not in-app purchase. No digital goods or digital subscriptions are sold. Vision, the only digital feature, is free in the app and is not sold.
+MARKETPLACE
+Adult members of the same club list used sport gear with their own photos, ask public questions and send "I want to buy". Nothing is paid or shipped in the app and Luvallplay takes no fee: when the seller accepts, both get a Contact button with the other's email, which the buyer is told before sending (5.1.1). Every player's listing says "Luvallplay doesn't check sellers or items. Meet in a public place and check the item before you pay." It is live for our pilot club only, Three Wolves; nothing in this build is dormant.
 
-USER-GENERATED CONTENT (guideline 1.2)
-- Adults only: nobody can join Community without confirming they are 18 or older; the app is rated for adults (18+). Children never have a sign-in.
-- Terms: the community rules must be accepted before joining. They forbid objectionable content and abusive behaviour, with no tolerance for it.
-- Filter: text is screened before it is saved, including the place and note of an open game; clearly abusive text is refused. A photo in a post is checked before anyone else can see it.
-- Report and block: every Community post, comment and profile has a More actions menu (the three dots) with Report and Block. Player cards in Challenges have Report and Block too. Another member's open game has "Report this game" and "Block" on its page. A blocked person's content disappears at once. Settings → Blocked people lists them, with Unblock.
-- Moderation: reports about child safety, sexual content, self-harm, violence or hate go to Luvallplay's own moderators. We aim to act on serious reports within 12 hours and on others within 24 hours; at weekends and on public holidays it can take longer. A moderator can remove content or suspend someone.
-- Contact: safety@luvallplay.com, also in the app under Settings → Report a safety concern.
+PAYMENTS (3.1.3(e))
+Memberships, session fees and club shop goods are real-world services and goods used at the club's courts, paid by card through Stripe. No digital goods or subscriptions are sold.
 
-ACCOUNT DELETION (guideline 5.1.1(v))
-Settings → Your data → Delete my account. Also at luvallplay.com/en/delete-account. Please don't delete the review account.
+USER-GENERATED CONTENT (1.2), Community and Marketplace
+- Adults only: joining either needs a confirmation of being 18 or older. Children never have a sign-in.
+- Terms: the rules must be accepted before joining, with no tolerance for objectionable content. The Marketplace rules also ban weapons, drugs, alcohol, tobacco or vapes, animals, fakes and adult content, and contact details in listings.
+- Filter: text is screened before it is saved (abusive words; in the Marketplace also banned items, phone numbers, emails, links and chat app names). Every photo is checked before others can see it.
+- Report and block: posts, comments, profiles, listings, questions and answers have a More actions menu (the three dots) with Report and Block, as do player cards. Another member's open game has "Report this game" and "Block". Blocked content disappears at once (Settings → Blocked people).
+- Moderation: we aim to act on serious reports within 12 hours and on others within 24 hours; at weekends and on public holidays it can take longer. Three reports from different members hide a listing until a moderator decides. Moderators can remove content and suspend someone.
+- Contact: safety@luvallplay.com, also under Settings → Report a safety concern.
+
+ACCOUNT DELETION (5.1.1(v))
+Settings → Your data → Delete my account (also luvallplay.com/en/delete-account): it deletes posts, listings, photos, questions and requests too. Please don't delete the review account.
 
 PERMISSIONS
-Location (optional; asked only when you tap "Use my location" on Find a club, to sort clubs by distance on the phone; never sent or stored), camera (Vision, a partner's pair code, a photo for your profile or club), microphone (Vision listens for each hit; nothing is recorded or sent), photos and notifications. Each is asked for only when the feature needs it, and the app works with any of them declined.
+Location (optional, for "Use my location" on Find a club; never sent or stored), camera, microphone (Vision; nothing recorded or sent), photos, notifications: each asked for only when needed, and all can be declined.
 
-Contact for anything else: hello@luvallplay.com.
+Contact: hello@luvallplay.com.
 ```

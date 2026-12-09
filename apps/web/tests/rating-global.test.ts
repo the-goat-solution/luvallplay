@@ -221,8 +221,10 @@ describe("wider rating boards on a real database", { skip: !BASE_URL && !REQUIRE
     // provisional listed apart, unranked, with the reliability word
     assert.deepEqual(w.json.provisional.map((e: { name: string; rank: number; reliability: string }) => [e.name, e.rank, e.reliability]), [["Nia N.", 0, "low"]]);
     // not here, each for its own reason
+    // Every field but the random ones: a 12-letter handle or public id can spell "Sue" by chance (CI, 8 Dec 2026).
+    const shown = JSON.stringify(w.json, (key, value) => (key === "handle" || key === "playerId" ? undefined : value));
     for (const gone of ["Nora", "Bob", "Bea", "Sue", "Dan", "Hal", "Pia", "Oli", "Gus", "Cat", "Ola", "Jess"]) {
-      assert.ok(!JSON.stringify(w.json).includes(gone), `${gone} must not be on the world board`);
+      assert.ok(!shown.includes(gone), `${gone} must not be on the world board`);
     }
   });
 

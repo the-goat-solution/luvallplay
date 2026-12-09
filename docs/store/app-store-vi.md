@@ -72,13 +72,11 @@ cầu lông,câu lạc bộ,thể thao,đặt sân,thành viên,bảng xếp h�
 ```
 Luvallplay 2.1.3
 
-CỘNG ĐỒNG
-• Gắn thẻ người khác trong bài viết và bình luận, và xem ai được gắn thẻ
-• Ảnh đại diện của mọi người hiện ở khắp nơi, không chỉ chữ cái đầu
-
-CHƠI
-• Ảnh trong Đấu trường
-• Đã sửa: nút Để sau và Bắt đầu trên màn hình Đối đầu bấm được trở lại
+TỪ NGƯỜI CHƠI
+• Mua bán đồ thể thao đã qua sử dụng với người lớn trong câu lạc bộ: trên Trang chủ, mục Khắp Luvallplay, nơi câu lạc bộ có tính năng này
+• Tham gia với một tên, xác nhận bạn từ 18 tuổi trở lên và đồng ý với quy tắc của Chợ
+• Không thanh toán trong ứng dụng: khi người bán chấp nhận yêu cầu, hai bên nhận email của nhau để thỏa thuận việc trả tiền và nhận đồ
+• Báo cáo và chặn trên mọi tin rao, câu hỏi và câu trả lời
 ```
 
 ## URL

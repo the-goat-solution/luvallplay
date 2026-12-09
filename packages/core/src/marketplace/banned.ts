@@ -69,7 +69,7 @@ export const BANNED_ITEMS: readonly { kind: BannedKind; words: readonly string[]
   {
     kind: "tobacco",
     words: [
-      "tobacco", "cigarette", "cigarettes", "e cigarette", "e cigarettes", "cigar", "cigars", "vape", "vapes", "vaping",
+      "tobacco", "cigarette", "cigarettes", "e cigarette", "e cigarettes", "cigar", "cigars", "vape", "vapes", "vaping", "e cig", "e cigs", "ecig", "ecigs",
       "juul", "nicotine", "shisha", "hookah", "snus",
       "thuốc lá", "thuốc lá điện tử", "thuốc lào", "xì gà", "pod vape", "tinh dầu vape",
     ],

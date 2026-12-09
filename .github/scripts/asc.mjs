@@ -15,12 +15,22 @@ export function ascClient(env = process.env, fetchImpl = fetch) {
     const sig = createSign("SHA256").update(`${head}.${body}`).sign({ key: ASC_KEY_P8, dsaEncoding: "ieee-p1363" }).toString("base64url");
     return `${head}.${body}.${sig}`;
   };
+  // Apple now and then answers a good request with a 500 or a 401 (seen mid-run with a valid, fresh token). A 401
+  // never touched anything, so any method retries it; a 5xx might have, so only the calls that are safe to repeat
+  // (not POST) retry it. Three tries, a pause that grows, none when `ASC_RETRY_MS=0` (the tests).
+  const pause = (n) => new Promise((r) => setTimeout(r, Number(env.ASC_RETRY_MS ?? 2000) * n));
   const call = async (method, path, data) => {
-    const r = await fetchImpl(`https://api.appstoreconnect.apple.com${path}`, {
-      method,
-      headers: { Authorization: `Bearer ${token()}`, ...(data ? { "Content-Type": "application/json" } : {}) },
-      body: data ? JSON.stringify(data) : undefined,
-    });
+    let r;
+    for (let attempt = 1; ; attempt++) {
+      r = await fetchImpl(`https://api.appstoreconnect.apple.com${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token()}`, ...(data ? { "Content-Type": "application/json" } : {}) },
+        body: data ? JSON.stringify(data) : undefined,
+      });
+      const transient = r.status === 401 || (r.status >= 500 && method !== "POST");
+      if (r.ok || !transient || attempt >= 3) break;
+      await pause(attempt);
+    }
     if (!r.ok) {
       // Apple's own words for what is wrong (its "detail" lines), not the raw body.
       const text = await r.text();

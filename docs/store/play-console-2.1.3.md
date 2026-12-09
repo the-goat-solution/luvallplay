@@ -28,16 +28,22 @@ Play has **no separate "User-generated content" form**: the UGC policy is checke
 
 ### App content → Content rating → Edit questionnaire
 
-Change only these answers (the rest stay as in [`../plans/store/age-rating.md`](../plans/store/age-rating.md)), then submit. The rating should stay **Mature 17+**; take what the questionnaire gives.
+Play's questionnaire for the **Social or Communication** category, as the owner saw it on 9 Dec 2026:
 
-| Question (wording varies) | Answer |
-|---|---|
-| Does the app allow users to interact or exchange content? | **Yes** (already): posts, comments, listings, listing photos, public questions and answers |
-| Does the app share the user's personal information with other users? | **Yes**: only at the user's action. When a seller accepts a buyer's request, the two get each other's email address; the buyer is told before sending |
-| Does the app share the user's current physical location with other users? | **No**: a listing has a town the seller types, never a location |
-| Does the app allow users to purchase digital goods? | **No** |
-| Can users buy physical goods? (if asked) | **No payment in the app.** Answer Yes only if the question is whether users can arrange to buy things from each other |
-| Unrestricted internet access | **No**: links and contact details are refused in listings |
+| Question | Answer | Why |
+|---|---|---|
+| Which best describes the app? | **Social** | Posts to the club or to everyone on Luvallplay, and the Marketplace. Not Communication: there are no one-to-one or group chats |
+| Connects people for dating or sexual relationships? | **No** | |
+| Permits the public sharing of nudity? | **No** | Banned by the community and Marketplace rules; every photo is checked before others see it |
+| Permits the public sharing of real-world graphic violence? | **No** | Banned by the rules; moderated |
+| Shares the user's current and precise physical location with other users? | **No** | Location stays on the phone; a listing has a town the seller types |
+| Allows users to purchase digital goods? | **No** | Memberships, session fees and shop goods are real-world; nothing is paid in the Marketplace |
+| Ability to block users or user-generated content? | **Yes** | More actions → Block, on posts, comments, profiles, listings, questions and answers |
+| Ability to report users or user-generated content? | **Yes** | More actions → Report, on the same items |
+| Includes chat moderation? | **Yes** | The text people write to each other (comments, public questions and answers) is screened before saving and reviewed by moderators. There is no private chat |
+| Can interactions be limited to invited friends only? | **No** | Posts reach the club or everyone; listings reach the club's Marketplace members |
+
+**The rating it gives is the rating.** With these answers IARC gave **12+ (PEGI 12 / Teen class)** on 9 Dec 2026. Don't change answers to push it up. Adults-only is set by **Target audience: 18 and over only** and by the 18+ confirmation at Join; the App Store's own age rating stays at its adult tier ([`../plans/store/age-rating.md`](../plans/store/age-rating.md)).
 
 ### Moderation (for the review notes and the policy)
 

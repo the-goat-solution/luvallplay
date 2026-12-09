@@ -23,6 +23,18 @@ describe("the @ being typed", () => {
     assert.equal(activeMention(`@${"a".repeat(31)}`, 32), null);
     assert.equal(activeMention("@Li\nne", 6), null);
   });
+  test("a name already picked is finished: the words typed after it never reopen the list", () => {
+    const text = "@Cassie N. buần!";
+    assert.equal(activeMention(text, text.length, [0]), null);
+    assert.equal(activeMention("@Cassie N. ", 11, [0]), null);
+    assert.deepEqual(activeMention("hi @Cas", 7, [0]), { start: 3, query: "Cas" });
+  });
+  test("a sentence is not a name: punctuation or too many words ends the search", () => {
+    assert.equal(activeMention("@Cassie buần!", 13), null);
+    assert.equal(activeMention("@Cassie, thanks", 15), null);
+    assert.equal(activeMention("@Cassie what a game", 19), null);
+    assert.deepEqual(activeMention("@Mary Jane S.", 13), { start: 0, query: "Mary Jane S." });
+  });
   test("only the letters before the caret count", () => {
     assert.deepEqual(activeMention("@Linh and more", 3), { start: 0, query: "Li" });
   });

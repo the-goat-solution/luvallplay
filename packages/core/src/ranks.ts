@@ -300,6 +300,15 @@ export type CrownState = { pairId: number; players: [number, number]; since: str
 export const CROWN_IDLE_DAYS = 14;
 
 /**
+ * Whether the crown pair split by `date`. A pair that ends on the very day it last played (the "Keep playing
+ * together? No" answer right after the game that crowned it) did not lose the crown by it: the win stands, and the
+ * crown lapses by the idle rule. Only a split on a later day vacates it.
+ */
+function pairSplit(crown: NonNullable<CrownState>, ended: string | undefined, date: string): boolean {
+  return Boolean(ended && ended > crown.lastPlayed && ended <= date);
+}
+
+/**
  * Replays confirmed challenges in order. `wpBefore(playerId, at)` gives a
  * player's WP before a moment from other sources (play days, round robin);
  * challenge points are added as the replay goes. `endedPairs` maps pair id
@@ -324,7 +333,7 @@ export function replayChallenges(
   const crownLapsed = (date: string) => {
     if (!crown) return;
     const ended = endedPairs.get(crown.pairId);
-    if ((ended && ended <= date) || daysBetween(crown.lastPlayed, date) > CROWN_IDLE_DAYS) crown = null;
+    if (pairSplit(crown, ended, date) || daysBetween(crown.lastPlayed, date) > CROWN_IDLE_DAYS) crown = null;
   };
 
   for (const c of ordered) {
@@ -402,8 +411,7 @@ export function replayChallenges(
 /** Whether the current crown has lapsed by `today` (idle too long or the pair split). */
 export function crownStillHeld(crown: CrownState, today: string, endedPairs: Map<number, string>): CrownState {
   if (!crown) return null;
-  const ended = endedPairs.get(crown.pairId);
-  if (ended && ended <= today) return null;
+  if (pairSplit(crown, endedPairs.get(crown.pairId), today)) return null;
   if (daysBetween(crown.lastPlayed, today) > CROWN_IDLE_DAYS) return null;
   return crown;
 }

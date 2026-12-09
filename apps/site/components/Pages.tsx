@@ -11,6 +11,7 @@ import { StoreButtons } from "./StoreButtons";
 import { SiteForm } from "./SiteForm";
 import type { Kind } from "@/lib/forms-shared";
 import { jsonLd } from "@/lib/meta";
+import { playStoreUrl, appStoreUrl } from "@/lib/store";
 import { ZH_LEGAL_APPROVED } from "@/lib/zh-flags";
 import { t } from "@/lib/messages";
 import { availabilityOf, ctaTarget, FORM_ASIDE, href, originFor, safetyContact, type LegalSlug } from "@/lib/site";
@@ -207,7 +208,7 @@ export function FormPage({ lang, content, pageKey, kind }: P & { pageKey: string
           <Head page={page} lang={lang} />
           {kind === "app" ? <StoreButtons lang={lang} settings={content.settings} /> : null}
           {booking ? <p>{m.form.schedulingNote} <a className="btn btn-secondary btn-sm" href={booking} rel="noopener">{m.form.scheduling}</a></p> : null}
-          <SiteForm kind={kind} lang={lang} content={content} />
+          {kind === "app" && appStoreUrl(content.settings) && playStoreUrl(content.settings) ? null : <SiteForm kind={kind} lang={lang} content={content} />}
         </div>
         <aside className="aside" aria-label={m.help.more}>
           {kind === "contact" && content.settings.contactEmail ? (

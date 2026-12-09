@@ -38,7 +38,7 @@ export const zh: PartialMessages = {
   badge: { new: "新", soon: "即将推出", live: "已上线", limited: "抢先体验", demo: "示例", illustration: "插图", sample: "样例" },
   switchLang: "语言",
   theme: { label: "主题", light: "浅色", dark: "深色", auto: "自动" },
-  footer: { tagline: "Love all, play.", productOf: "出品方：", sep: "。", rights: "不使用跟踪 Cookie，没有广告。", stores: "Android 应用：即将推出", onAppStore: "App Store 上的 iPhone 应用" },
+  footer: { tagline: "Love all, play.", productOf: "出品方：", sep: "。", rights: "不使用跟踪 Cookie，没有广告。", onAppStore: "App Store 上的 iPhone 应用", onPlayStore: "Google Play 上的 Android 应用" },
   trust: {
     eyebrow: "安全",
     title: "会员的个人信息，严密保护。",
@@ -184,6 +184,7 @@ export const zh: PartialMessages = {
     honeypot: "请将此栏留空",
     required: "必填",
     submit: { waitlist: "加入候补名单", walkthrough: "预约演示讲解", invite: "发送邀请", app: "通知我", contact: "发送留言" },
+    getApp: "下载 App",
     scheduling: "选个时间",
     schedulingNote: "也可以现在就选个时间：",
   },

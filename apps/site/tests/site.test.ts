@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { appStoreId } from "../lib/store.ts";
+import { appStoreId, playStoreUrl } from "../lib/store.ts";
+import { availability } from "../content/availability.ts";
 import { appUrl, ctaTarget, fold, indexingAllowed, originFor, safetyContact } from "../lib/site.ts";
 import { pickLang } from "../proxy.ts";
 import { parseSubmission, rateBucket } from "../lib/forms.ts";
@@ -29,7 +30,7 @@ test("launch mode flips the calls to action", () => {
   const live = { ...settings, launchMode: "live" as const, wizardUrl: "https://app.luvallplay.com/start", appStoreUrl: "https://apps.apple.com/app/x" };
   assert.deepEqual(ctaTarget("startClub", "en", live), { href: "https://app.luvallplay.com/start", external: true, soon: false });
   assert.equal(ctaTarget("appStore", "en", live).external, true);
-  assert.equal(ctaTarget("playStore", "en", live).soon, true, "a store without a link stays coming soon");
+  assert.equal(ctaTarget("playStore", "en", { ...live, playStoreUrl: "" }).soon, true, "a store without a link stays coming soon");
   // Live without a wizard link yet: still the waitlist, never a dead link.
   assert.equal(ctaTarget("startClub", "en", { ...settings, launchMode: "live" }).href, "/en/waitlist");
   assert.equal(ctaTarget("walkthrough", "en", { ...settings, bookingUrl: "https://cal.example/x" }).external, true);
@@ -184,4 +185,21 @@ test("the seeded App Store link is Luvallplay's listing, so the badge and Smart 
   assert.equal(settings.appStoreUrl, "https://apps.apple.com/nz/app/luvallplay/id6840187077");
   assert.equal(appStoreId(settings, {}), "6840187077");
   assert.equal(ctaTarget("appStore", "en", settings).external, true);
+});
+
+test("the Google Play link works whatever the launch mode, and only Play's own https links count", () => {
+  const url = "https://play.google.com/store/apps/details?id=com.luvallplay.app";
+  assert.deepEqual(ctaTarget("playStore", "en", { ...settings, launchMode: "coming-soon", playStoreUrl: url }), { href: url, external: true, soon: false });
+  assert.equal(ctaTarget("getApp", "en", { ...settings, appStoreUrl: "", playStoreUrl: url }).soon, false, "Play alone is enough for the Get the app link");
+  for (const bad of ["http://play.google.com/store/apps/details?id=x", "https://example.com/store/apps/details?id=x", "not a url", ""]) {
+    assert.equal(ctaTarget("playStore", "en", { ...settings, playStoreUrl: bad }).soon, true, bad || "blank");
+  }
+  assert.equal(playStoreUrl({ playStoreUrl: "" }, { NEXT_PUBLIC_PLAY_STORE_URL: url }), url, "the env name is the fallback");
+  assert.equal(playStoreUrl({ playStoreUrl: "" }, {}), null);
+});
+
+test("the seeded Google Play link is Luvallplay's listing, and Android is live on the availability list", () => {
+  assert.equal(settings.playStoreUrl, "https://play.google.com/store/apps/details?id=com.luvallplay.app");
+  assert.equal(ctaTarget("playStore", "en", settings).external, true);
+  assert.equal(availability.items.find((i) => i.key === "androidApp")?.status, "live");
 });

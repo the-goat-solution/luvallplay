@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { Icon } from "./icons";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { t } from "@/lib/messages";
-import { appStoreUrl } from "@/lib/store";
-import { appUrl, ctaTarget, href, notYetLive } from "@/lib/site";
+import { appStoreUrl, playStoreUrl } from "@/lib/store";
+import { appUrl, ctaTarget, href } from "@/lib/site";
 import { zhComplete } from "@/lib/zh";
 import { WHATS_NEW } from "@/content/whats-new";
 import { entryHref, tickerItems, tickerLabel } from "@/lib/whats-new";
@@ -135,7 +135,7 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
           <div className="ftr-meta">
             <span>{m.footer.productOf} {content.settings.companyName}{m.footer.sep} {m.footer.rights}</span>
             {appStoreUrl(content.settings) ? <a href={appStoreUrl(content.settings) as string} rel="noopener">{m.footer.onAppStore}</a> : null}
-            {notYetLive(content, "androidApp") ? <span>{m.footer.stores}</span> : null}
+            {playStoreUrl(content.settings) ? <a href={playStoreUrl(content.settings) as string} rel="noopener">{m.footer.onPlayStore}</a> : null}
             <ThemeSwitch label={m.theme.label} names={[m.theme.auto, m.theme.light, m.theme.dark]} />
           </div>
         </div>

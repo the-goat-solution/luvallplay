@@ -4,7 +4,9 @@ import { t } from "@/lib/messages";
 import type { Lang, SiteSettings } from "@/lib/types";
 
 // The App Store button: Apple's own badge (black or white by theme) once the
-// link is set, a plain text button until then. Google Play stays "coming soon".
+// link is set, a plain text button until then. Google Play is a plain text
+// button (never a lookalike badge) until Google's official "Get it on Google
+// Play" artwork is in public/badges/; a store without a link says "coming soon".
 export function StoreButtons({ lang, settings }: { lang: Lang; settings: SiteSettings }) {
   const m = t(lang);
   const apple = ctaTarget("appStore", lang, settings);

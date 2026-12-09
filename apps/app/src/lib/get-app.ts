@@ -2,7 +2,7 @@
 // or tablet browser. Pure decisions here; the dialog is components/GetTheApp.tsx.
 //
 // - Off until the store apps are live: it needs that store's link, set when
-//   the app is built (VITE_APP_STORE_URL, VITE_PLAY_STORE_URL). No link, no
+//   the app is built (VITE_APP_STORE_URL, VITE_PLAY_STORE_URL; Google Play is live since 9 Dec 2026). No link, no
 //   offer, whatever else is true.
 // - Only in a phone or tablet's browser: never in the installed web app, in
 //   the store app itself (Capacitor), or on a computer.

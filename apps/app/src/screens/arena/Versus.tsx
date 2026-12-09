@@ -3,6 +3,7 @@
 // "Later" (a pill on the Arena brings it back). Which games were seen or put
 // off is kept on this device.
 import { useEffect, useRef } from "react";
+import "../../styles/versus.css";
 import { RankIcon } from "../../components/RankIcon.tsx";
 import { focus } from "../../lib/focus.ts";
 import { faces, isSingles, pairTitle, type Challenge, type Pair } from "./data.ts";
@@ -56,7 +57,7 @@ export function Versus({ c, t, onGo, onLater }: { c: Challenge; t: ArenaT; onGo:
         <strong className="vs-who">{pairTitle(c.accepting)}</strong>
         <span className="vs-sub">{t("vs_took")}</span>
       </div>
-      {/* On the seam between the two halves (styles/app.css), never over a face. */}
+      {/* On the seam between the two halves (styles/versus.css), never over a face. */}
       <div className="vs-seam" aria-hidden="true">
         <span className="vs-spark" />
         <div className="vs-big">{t("vs")}</div>

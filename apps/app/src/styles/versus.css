@@ -1,0 +1,71 @@
+/* ── The "versus" splash (screens/arena/Versus.tsx) ────────────────────── */
+/* Rows: the pair who posted, the seam (no height: the VS sits centred on the line between the two halves), the pair who
+   took it on, the foot. Each half keeps half the VS's height (and the stage's overlap) clear on the seam side, so the VS
+   never covers a face, a rank badge or a name, at any size; the VS is no bigger than an eighth of the screen's height. */
+.vs-screen {
+  --vs-size: clamp(3.25rem, min(22vw, 12dvh), 8rem);
+  --vs-overlap: 0px;
+  --vs-later-top: max(0.75rem, calc(env(safe-area-inset-top) + 0.5rem));
+  position: fixed; inset: 0; z-index: 40; overflow: hidden auto;
+  display: grid; grid-template-rows: 1fr 0 1fr auto; grid-template-columns: minmax(0, 1fr);
+  background: var(--primary); color: var(--on-primary);
+}
+.vs-half {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;
+  padding: 1rem max(1rem, env(safe-area-inset-right)) 1rem max(1rem, env(safe-area-inset-left)); text-align: center; min-width: 0;
+}
+/* Below "Later" at the top; above the VS at the bottom. */
+.vs-half-top { grid-row: 1; padding-top: calc(var(--vs-later-top) + 3.25rem); padding-bottom: calc(max(var(--vs-overlap), var(--vs-size) / 2) + 0.75rem); }
+.vs-half-bottom { grid-row: 3; background: var(--accent); color: var(--on-accent); padding-top: calc(var(--vs-overlap) + var(--vs-size) / 2 + 0.75rem); }
+/* Room under the faces for the rank badges, which hang below them. */
+.vs-duo { display: flex; gap: 0.75rem; padding-bottom: 0.375rem; }
+.vs-face { position: relative; display: inline-flex; }
+.vs-face .avatar { width: 4.5rem; height: 4.5rem; font-size: 1.5rem; border: 3px solid currentColor; }
+.vs-face-rank { position: absolute; right: -0.375rem; bottom: -0.375rem; border-radius: 50%; background: var(--surface-raised); }
+.vs-who { font-family: var(--font-display); font-size: 1.375rem; line-height: 1.15; overflow-wrap: anywhere; max-width: 100%; }
+.vs-sub { font-size: 0.875rem; opacity: 0.85; }
+.vs-seam { grid-row: 2; grid-column: 1; position: relative; z-index: 1; height: 0; pointer-events: none; }
+.vs-big {
+  position: absolute; left: 0; right: 0; top: calc(var(--vs-size) * -0.5); height: var(--vs-size);
+  text-align: center; white-space: nowrap;
+  font-family: var(--font-display); font-size: var(--vs-size); font-weight: 800; line-height: 1;
+  color: var(--on-primary); text-shadow: 0 0.25rem 0 var(--primary);
+}
+.vs-foot {
+  grid-row: 4;
+  background: var(--surface-raised); color: var(--ink);
+  padding: 1.25rem max(1rem, env(safe-area-inset-right)) max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+.vs-kicker { font-size: 0.875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin: 0; }
+/* Clear of the status bar (the clock, the battery) on a phone with a notch or an island, not touching it. */
+.vs-later { position: absolute; top: var(--vs-later-top); right: max(0.75rem, env(safe-area-inset-right)); z-index: 2; }
+.vs-pill { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+/* A short screen (a small phone, or large text): smaller faces and less room around them, so the faces, the VS and
+   "Let's go" still fit on one screen. */
+@media (max-height: 41rem) {
+  .vs-half { gap: 0.25rem; padding-bottom: 0.75rem; }
+  .vs-half-top { padding-top: calc(var(--vs-later-top) + 2.75rem); padding-bottom: calc(max(var(--vs-overlap), var(--vs-size) / 2) + 0.5rem); }
+  .vs-half-bottom { padding-top: calc(var(--vs-overlap) + var(--vs-size) / 2 + 0.5rem); }
+  .vs-face .avatar { width: 3.5rem; height: 3.5rem; font-size: 1.25rem; }
+  .vs-who { font-size: 1.25rem; }
+  .vs-foot { padding-top: 1rem; }
+}
+/* A phone held sideways: the two pairs side by side, the VS on the upright seam between them. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .vs-screen { --vs-size: clamp(3.25rem, 9vw, 6rem); grid-template-columns: minmax(0, 1fr) 0 minmax(0, 1fr); grid-template-rows: 1fr auto; }
+  .vs-half-top { grid-row: 1; grid-column: 1; padding-top: calc(var(--vs-later-top) + 2.75rem); padding-bottom: 0.75rem; padding-right: calc(max(var(--vs-overlap), var(--vs-size) * 0.6) + 0.75rem); }
+  .vs-half-bottom { grid-row: 1; grid-column: 3; padding-top: calc(var(--vs-later-top) + 2.75rem); padding-left: calc(var(--vs-overlap) + var(--vs-size) * 0.6 + 0.75rem); }
+  .vs-seam { grid-row: 1; grid-column: 2; height: auto; width: 0; }
+  .vs-big { left: calc(var(--vs-size) * -1); right: auto; width: calc(var(--vs-size) * 2); top: calc(50% - var(--vs-size) * 0.5); }
+  .vs-foot { grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1.5rem; padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom)); }
+  .vs-foot > * { grid-column: 1; }
+  .vs-foot > :last-child { grid-column: 2; grid-row: 1 / span 4; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vs-half-top .vs-duo { animation: vs-from-left 0.45s ease-out both; }
+  .vs-half-bottom .vs-duo { animation: vs-from-right 0.45s ease-out both; }
+  .vs-big { animation: vs-land 0.5s 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+}
+@keyframes vs-from-left { from { translate: -60vw 0; opacity: 0; } }
+@keyframes vs-from-right { from { translate: 60vw 0; opacity: 0; } }
+@keyframes vs-land { from { scale: 2.4; opacity: 0; } }

@@ -156,7 +156,8 @@ function Seller({ listing, t, lang }: { listing: Listing; t: MarketT; lang: "en"
         <div className="stack-tight market-seller-block" data-testid="market-seller">
           <p className="market-seller">
             <span>{t("sold_by", { name: listing.seller.displayName })}</span>
-            <RatingLine rating={listing.seller.rating} t={t} lang={lang} />
+            {/* One or the other: the short line while nobody has rated them, the two-sided summary once someone has. */}
+            {!(listing.seller.ratings && listing.seller.ratings.overall.count > 0) && <RatingLine rating={listing.seller.rating} t={t} lang={lang} />}
           </p>
           {listing.seller.ratings && listing.seller.ratings.overall.count > 0 && <RatingsSummary ratings={listing.seller.ratings} t={t} lang={lang} />}
           {!listing.mine && (
@@ -261,8 +262,8 @@ function BuyerPanel({ listing, joined, t }: { listing: Listing; joined: boolean;
       body = (
         <div className="stack-tight">
           <ContactCard listingId={listing.id} label={listing.club ? t("act_contact_club") : t("act_contact_seller")} t={t} />
-          {/* Once the sale is complete there is nothing to take back. */}
-          {listing.trade?.status !== "completed" && (
+          {/* Once it is marked sold to this buyer there is nothing to take back here: the sale's own block is where they answer. */}
+          {!listing.trade && (
             <div>
               <button type="button" className="button button-quiet button-small" disabled={actions.withdraw.isPending} onClick={() => setTakingBack(action.commitmentId)}>
                 {t("act_withdraw_confirmed")}

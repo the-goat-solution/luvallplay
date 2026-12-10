@@ -27,6 +27,13 @@ export function TradePanel({ trade, me, dialogs }: { trade: Trade; me: MarketMe;
   const actions = useMarketActions();
   const [said, setSaid] = useState<Said>(null);
   const [disputing, setDisputing] = useState(false);
+  // The question opens with the focus on its safe answer: Enter never sends "it didn't happen" by itself.
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!disputing) return;
+    const frame = requestAnimationFrame(() => keep.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [disputing]);
   const [rating, setRating] = useState(false);
   // What was chosen in the rating form is kept while this page is open: closing the sheet by mistake loses nothing.
   const [draft, setDraft] = useState<{ stars: number; comment: string } | null>(null);
@@ -168,7 +175,7 @@ export function TradePanel({ trade, me, dialogs }: { trade: Trade; me: MarketMe;
           <p>{t("trade_dispute_body", { name })}</p>
           <div className="actions">
             <button type="button" className="button button-danger" disabled={busy} onClick={dispute} data-testid="trade-dispute-send">{actions.tradeDispute.isPending ? t("sending") : t("trade_dispute_send")}</button>
-            <button type="button" className="button" onClick={() => setDisputing(false)}>{t("cancel")}</button>
+            <button type="button" className="button" ref={keep} disabled={actions.tradeDispute.isPending} onClick={() => setDisputing(false)}>{t("cancel")}</button>
           </div>
         </Dialog>
       )}

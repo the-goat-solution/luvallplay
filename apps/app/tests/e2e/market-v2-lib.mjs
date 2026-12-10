@@ -92,7 +92,7 @@ export async function open(page, address, ready = "[data-screen]") {
 
 export async function settle(page) {
   await page.waitForLoadState("networkidle").catch(() => {});
-  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]') && [...document.images].every((i) => i.complete), null, { timeout: 8_000 }).catch(() => {});
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]') && [...document.images].every((i) => i.complete || i.loading === "lazy"), null, { timeout: 8_000 }).catch(() => {});
   await page.waitForTimeout(350);
 }
 

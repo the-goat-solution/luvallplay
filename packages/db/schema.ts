@@ -2565,7 +2565,7 @@ export const market_listings = pgTable("market_listings", {
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),	// When terms_version last went up (0035); null: never since it was listed.
 	terms_changed_at: timestamp({ withTimezone: true, mode: 'string' }),
 	// How the item gets to its buyer (0069): any of delivery, pickup, meetup; at least one, in that order.
-	delivery_options: text().array().default(["pickup", "meetup"]).notNull(),
+	delivery_options: text().array().default(sql`ARRAY['pickup', 'meetup']::text[]`).notNull(),
 }, (table) => [
 	index("market_listings_status_created_idx").using("btree", table.status.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
 	index("market_listings_seller_status_idx").using("btree", table.seller_player_id.asc().nullsLast(), table.status.asc().nullsLast()),

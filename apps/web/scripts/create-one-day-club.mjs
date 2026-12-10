@@ -6,7 +6,7 @@ import { dbClient } from "./db-client.mjs";
 import { MODULES } from "@luvallplay/modules";
 import { readDraft } from "@luvallplay/core/onboarding";
 import { createClub } from "../lib/onboarding/create-club.ts";
-import { slugAvailable, startOnboarding, saveAnswers, getOnboarding } from "../lib/onboarding/store.ts";
+import { startOnboarding, saveAnswers, getOnboarding } from "../lib/onboarding/store.ts";
 import { scopeClient } from "../lib/tenant-scope.ts";
 import { setRoleByEmail } from "../lib/admin-roles.ts";
 

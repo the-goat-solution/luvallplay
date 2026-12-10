@@ -302,17 +302,21 @@ export function useMarketActions() {
       },
     }),
     /** The buyer: "I received it". The trade is complete and both may rate. */
-    tradeConfirm: useMutation({ mutationFn: (tradeId: number) => api.market.tradeConfirm({ id: tradeId }), onSuccess: tradeChanged, onError: (_e, id) => tradeStale(id) }),
+    // These four are tried even when the phone says it is offline: a press that waits silently for a connection reads as
+    // a button that does nothing. Offline they fail at once, and the screen says nothing was changed.
+    tradeConfirm: useMutation({ networkMode: "always", mutationFn: (tradeId: number) => api.market.tradeConfirm({ id: tradeId }), onSuccess: tradeChanged, onError: (_e, id) => tradeStale(id) }),
     /** The buyer: "this didn't happen". No rating either way; the seller is told. */
-    tradeDispute: useMutation({ mutationFn: (tradeId: number) => api.market.tradeDispute({ id: tradeId }), onSuccess: tradeChanged, onError: (_e, id) => tradeStale(id) }),
+    tradeDispute: useMutation({ networkMode: "always", mutationFn: (tradeId: number) => api.market.tradeDispute({ id: tradeId }), onSuccess: tradeChanged, onError: (_e, id) => tradeStale(id) }),
     /** Rate the other person of a completed trade: 1 to 5 stars, a short comment or none. Once; the same again is fine. */
     rate: useMutation({
+      networkMode: "always",
       mutationFn: (v: { tradeId: number; stars: number; comment?: string | null }) => api.market.tradeRate({ id: v.tradeId }, { stars: v.stars, ...(v.comment ? { comment: v.comment } : {}) }),
       onSuccess: tradeChanged,
       onError: (_e, v) => tradeStale(v.tradeId),
     }),
     /** Change one's own rating while it may be (`myRating.editableUntil`): before the other person rates, within a day. */
     rateEdit: useMutation({
+      networkMode: "always",
       mutationFn: (v: { tradeId: number; stars: number; comment?: string | null }) => api.market.tradeRateEdit({ id: v.tradeId }, { stars: v.stars, comment: v.comment ? v.comment : null }),
       onSuccess: tradeChanged,
       onError: (_e, v) => tradeStale(v.tradeId),

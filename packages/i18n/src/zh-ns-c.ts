@@ -828,6 +828,7 @@ const market: PartialMessages<MarketKey> = {
   form_delivery_hint: "勾选所有适合你的方式，至少一种。",
   form_delivery_terms: "你取消了：{ways}。仍在等待的买家的请求将被撤回，并需要重新确认。",
   unverified_delivery: "如果是送货，请在收到物品时付款，切勿提前付款。",
+  detail_delivery: "如何拿到商品",
   form_photos_n: "照片（{n}/{max}）",
   form_photo_make_cover: "设为封面",
   form_photo_make_cover_n: "将第 {n} 张照片设为封面",

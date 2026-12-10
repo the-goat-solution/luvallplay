@@ -73,7 +73,8 @@ function Browse({ me }: { me: MarketMe }) {
     input.current?.focus();
   };
 
-  const listings = browse.data?.pages.flatMap((p) => p.listings) ?? [];
+  // Only short words: nothing is asked of the server, and the last answer isn't this search's.
+  const listings = shortOnly ? [] : browse.data?.pages.flatMap((p) => p.listings) ?? [];
   const category = search.category ? t(`category_${search.category}` as MarketKey) : null;
   // What the server read the text as (a price asked for is said back in words: "Under 100").
   const echo = search.q && !browse.isPlaceholderData ? (browse.data?.pages[0]?.search ?? null) : null;
@@ -186,11 +187,7 @@ function Browse({ me }: { me: MarketMe }) {
                 {filtered && <button type="button" className="button" onClick={() => go({ sport: undefined, category: undefined })}>{t("search_all_filters")}</button>}
               </div>
             </>
-          ) : search.seller ? (
-            <div>
-              <button type="button" className="button button-primary" onClick={() => go({ seller: undefined })}>{t("seller_all_listings")}</button>
-            </div>
-          ) : (
+          ) : search.seller ? null : (
             <div>
               <Link to="/market/$id" params={{ id: "new" }} className="button button-primary">{t("preview_sell")}</Link>
             </div>

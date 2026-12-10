@@ -105,8 +105,8 @@ function OneListing({ id, me }: { id: string; me: MarketMe }) {
           </div>
           {l.trade && !waits && <TradePanel trade={l.trade} me={me} dialogs={dialogs} />}
           <div className="stack-tight" data-testid="market-delivery">
-            <h2 className="section-title">{t("field_delivery")}</h2>
-            <DeliveryChips options={l.deliveryOptions} t={t} />
+            <h2 className="section-title">{t(l.mine ? "field_delivery" : "detail_delivery")}</h2>
+            <DeliveryChips options={l.deliveryOptions} t={t} label={t(l.mine ? "field_delivery" : "detail_delivery")} />
           </div>
           <Seller listing={l} t={t} lang={lang} />
           {l.mine ? <OwnPanel listing={l} t={t} /> : <BuyerPanel listing={l} joined={joined} t={t} />}

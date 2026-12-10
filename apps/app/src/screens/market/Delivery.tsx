@@ -26,11 +26,11 @@ export function DeliveryIcons({ options, t }: { options: readonly unknown[] | nu
   );
 }
 
-export function DeliveryChips({ options, t }: { options: readonly unknown[] | null | undefined; t: MarketT }) {
+export function DeliveryChips({ options, t, label }: { options: readonly unknown[] | null | undefined; t: MarketT; label?: string }) {
   const list = deliveryList(options);
   if (list.length === 0) return null;
   return (
-    <ul className="delivery-chips" aria-label={t("field_delivery")} data-testid="delivery-chips">
+    <ul className="delivery-chips" aria-label={label ?? t("field_delivery")} data-testid="delivery-chips">
       {list.map((o) => (
         <li key={o} className="tag tag-quiet delivery-chip" data-delivery={o}>
           <Icon name={DELIVERY_ICON[o]} size={16} />

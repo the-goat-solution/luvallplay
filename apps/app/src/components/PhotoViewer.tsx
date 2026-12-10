@@ -228,6 +228,16 @@ export function PhotoViewer({ images, start, alt, onClose, t }: { images: string
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      // Tab goes round the viewer's own buttons, never out to the browser's bars and back.
+      if (e.key === "Tab") {
+        const box = strip.current?.closest("dialog");
+        const stops = [...(box?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? [])];
+        const at = stops.indexOf(document.activeElement as HTMLElement);
+        if (!stops.length) return;
+        if (!e.shiftKey && (at === stops.length - 1 || at < 0)) { e.preventDefault(); stops[0].focus(); }
+        else if (e.shiftKey && at <= 0) { e.preventDefault(); stops[stops.length - 1].focus(); }
+        return;
+      }
       if (many && e.key === "ArrowRight") { e.preventDefault(); go(i + 1); }
       else if (many && e.key === "ArrowLeft") { e.preventDefault(); go(i - 1); }
       else if (e.key === "+" || e.key === "=") ask("in");

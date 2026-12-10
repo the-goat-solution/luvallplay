@@ -76,6 +76,28 @@ The `social` kind is **on** for anyone with a phone registered until they switch
 it off (every other kind is opt-in). Not yet built, and needing a notice when
 they are: a reported post decision for the reporter, and a club announcement.
 
+## Marketplace trades and trade ratings
+
+Sent by `apps/web/lib/marketplace/trade-notify.ts` (`tellAboutTrade`), after the answer. "Ratings" here are
+trade ratings (what a seller and a buyer say about each other after a sale), not skill ratings. The contract:
+`docs/design/marketplace-v2-backend/API.md`.
+
+| Event | Who is told | Kind / type | Inbox |
+|---|---|---|---|
+| A seller marks a listing sold to the buyer they confirmed | the buyer ("Did you get it?") | social / tradeConfirm | yes |
+| A trade completes (the buyer confirmed, or 7 days passed) | the seller; the buyer too when it completed by itself | social / tradeRate | yes |
+| The other person of a trade rates you | the person rated (never the stars or the words) | social / tradeRated | yes |
+| The buyer says the sale didn't happen | the seller | social / tradeDisputed | yes (no push) |
+
+- **Once each.** A claim column per notice (`market_trades.confirm_asked_at`, `rate_asked_at`,
+  `dispute_told_at`; `market_trade_ratings.told_at`) is set by one `UPDATE … WHERE … IS NULL`, so a retry,
+  the daily job and a second request never send it twice.
+- **Who is not told.** Nobody across a block, nobody about a suspended or deleted person, nobody who has
+  lost the Marketplace, and nothing about a listing a moderator took down.
+- **Where it opens.** `/market/<listingId>`: the listing's own answer carries the trade for its two people.
+- **The daily job** (`/api/cron/market-expire`) completes trades whose 7 days passed and sends their rate
+  requests; a trade completed lazily by a read is asked for by the same job.
+
 ## Platform staff: bug reports
 
 A person can report a bug or an error from Settings → About → Report a problem (`account.bugReport`,

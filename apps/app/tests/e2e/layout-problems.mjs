@@ -172,6 +172,28 @@ export const textProblems = () => {
     }
   }
 
+  // ── letters painted with a gradient (background-clip: text) are only drawn inside their element's box: with a
+  //    tight line height the box stops at the baseline, and a mark under a letter (Vietnamese ạ ệ ị ọ ụ, a g or a y)
+  //    or the top of a stacked accent (Ấ, Ể) is simply not there ──
+  for (const t of texts) {
+    let painted = null;
+    for (let p = t.el; p && p !== root.parentElement; p = p.parentElement) { const cs = style(p); if (/text/.test(cs.backgroundClip || cs.webkitBackgroundClip || "")) { painted = p; break; } }
+    if (!painted) continue;
+    const size = parseFloat(style(t.el).fontSize);
+    const upper = style(t.el).textTransform === "uppercase";
+    const below = /[ạặậẹệịọộợụựỵ]/i.test(t.text) || (!upper && /[gjpqy]/.test(t.text));
+    const above = /[ấầẩẫắằẳẵếềểễốồổỗ]/i.test(t.text);
+    // One box per line of the painted element (an inline one has several).
+    const boxes = [...painted.getClientRects()];
+    for (const r of t.lines) {
+      const box = boxes.find((b) => b.top < r.bottom && b.bottom > r.top) ?? painted.getBoundingClientRect();
+      const mid = (r.top + r.bottom) / 2;
+      // The marks under the baseline sit about 0.3em under the middle of the line's glyph box; the stacked accents about 0.55em over it.
+      if (below && box.bottom < mid + size * 0.52) { push("a mark under a letter is not painted (gradient text, box too short)", `${short(t.text)} in ${path(painted)}`); break; }
+      if (above && box.top > mid - size * 0.6) { push("a stacked accent is not painted (gradient text, box too short)", `${short(t.text)} in ${path(painted)}`); break; }
+    }
+  }
+
   // ── a field's hint (placeholder) or a select's chosen option, wider than the field ──
   const ruler = document.createElement("canvas").getContext("2d");
   for (const el of root.querySelectorAll("input, textarea, select")) {

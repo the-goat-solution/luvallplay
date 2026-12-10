@@ -81,6 +81,10 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
   .stage-hero h1 {
     background: linear-gradient(180deg, var(--ink) 35%, color-mix(in oklab, var(--flood) 55%, var(--ink)));
     -webkit-background-clip: text; background-clip: text; color: transparent;
+    /* The gradient is only painted inside the title's box, and at this line height the box stops at the baseline:
+       a mark under a letter was not drawn at all (Vietnamese "HẠNG" read "HANG"), nor the top of a stacked accent.
+       The box is made taller by padding, and the margins take the same back so nothing moves. */
+    padding-block: 0.2em 0.3em; margin-block: -0.2em -0.3em;
   }
 }
 .stage-tagline { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; font-style: italic; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink); }

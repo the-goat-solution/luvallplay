@@ -32,7 +32,7 @@ const social: PartialMessages<SocialKey> = {
   preview_title: "社区",
   preview_open: "更多",
   preview_empty: "还没有与你相关的内容",
-  preview_empty_hint: "你发的帖子，或提到你的帖子，会显示在这里。大家的帖子都在社区里。",
+  preview_empty_hint: "你发的帖子，或标记了你的帖子，会显示在这里。大家的帖子都在社区里。",
   preview_none: "你的俱乐部还没有分享的比赛",
   preview_none_hint: "已确认的竞技场比赛会显示在这里。",
   preview_write: "发第一篇帖子",
@@ -332,6 +332,11 @@ const socialTags: PartialMessages<SocialTagsKey> = {
   picker_found_one: "找到 1 人。请用方向键选择。",
   picker_found: "找到 {n} 人。请用方向键选择。",
   picker_tagged: "已标记 {name}。",
+  picker_start: "输入名字来标记某人",
+  picker_start_said: "输入名字，标记你的社区俱乐部中的人。",
+  picker_limit: "最多可标记 10 人。",
+  picker_untagged: "已移除标记。",
+  tag_you: "你",
   tag_remove: "移除我的标记",
   tag_removed: "你的标记已移除。",
   tag_remove_failed: "无法移除你的标记。请检查网络连接后重试。",
@@ -806,7 +811,7 @@ const market: PartialMessages<MarketKey> = {
   act_withdraw_confirmed_q: "撤回你的请求？卖家会收到通知，商品会重新上架出售。",
   // Marketplace v2 in the players' app.
   search_placeholder: "物品、价格或地点",
-  search_hint: "一个输入框搜全部：物品名称、价格（如 50、50-100、under 100）或城镇。词语至少三个字母。",
+  search_hint: "一个输入框搜全部：物品名称、价格（如 50、50-100、<100）或城镇。每个词至少三个字。",
   search_clear: "清除搜索",
   search_loading: "正在搜索…",
   search_showing: "“{text}”的搜索结果",
@@ -830,7 +835,7 @@ const market: PartialMessages<MarketKey> = {
   delivery_pickup_hint: "买家上门自取。",
   delivery_meetup_hint: "双方在公共场所见面。",
   form_delivery_hint: "勾选所有适合你的方式，至少一种。",
-  form_delivery_terms: "你取消了：{ways}。仍在等待的买家的请求将被撤回，并需要重新确认。",
+  form_delivery_terms: "你取消了：{ways}。仍在等待的买家的请求将被撤回，对方需要重新提出请求。",
   unverified_delivery: "如果是送货，请在收到物品时付款，切勿提前付款。",
   detail_delivery: "如何拿到商品",
   form_photos_n: "照片（{n}/{max}）",
@@ -942,7 +947,7 @@ const market: PartialMessages<MarketKey> = {
   rate_comment_hint: "会公开显示在对方的资料上。请勿填写电话、邮箱或链接。",
   rate_edit_note: "在对方评价之前可以修改。之后评价将公开且无法更改。",
   rate_send: "发送评价",
-  err_rating_not_allowed: "评语中请勿包含电话、邮箱、链接或聊天应用名称。",
+  err_rating_not_allowed: "评语中请勿包含电话、邮箱、链接或聊天软件名称。",
 };
 
 /** Keyed by the name the screen asks for (apps/app/src/lib/ns-words.ts), as ./zh-namespaces.ts's `zhNs`. */

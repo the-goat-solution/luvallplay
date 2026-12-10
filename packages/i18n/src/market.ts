@@ -889,13 +889,13 @@ const vi: Messages<keyof typeof en> = {
   trade_confirm_title: "Bạn đã nhận được hàng chưa?",
   trade_confirm_body: "{name} đã đánh dấu món này là đã bán cho bạn.",
   trade_confirm_yes: "Rồi, tôi đã nhận",
-  trade_confirm_no: "Chưa, không có giao dịch này",
+  trade_confirm_no: "Không, giao dịch này không diễn ra",
   trade_confirm_by: "Nếu không trả lời trước ngày {date}, xem như bạn đã nhận.",
   trade_then_rate: "Sau đó hai bên có thể đánh giá nhau.",
   trade_confirm_done: "Cảm ơn bạn. Giao dịch đã hoàn tất.",
   trade_dispute_title: "Báo rằng giao dịch này không diễn ra?",
   trade_dispute_body: "{name} sẽ được báo. Cả hai sẽ không thể đánh giá giao dịch này. Nếu sau đó bạn nhận được món đồ, bạn vẫn có thể xác nhận ở đây.",
-  trade_dispute_send: "Không có giao dịch",
+  trade_dispute_send: "Giao dịch không diễn ra",
   trade_dispute_done: "Đã ghi nhận. Người bán đã được báo.",
   trade_awaiting_title: "Đang chờ {name} xác nhận",
   trade_awaiting_body: "Bạn đã đánh dấu món này là đã bán cho {name}. Nếu họ không trả lời trước ngày {date}, xem như họ đã nhận.",
@@ -910,7 +910,7 @@ const vi: Messages<keyof typeof en> = {
   trade_rate_title: "Giao dịch với {name} thế nào?",
   trade_rate_body: "Giao dịch đã hoàn tất. Bạn có thể đánh giá đến ngày {date}.",
   trade_rate_button: "Đánh giá {name}",
-  trade_their_rated: "{name} đã đánh giá bạn. Hãy đánh giá lại để xem.",
+  trade_their_rated: "{name} đã đánh giá bạn. Hãy đánh giá họ để xem.",
   trade_rated_title: "Bạn đã đánh giá {name}",
   trade_rated_body: "Đánh giá của bạn sẽ hiện khi {name} cũng đã đánh giá, hoặc vào ngày {date}. Đến lúc đó chỉ mình bạn thấy.",
   trade_done_title: "Hai bên đã đánh giá nhau",
@@ -951,7 +951,7 @@ const vi: Messages<keyof typeof en> = {
   rate_comment_hint: "Hiện công khai trên hồ sơ của họ. Không ghi số điện thoại, email hay đường link.",
   rate_edit_note: "Bạn có thể sửa cho đến khi người kia đánh giá. Sau đó đánh giá sẽ công khai và không sửa được.",
   rate_send: "Gửi đánh giá",
-  err_rating_not_allowed: "Đừng ghi số điện thoại, email, đường link hay tên ứng dụng chat trong nhận xét.",
+  err_rating_not_allowed: "Đừng ghi số điện thoại, email, đường link hay tên ứng dụng nhắn tin trong nhận xét.",
 };
 
 /** How many Marketplace rules there are: rule_1 … rule_7, each with a title (rule_N_title). */

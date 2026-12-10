@@ -355,9 +355,9 @@ const vi: Messages<keyof typeof en> = {
   feed_empty_button: "Viết bài đầu tiên",
 
   preview_title: "Cộng đồng",
-  preview_open: "Thêm",
+  preview_open: "Xem thêm",
   preview_empty: "Chưa có gì liên quan đến bạn",
-  preview_empty_hint: "Bài bạn viết, hoặc bài nhắc đến bạn, sẽ hiện ở đây. Bài của mọi người nằm trong Cộng đồng.",
+  preview_empty_hint: "Bài bạn viết, hoặc bài gắn thẻ bạn, sẽ hiện ở đây. Bài của mọi người nằm trong Cộng đồng.",
   preview_none: "Câu lạc bộ của bạn chưa chia sẻ trận nào",
   preview_none_hint: "Các trận Arena đã xác nhận sẽ hiện ở đây.",
   preview_write: "Viết bài đầu tiên",

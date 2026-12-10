@@ -41,10 +41,10 @@ const wide = (p: SkeletonPage, w: SkeletonPage["wide"], narrow?: SkeletonPage["n
 const onStage = (p: SkeletonPage): SkeletonPage => ({ ...p, stage: true });
 
 export const PAGES = {
-  home: wide(page(/^\/(home)?$/, "nav_home", "stack", "", "{home-lead {greeting P.greeting-date T} B362.sk-hero-card {quick-links B88 B88 B88}} {home-area H.section-title.home-area-head C364 C439 C253}"), {
-    body: "{home-lead {greeting P.greeting-date T} B295.sk-hero-card {quick-links B66 B66 B66}} {home-area H.section-title.home-area-head [ C491 | C455 C253 ]}",
-    // Under 360 px its status card and the feed's card wrap onto more lines.
-  }, { body: "{home-lead {greeting P.greeting-date T} B414.sk-hero-card {quick-links B88 B88 B88}} {home-area H.section-title.home-area-head C389 C439 C253}" }),
+  home: wide(page(/^\/(home)?$/, "nav_home", "stack", "", "{home-lead {greeting P.greeting-date T} B190.sk-hero-card} {home-area C400 C330}"), {
+    body: "{home-lead {greeting P.greeting-date T} B176.sk-hero-card} {home-area [ C400 | C400 ]}",
+    // Under 360 px its status block wraps onto more lines.
+  }, { body: "{home-lead {greeting P.greeting-date T} B214.sk-hero-card} {home-area C420 C330}" }),
   player: wide(page(/^\/player$/, "nav_player", "player", "T", "[ C692 C540 C209 S4 C214 | C121 C99 C135 C874 ]"), { body: "[ C690 C420 C222 S4 C198 | C128 C136 C143 C882 ]" }),
   // The rank card holds the kit bag now (one strip), then the achievements grid: its height measured at 393 px (APP81);
   // the wide layout's is still estimated.
@@ -66,17 +66,17 @@ export const PAGES = {
   poll: page(/^\/polls\/\d+$/, "poll", "stack", "t", "C420 C300"),
   welcome: page(/^\/welcome$/, "welcome", "", "", "C452.narrow"),
   visionLabel: page(/^\/vision\/label$/, "vision-label", "vision-label", "T", "C289"),
-  feed: page(/^\/community$/, "nav_community", "stack social", "{card-head.social-head T K2}", "C226 C201 C201 C223"),
+  feed: page(/^\/community$/, "nav_community", "stack social", "{social-title T O44} B44", "C226 B44 C201 C201 C223"),
   post: page(/^\/community\/posts\//, "nav_community", "stack social", "T", "C260 R2"),
   communityClub: page(/^\/community\/clubs\//, "club_group", "stack social club-group", "B184 B44.sk-btn", "B48 C201 C201"),
   // The new navigation's Home and Community (pageFor picks them; no address of their own).
-  homeV2: wide(page(/^$/, "nav_home", "stack", "", "{home-lead {greeting P.greeting-date T} B362.sk-hero-card {quick-links B88 B88 B88}} {home-area H.section-title B96 C439 C253}"), {
-    body: "{home-lead {greeting P.greeting-date T} B295.sk-hero-card {quick-links B66 B66 B66}} {home-area [ H.section-title B96 C491 | C455 C253 ]}",
+  homeV2: wide(page(/^$/, "nav_home", "stack", "", "{home-lead {greeting P.greeting-date T} B190.sk-hero-card} {home-area C400 C330}"), {
+    body: "{home-lead {greeting P.greeting-date T} B176.sk-hero-card} {home-area [ C400 | C400 ]}",
   }),
-  feedV2: page(/^$/, "nav_community", "stack social", "{social-title T O44}", "B48 B44 C201 C201 C223"),
+  feedV2: page(/^$/, "nav_community", "stack social", "{social-title T O44} B44", "B48 B44 C201 C201 C223"),
   person: page(/^\/community\/people\//, "nav_community", "stack social", "{profile-head O80.avatar-large {profile-who T P}}", "C201 C201"),
   communityCard: page(/^\/community\/(join|rules)$/, "nav_community", "stack social", "", "C640"),
-  market: page(/^\/market$/, "nav_market", "stack market", "{sk-split T K2} B48", "K4 G6"),
+  market: page(/^\/market$/, "nav_market", "stack market", "{social-title T O44} B44", "K2 B48 K4 G6"),
   listing: page(/^\/market\/\d+$/, "nav_market", "stack market", "T", "B320 C220"),
   marketCard: page(/^\/market\//, "nav_market", "stack market", "T", "C480"),
 } satisfies Record<string, SkeletonPage>;

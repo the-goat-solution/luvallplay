@@ -292,3 +292,12 @@ export function applyPick(text: string, caret: number, mention: Mention, name: s
   const insert = `@${name} `;
   return { text: text.slice(0, mention.start) + insert + text.slice(caret), caret: mention.start + insert.length };
 }
+
+/**
+ * Home's Community highlights: of the feed's newest posts, the ones people answered most (kudos and comments
+ * together), the newest first among equals; so with nothing answered yet they are simply the newest.
+ */
+export function highlightPosts<P extends Pick<Post, "id" | "kudos" | "comments" | "createdAt">>(posts: readonly P[], limit = 3): P[] {
+  const loved = (p: P) => p.kudos + p.comments;
+  return [...posts].sort((a, b) => loved(b) - loved(a) || b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, Math.max(0, limit));
+}

@@ -1,11 +1,8 @@
-// What Home imports to place "From players": MarketPreview, fetched only for
-// someone with a club that has the Marketplace on (its config lists the
-// module), so Home's own chunk carries none of the Marketplace's code or
-// words and nobody else ever downloads them (the first screen's budget,
-// scripts/check-budget.mjs). It brings its own "Across Luvallplay" area, so
-// without the Marketplace there is no area at all (docs/design/home-makeover.md §3.5).
+// What Home imports to place "Marketplace highlights": MarketPreview, fetched only for someone with a club that has
+// the Marketplace on (its config lists the module), so Home's own chunk carries none of the Marketplace's code or
+// words and nobody else ever downloads them (the first screen's budget, scripts/check-budget.mjs). Nothing is held
+// while it arrives: with nothing listed the section isn't there at all (docs/design/app-restructure).
 import { lazy, Suspense } from "react";
-import { HomeArea } from "../../components/HomeArea.tsx";
 import { useAnyClubWith } from "../../hooks.tsx";
 
 const MarketPreview = lazy(() => import("./Page.tsx").then((m) => m.loadMarketPreview()).then((m) => ({ default: m.MarketPreview })));
@@ -14,7 +11,7 @@ export function LazyMarketPreview() {
   if (!useAnyClubWith("marketplace")) return null;
   return (
     <Suspense fallback={null}>
-      <MarketPreview Area={HomeArea} />
+      <MarketPreview />
     </Suspense>
   );
 }

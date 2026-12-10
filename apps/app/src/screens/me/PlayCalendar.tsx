@@ -301,7 +301,8 @@ export function DroppedNotices() {
 
 const LIST_SIZE = 5;
 
-export function CalendarCard({ rows, sub }: { rows: CalendarRow[]; sub?: string }) {
+/** `embedded`: inside Home's status block (NextUp.tsx), whose button already names it: the heading is kept for screen readers only. */
+export function CalendarCard({ rows, sub, embedded = false }: { rows: CalendarRow[]; sub?: string; embedded?: boolean }) {
   const { t, timezone } = usePlace();
   const titleId = useId();
   const { calView } = usePrefs();
@@ -321,9 +322,9 @@ export function CalendarCard({ rows, sub }: { rows: CalendarRow[]; sub?: string 
   };
   const next = upcoming(rows, todayOf, LIST_SIZE);
   return (
-    <section className="card stack cal-card" aria-labelledby={titleId}>
+    <section className={`card stack cal-card${embedded ? " cal-embedded" : ""}`} aria-labelledby={titleId}>
       <div className="card-head">
-        <h2 id={titleId}>{t("cal_title")}</h2>
+        <h2 id={titleId} className={embedded ? "visually-hidden" : undefined}>{t("cal_title")}</h2>
         {rows.length > 0 && (
           <div className="segmented cal-views" role="group" aria-label={t("cal_view")}>
             {(["week", "list"] as const).map((v) => (

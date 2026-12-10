@@ -282,7 +282,7 @@ describe("deleting an account deletes its Social data; the download includes it"
       beforeEach(async () => {
         await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
         await admin.query(`TRUNCATE social_post_photos, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
-        await admin.query(`TRUNCATE market_notices, market_contact_reveals, market_commitments, market_questions, market_listing_photos, market_listings, market_members`);
+        await admin.query(`TRUNCATE market_trade_ratings, market_trades, market_notices, market_contact_reveals, market_commitments, market_questions, market_listing_photos, market_listings, market_members`);
         await admin.query(`DELETE FROM player_photos WHERE id > 10`);
         await admin.query(
           `INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'social', true), ($1, 'social', true), (1, 'marketplace', true), ($1, 'marketplace', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`,

@@ -75,7 +75,7 @@ export function readNumber(raw: string): number | null {
     value = Number(digits);
   } else return null;
   value *= scale;
-  return Number.isFinite(value) && value >= 0 && value <= PRICE_READ_MAX ? Math.round(value * 100) / 100 : null;
+  return Number.isFinite(value) && value >= 0 && value <= PRICE_READ_MAX ? Number(value.toFixed(2)) : null;
 }
 
 /** Reads the search field. See the top of the file. */

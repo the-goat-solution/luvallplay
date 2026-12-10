@@ -37,7 +37,8 @@ type TxClient = { query: (text: string, params?: unknown[]) => Promise<{ rows: R
 // ── No database ─────────────────────────────────────────────────────────────
 
 test("the two new kinds of report target, and which are taken down in place", () => {
-  assert.deepEqual(TARGET_TYPES.slice(-2), ["tag", "club_cover"]);
+  // Community's two, and after them the Marketplace's trade rating (0069).
+  assert.deepEqual(TARGET_TYPES.slice(-3), ["tag", "club_cover", "trade_rating"]);
   assert.equal(isTakenDownInPlace("club_cover"), true);
   assert.equal(isTakenDownInPlace("gallery_photo"), true);
   assert.equal(isTakenDownInPlace("tag"), false, "a tag is taken off in social_tags, not through the club functions");

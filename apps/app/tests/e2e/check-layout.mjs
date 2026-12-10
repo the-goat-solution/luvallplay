@@ -275,7 +275,7 @@ try {
               }
               if (!clipped && (r.right > vw + 1 || r.left < -1) && !el.closest("svg, .court-art, [aria-hidden='true']")) out.push(["element outside the screen", `${sel(el)} ${Math.round(r.left)}→${Math.round(r.right)} of ${vw}`]);
               // Words cut off: a control or heading whose text is wider than its box and clipped, with no ellipsis.
-              if (/^(BUTTON|A|H1|H2|LABEL)$/.test(el.tagName) && !el.classList.contains("page-title") && el.scrollWidth > el.clientWidth + 2 && /(hidden|clip)/.test(cs.overflowX) && cs.textOverflow !== "ellipsis") out.push(["text cut off", `${sel(el)} "${(el.textContent || "").trim().slice(0, 30)}"`]);
+              if (/^(BUTTON|A|H1|H2|LABEL)$/.test(el.tagName) && !el.classList.contains("page-title") && !el.classList.contains("visually-hidden") && el.scrollWidth > el.clientWidth + 2 && /(hidden|clip)/.test(cs.overflowX) && cs.textOverflow !== "ellipsis") out.push(["text cut off", `${sel(el)} "${(el.textContent || "").trim().slice(0, 30)}"`]);
               // A section that should be flat but still wears a box (or a box that lost its padding).
               if (el.classList.contains("card") && !el.closest(".stage")) {
                 const boxed = cs.boxShadow !== "none" || (parseFloat(cs.borderLeftWidth) > 0 && cs.borderLeftColor !== "rgba(0, 0, 0, 0)");

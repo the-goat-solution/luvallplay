@@ -91,6 +91,12 @@ export const socialPerson = z.object({
   mine: z.boolean(),
   followedByMe: z.boolean(),
   visibility: socialVisibility.nullable(),
+  /**
+   * Their Marketplace public id (market.member, market.browse `seller`), when the person asking has the
+   * Marketplace and may see them there; null otherwise (not a member, no Marketplace, suspended, blocked).
+   * Left out by older servers.
+   */
+  marketPublicId: z.string().nullable().optional(),
 });
 export const socialPersonResponse = z.object({ profile: socialPerson });
 

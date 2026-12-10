@@ -48,7 +48,7 @@ const NEXT: Record<TradeStatus, Partial<Record<TradeEvent, { to: TradeStatus; by
     cancel: { to: "cancelled", by: ["seller", "buyer", "system"] },
   },
   // Only the buyer can take a dispute back; nothing completes it by itself.
-  disputed: { confirm: { to: "completed", by: ["buyer"] }, cancel: { to: "cancelled", by: ["system"] } },
+  disputed: { confirm: { to: "completed", by: ["buyer"] }, cancel: { to: "cancelled", by: ["seller", "buyer", "system"] } },
   completed: {},
   cancelled: {},
 };

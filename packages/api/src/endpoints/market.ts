@@ -8,7 +8,7 @@
 // across server instances and refuses when the shared count can't be read
 // (failClosed). Anything the person can't see is 404 not_found, exactly as an
 // id nobody has. Reports and blocks are the shared `moderation.*` endpoints
-// (target types listing, question, answer).
+// (target types listing, question, answer, trade_rating).
 import { defineEndpoints, MIN } from "../endpoint.ts";
 import * as S from "../schemas.ts";
 
@@ -63,7 +63,7 @@ export const marketEndpoints = defineEndpoints("market", {
   // Refusal: 404 not_found.
   "market.sold": {
     method: "POST", path: "/market/listings/{id}/sold", auth: "session", scope: "account",
-    params: S.marketIdParams, response: S.okResponse,
+    params: S.marketIdParams, response: S.marketSoldResponse,
     rateLimit: write(60, MIN),
   },
   "market.mine": {
@@ -148,5 +148,61 @@ export const marketEndpoints = defineEndpoints("market", {
     method: "POST", path: "/market/clubs/{clubId}/photos", auth: "session", scope: "account",
     params: S.marketPhotoParams, body: S.marketPhotoAddRequest, response: S.marketPhotoAddResponse,
     rateLimit: write(30, 10 * MIN),
+  },
+  // ── Trades and trade ratings (Marketplace v2; docs/design/marketplace-v2-backend/API.md) ──
+  // The person's own trades (they sold, or it was sold to them), with what each lets them do now.
+  "market.trades": {
+    method: "GET", path: "/market/trades", auth: "session", scope: "account",
+    response: S.marketTradesResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  // Refusal: 404 not_found (not the person's own trade).
+  "market.trade": {
+    method: "GET", path: "/market/trades/{id}", auth: "session", scope: "account",
+    params: S.marketIdParams, response: S.marketTradeResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  // The buyer: "I received it". The trade is complete and both may rate. Again changes nothing.
+  // Refusals: 403 forbidden (the seller); 404 not_found; 409 not_open.
+  "market.tradeConfirm": {
+    method: "POST", path: "/market/trades/{id}/confirm", auth: "session", scope: "account",
+    params: S.marketIdParams, response: S.marketTradeResponse,
+    rateLimit: write(20, 10 * MIN),
+  },
+  // The buyer: "it didn't happen". Nobody rates; they may still confirm for 30 days after the sale.
+  // Refusals: 403 forbidden (the seller); 404 not_found; 409 not_open (complete or cancelled already).
+  "market.tradeDispute": {
+    method: "POST", path: "/market/trades/{id}/dispute", auth: "session", scope: "account",
+    params: S.marketIdParams, response: S.marketTradeResponse,
+    rateLimit: write(20, 10 * MIN),
+  },
+  // Rate the other person, once. The same rating sent again is answered as the first time.
+  "market.tradeRate": {
+    method: "POST", path: "/market/trades/{id}/rating", auth: "session", scope: "account",
+    params: S.marketIdParams, body: S.marketRatingRequest, response: S.marketTradeResponse,
+    rateLimit: write(20, 10 * MIN),
+  },
+  // Change one's own rating: for 24 hours, and only while the other person hasn't rated.
+  "market.tradeRateEdit": {
+    method: "PATCH", path: "/market/trades/{id}/rating", auth: "session", scope: "account",
+    params: S.marketIdParams, body: S.marketRatingRequest, response: S.marketTradeResponse,
+    rateLimit: write(20, 10 * MIN),
+  },
+  // A member's public profile, and their published ratings. Refusal: 404 not_found.
+  "market.member": {
+    method: "GET", path: "/market/members/{publicId}", auth: "session", scope: "account",
+    params: S.marketMemberParams, response: S.marketMemberResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  "market.memberRatings": {
+    method: "GET", path: "/market/members/{publicId}/ratings", auth: "session", scope: "account",
+    params: S.marketMemberParams, query: S.marketMemberRatingsQuery, response: S.marketMemberRatingsResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  // "My profile": the person's own listings in groups, and their reputation.
+  "market.profile": {
+    method: "GET", path: "/market/profile", auth: "session", scope: "account",
+    response: S.marketProfileResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
   },
 });

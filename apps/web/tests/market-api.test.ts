@@ -34,7 +34,7 @@ const all = () => Object.entries(ENDPOINTS as Record<string, Endpoint>);
 const guarded = () => all().filter(([id]) => id.startsWith("market."));
 const routeFile = (e: Endpoint) => `${APP_DIR}${e.path.replace(/\{(\w+)\}/g, "[$1]")}/route.ts`;
 /** A value of the right shape for each path parameter, so only access decides. */
-const PARAM_VALUES: Record<string, string> = { id: "1", clubId: "1" };
+const PARAM_VALUES: Record<string, string> = { id: "1", clubId: "1", publicId: "AAAAAAAAAAAA" };
 
 /** Writes that share one count: the buyer's (commit, withdraw) and the seller's answer to a buyer (confirm, decline, release). */
 const GROUPS = [
@@ -168,7 +168,7 @@ describe("the Marketplace's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_
     assert.equal(r.status, 201, said(r));
     return r.json.listing as Record<string, unknown> & { id: number; termsVersion: number };
   };
-  const clean = () => admin.query(`TRUNCATE market_contact_reveals, market_notices, market_commitments, market_questions, market_listing_photos, market_listings, market_members, user_blocks, player_suspensions CASCADE`);
+  const clean = () => admin.query(`TRUNCATE content_reports, market_trade_ratings, market_trades, market_contact_reveals, market_notices, market_commitments, market_questions, market_listing_photos, market_listings, market_members, user_blocks, player_suspensions CASCADE`);
 
   before(async () => {
     assert.ok(BASE_URL, "DATA_GUARD_TEST_URL must be set (DATA_GUARD_REQUIRE_DB=1)");
@@ -355,7 +355,7 @@ describe("the Marketplace's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_
     assert.ok(!JSON.stringify(seen.json).includes("mia.member"), "no email in a listing");
     const browsed = await call("market.browse", PETE, { query: "category=racquets&text=astrox" });
     assert.deepEqual((browsed.json.listings as Record<string, unknown>[]).map((l) => l.id), [listing.id]);
-    assert.deepEqual((await call("market.browse", PETE, { query: "category=shoes" })).json, { listings: [], next: null });
+    assert.deepEqual((await call("market.browse", PETE, { query: "category=shoes" })).json, { listings: [], next: null, search: null });
 
     for (const extra of [{ status: "sold" }, { sellerTenantId: 1 }]) assert.equal(said(await call("market.update", MIA, { params: { id }, body: { priceMinor: 100, ...extra } })), '400 {"error":"bad_request"}', JSON.stringify(extra));
     const changed = await call("market.update", MIA, { params: { id }, body: { priceMinor: 12000 } });
@@ -369,8 +369,8 @@ describe("the Marketplace's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_
     assert.equal(said(await call("market.renew", MIA, { params: { id } })), '409 {"error":"renewals_used"}');
 
     assert.equal(said(await call("market.sold", PETE, { params: { id } })), '404 {"error":"not_found"}');
-    assert.equal(said(await call("market.sold", MIA, { params: { id } })), '200 {"ok":true}');
-    assert.deepEqual((await call("market.browse", PETE)).json, { listings: [], next: null }, "sold leaves browse");
+    assert.equal(said(await call("market.sold", MIA, { params: { id } })), '200 {"ok":true,"trade":null}');
+    assert.deepEqual((await call("market.browse", PETE)).json, { listings: [], next: null, search: null }, "sold leaves browse");
     assert.equal(said(await call("market.remove", MIA, { params: { id } })), '200 {"ok":true}');
     const own = await call("market.listing", MIA, { params: { id } });
     assert.deepEqual([own.status, ((own.json.listing as Record<string, unknown>).own as Record<string, unknown>).status], [200, "removed"], "the seller still sees it");
@@ -516,6 +516,144 @@ describe("the Marketplace's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_
     await admin.query(`DELETE FROM rate_limits`);
   });
 
+  test("Marketplace v2 over HTTP: delivery options, the search echo, a sale's trade, blind ratings, the public profile, \"my profile\", and the Community person's Marketplace id", async () => {
+    await open();
+    await clean();
+    await join(MIA, "Mia Wolfe");
+    await join(PETE, "Pete Rangi");
+    await join(QUINN, "Quinn");
+    const me = await call("market.me", MIA);
+    assert.deepEqual(me.json.deliveryOptions, ["delivery", "pickup", "meetup"]);
+    const limits = me.json.limits as Record<string, unknown>;
+    assert.deepEqual([limits.photos, limits.ratingComment, limits.tradeConfirmDays, limits.tradeRatingDays, limits.ratingEditHours], [[1, 10], 300, 7, 30, 24]);
+    const miaId = String((me.json.member as Record<string, unknown>).publicId);
+
+    // Delivery options, on create and update; refusals as codes.
+    assert.equal(said(await call("market.create", MIA, { body: await listingBody(MIA, { deliveryOptions: [] }) })), '400 {"error":"delivery_required"}');
+    assert.equal(said(await call("market.create", MIA, { body: await listingBody(MIA, { deliveryOptions: ["drone"] }) })), '400 {"error":"delivery_invalid"}');
+    const eleven: number[] = [];
+    for (let i = 0; i < 11; i++) eleven.push(await photo(MIA));
+    assert.equal(said(await call("market.create", MIA, { body: await listingBody(MIA, { photoIds: eleven }) })), '400 {"error":"too_many_photos"}');
+    const listing = await list(MIA, { deliveryOptions: ["meetup", "delivery"], photoIds: eleven.slice(0, 10) });
+    assert.deepEqual(listing.deliveryOptions, ["delivery", "meetup"]);
+    assert.equal((listing.photos as unknown[]).length, 10);
+    assert.deepEqual((listing.photos as Record<string, unknown>[])[0].width, 1200);
+    const patched = await call("market.update", MIA, { params: { id: listing.id }, body: { deliveryOptions: ["pickup", "delivery", "meetup"] } });
+    assert.equal(patched.status, 200, said(patched));
+    assert.deepEqual((patched.json.listing as Record<string, unknown>).deliveryOptions, ["delivery", "pickup", "meetup"]);
+    // The update's body is still strict: nothing but a listing's own fields.
+    assert.equal(said(await call("market.update", MIA, { params: { id: listing.id }, body: { deliveryOptions: ["pickup"], sellerId: PETE } })), '400 {"error":"bad_request"}');
+
+    // Browse: the seller on the card, the seller filter, the search and what it was read as.
+    const found = await call("market.browse", PETE, { query: `text=${encodeURIComponent("astrox under 200")}&seller=${miaId}` });
+    assert.equal(found.status, 200, said(found));
+    assert.deepEqual(found.json.search, { words: ["astrox"], price: { min: null, max: 200 } });
+    const card = (found.json.listings as Record<string, unknown>[])[0];
+    assert.deepEqual([card.id, card.seller, card.photoCount, card.deliveryOptions, (card.matched as string[]).sort()], [
+      listing.id,
+      { publicId: miaId, displayName: "Mia Wolfe", rating: { average: null, count: 0 } },
+      10,
+      ["delivery", "pickup", "meetup"],
+      ["price", "title"],
+    ]);
+    assert.deepEqual((await call("market.browse", PETE, { query: "seller=AAAAAAAAAAAA" })).json, { listings: [], next: null, search: null });
+    assert.deepEqual((await call("market.browse", PETE, { query: "text=over%201000" })).json.listings, []);
+
+    // A sale: commit, confirm, sold. The answer carries the trade; the buyer is asked.
+    const c = await call("market.commit", PETE, { params: { id: listing.id }, body: { termsVersion: 1, consentToShareEmail: true } });
+    assert.equal(c.status, 201, said(c));
+    assert.equal((await call("market.confirm", MIA, { params: { id: (c.json.commitment as Record<string, unknown>).id as number } })).status, 200);
+    const sold = await call("market.sold", MIA, { params: { id: listing.id } });
+    assert.equal(sold.status, 200, said(sold));
+    const opened = sold.json.trade as Record<string, unknown>;
+    assert.deepEqual([opened.role, opened.status, opened.canConfirm, opened.canRate], ["seller", "awaiting_buyer", false, false]);
+    const tradeId = Number(opened.id);
+    const trade = async (who: number) => (await call("market.trade", who, { params: { id: tradeId } })).json.trade as Record<string, unknown>;
+
+    // Only its two people; ids that aren't theirs or aren't ids.
+    assert.equal(said(await call("market.trade", QUINN, { params: { id: tradeId } })), '404 {"error":"not_found"}');
+    assert.equal(said(await call("market.trade", MIA, { params: { id: "abc" } })), '404 {"error":"not_found"}');
+    assert.equal(said(await call("market.tradeRate", QUINN, { params: { id: tradeId }, body: { stars: 5 } })), '404 {"error":"not_found"}');
+    assert.equal(said(await call("market.tradeConfirm", QUINN, { params: { id: tradeId } })), '404 {"error":"not_found"}');
+    assert.deepEqual(((await call("market.trades", QUINN)).json.trades as unknown[]).length, 0);
+    assert.deepEqual(((await call("market.trades", PETE)).json.trades as Record<string, unknown>[]).map((t) => [t.id, t.role, t.canConfirm, t.canDispute]), [[tradeId, "buyer", true, true]]);
+    // The listing's own screen carries the trade, for its two people only.
+    assert.equal(((await call("market.listing", PETE, { params: { id: listing.id } })).json.listing as Record<string, Record<string, unknown>>).trade.id, tradeId);
+    assert.equal(((await call("market.mine", MIA)).json.listings as Record<string, Record<string, unknown>>[])[0].trade.id, tradeId);
+
+    // Too early to rate; the seller can't confirm for the buyer; a rating's body is checked.
+    assert.equal(said(await call("market.tradeRate", MIA, { params: { id: tradeId }, body: { stars: 5 } })), '409 {"error":"not_open"}');
+    assert.equal(said(await call("market.tradeConfirm", MIA, { params: { id: tradeId } })), '403 {"error":"forbidden"}');
+    const confirmed = await call("market.tradeConfirm", PETE, { params: { id: tradeId } });
+    assert.deepEqual([confirmed.status, (confirmed.json.trade as Record<string, unknown>).status, (confirmed.json.trade as Record<string, unknown>).canRate], [200, "completed", true]);
+    assert.equal(said(await call("market.tradeDispute", PETE, { params: { id: tradeId } })), '409 {"error":"not_open"}');
+    assert.equal(said(await call("market.tradeRate", PETE, { params: { id: tradeId }, body: {} })), '400 {"error":"bad_request"}');
+    assert.equal(said(await call("market.tradeRate", PETE, { params: { id: tradeId }, body: { stars: 9 } })), '400 {"error":"stars_invalid"}');
+    assert.equal(said(await call("market.tradeRate", PETE, { params: { id: tradeId }, body: { stars: 5, comment: "text me 021 555 1234" } })), '400 {"error":"not_allowed"}');
+    assert.equal(said(await call("market.tradeRate", PETE, { params: { id: tradeId }, body: { stars: 5, comment: "x".repeat(301) } })), '400 {"error":"too_long"}');
+
+    // Blind until both have rated.
+    const first = await call("market.tradeRate", PETE, { params: { id: tradeId }, body: { stars: 5, comment: "Great seller", rateeId: QUINN } });
+    assert.equal(first.status, 200, said(first));
+    assert.deepEqual(await rows(`SELECT rater_id, ratee_id, stars::int FROM market_trade_ratings`), [{ rater_id: PETE, ratee_id: MIA, stars: 5 }], "who is rated is the trade's, whatever is sent");
+    const blind = await trade(MIA);
+    assert.deepEqual([blind.theirRated, blind.theirRating, blind.canRate], [true, null, true]);
+    const edited = await call("market.tradeRateEdit", PETE, { params: { id: tradeId }, body: { stars: 4, comment: "Good seller" } });
+    assert.deepEqual([edited.status, ((edited.json.trade as Record<string, Record<string, unknown>>).myRating).stars], [200, 4]);
+    assert.equal(said(await call("market.tradeRateEdit", MIA, { params: { id: tradeId }, body: { stars: 1 } })), '404 {"error":"not_found"}');
+    assert.equal(said(await call("market.tradeRate", PETE, { params: { id: tradeId }, body: { stars: 1 } })), '409 {"error":"already_rated"}');
+    const second = await call("market.tradeRate", MIA, { params: { id: tradeId }, body: { stars: 5 } });
+    assert.equal(second.status, 200, said(second));
+    assert.deepEqual(((second.json.trade as Record<string, Record<string, unknown>>).theirRating).comment, "Good seller");
+    assert.equal(said(await call("market.tradeRateEdit", PETE, { params: { id: tradeId }, body: { stars: 1 } })), '409 {"error":"not_editable"}');
+
+    // The public profile and its ratings; nobody's for a made-up id.
+    const profile = await call("market.member", QUINN, { params: { publicId: miaId } });
+    assert.equal(profile.status, 200, said(profile));
+    assert.deepEqual([(profile.json.ratings as Record<string, Record<string, unknown>>).asSeller, profile.json.completedTrades, profile.json.mine], [{ count: 1, average: 4, distribution: [0, 0, 0, 1, 0] }, { asSeller: 1, asBuyer: 0 }, false]);
+    const ratings = await call("market.memberRatings", QUINN, { params: { publicId: miaId }, query: "as=seller" });
+    assert.equal(ratings.status, 200, said(ratings));
+    assert.deepEqual((ratings.json.ratings as Record<string, unknown>[]).map((r) => [r.stars, r.comment, r.by, r.as]), [[4, "Good seller", "Pete R.", "seller"]]);
+    assert.equal(said(await call("market.member", QUINN, { params: { publicId: "AAAAAAAAAAAA" } })), '404 {"error":"not_found"}');
+    assert.equal(said(await call("market.member", QUINN, { params: { publicId: "../../etc" } })), '404 {"error":"not_found"}');
+    assert.equal(said(await call("market.memberRatings", QUINN, { params: { publicId: miaId }, query: "before=2026-01-01T00:00:00Z" })), '400 {"error":"bad_request"}', "a cursor is both halves or neither");
+    assert.ok(!JSON.stringify([profile.json, ratings.json]).includes("@"), "no email in a profile");
+
+    // "My profile".
+    const mine = await call("market.profile", MIA);
+    assert.equal(mine.status, 200, said(mine));
+    assert.deepEqual(mine.json.counts, { active: 0, committed: 0, sold: 1, expired: 0 });
+    assert.equal(((mine.json.listings as Record<string, Record<string, Record<string, unknown>>[]>).sold)[0].trade.id, tradeId);
+
+    // A rating can be reported through the shared endpoint.
+    const ratingId = Number((await rows(`SELECT id FROM market_trade_ratings WHERE rater_id = $1`, [PETE]))[0].id);
+    assert.equal((await call("moderation.report", MIA, { body: { targetType: "trade_rating", targetId: ratingId, reason: "harassment" } })).status, 201);
+    assert.equal(said(await call("moderation.report", PETE, { body: { targetType: "trade_rating", targetId: ratingId, reason: "harassment" } })), '404 {"error":"not_found"}', "not one's own");
+
+    // From Community: a person's profile says their Marketplace id, when the viewer has the Marketplace too.
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'social', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`);
+    await admin.query(`DELETE FROM social_profiles WHERE player_id = ANY($1)`, [[MIA, QUINN, TAMA]]);
+    for (const [id, pid] of [[MIA, "SocialMia001"], [QUINN, "SocialQuin01"], [TAMA, "SocialTama01"]] as const) {
+      await admin.query(`INSERT INTO social_profiles (player_id, public_id, display_name, visibility, adult_confirmed_at, rules_version) SELECT $1, $2, 'Someone', 'club', now(), (SELECT max(rules_version) FROM social_profiles)`, [id, pid]).catch(() => undefined);
+    }
+    try {
+      const person = await call("social.profile", QUINN, { params: { id: "SocialMia001" } });
+      if (person.status === 200) {
+        assert.equal((person.json.profile as Record<string, unknown>).marketPublicId, miaId);
+        // Tama never joined the Marketplace: null, not an error.
+        const none = await call("social.profile", QUINN, { params: { id: "SocialTama01" } });
+        if (none.status === 200) assert.equal((none.json.profile as Record<string, unknown>).marketPublicId, null);
+      } else {
+        // Social's own gate (its rules version) is not this test's: the library's answer is covered in market-trades.test.ts.
+        assert.ok([403, 404].includes(person.status), said(person));
+      }
+    } finally {
+      delete process.env.SOCIAL_AVAILABILITY;
+      await admin.query(`UPDATE tenant_modules SET enabled = false WHERE tenant_id = 1 AND module_id = 'social'`);
+    }
+  });
+
   test("the daily job: the scheduler's secret only; past-date listings expire, waiting buyers are declined; again changes nothing", async () => {
     await open();
     await clean();
@@ -536,12 +674,12 @@ describe("the Marketplace's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_
     assert.equal((await rows(`SELECT status FROM market_listings WHERE id = $1`, [old.id]))[0].status, "active", "nothing expired while off");
     process.env.MARKET_AVAILABILITY = "available";
     const first = await run("Bearer market-cron-secret");
-    assert.deepEqual([first.status, await first.json()], [200, { ok: true, expired: 1 }]);
+    assert.deepEqual([first.status, await first.json()], [200, { ok: true, expired: 1, tradesCompleted: 0, ratingsPublished: 0, rateRequests: 0 }]);
     assert.deepEqual(
       (await rows(`SELECT id, status FROM market_listings ORDER BY id`)).map((r) => [Number(r.id), r.status]),
       [[old.id, "expired"], [fresh.id, "active"]],
     );
     assert.equal((await rows(`SELECT state FROM market_commitments WHERE id = $1`, [(c.json.commitment as Record<string, unknown>).id]))[0].state, "declined");
-    assert.deepEqual(await (await run("Bearer market-cron-secret")).json(), { ok: true, expired: 0 });
+    assert.deepEqual(await (await run("Bearer market-cron-secret")).json(), { ok: true, expired: 0, tradesCompleted: 0, ratingsPublished: 0, rateRequests: 0 });
   });
 });

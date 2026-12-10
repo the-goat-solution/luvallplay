@@ -11,7 +11,7 @@ import { clubParams } from "./clubs.ts";
  * comment it is in, as "post:<id>" or "comment:<id>": only the person tagged can report their tag. A club's cover
  * (C7) by the club's slug.
  */
-export const reportTargetType = z.enum(["profile", "post", "comment", "listing", "question", "answer", "tag", "club_cover"]);
+export const reportTargetType = z.enum(["profile", "post", "comment", "listing", "question", "answer", "tag", "club_cover", "trade_rating"]);
 /**
  * A report. Refusals: 400 invalid_reason, details_too_long; 404 not_found.
  * A repeat of the person's own open report is accepted the same way.

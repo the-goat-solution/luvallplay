@@ -180,6 +180,8 @@ test("the trade's states: every allowed step, and every refused one", () => {
     ["awaiting_buyer", "cancel", "buyer", "cancelled"],
     ["awaiting_buyer", "cancel", "system", "cancelled"],
     ["disputed", "confirm", "buyer", "completed"],
+    ["disputed", "cancel", "seller", "cancelled"],
+    ["disputed", "cancel", "buyer", "cancelled"],
     ["disputed", "cancel", "system", "cancelled"],
   ];
   for (const from of TRADE_STATUSES) {

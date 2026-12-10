@@ -80,6 +80,14 @@ export const NOTICE_TYPES = {
   // club's owners and admins, the club's cover. Inbox only (no push): it needs no answer. Listed before the other
   // Community types so the plain "social" kind keeps follow's look.
   moderated: { kind: "social", icon: "close", tone: "accent" },
+  // A sale between two members (Marketplace v2, docs/design/marketplace-v2-backend/ratings-design.md): "did you get
+  // it?" to the buyer when the seller marks the item sold, "rate how it went" to both once the trade is complete,
+  // "you were rated" to the one rated, and "the buyer says it didn't happen" to the seller (Inbox only). The kind is
+  // "social": the Marketplace is still a hidden module, and a switch of its own in Settings would show it to everyone.
+  tradeConfirm: { kind: "social", icon: "bag", tone: "accent" },
+  tradeRate: { kind: "social", icon: "star", tone: "primary" },
+  tradeRated: { kind: "social", icon: "star", tone: "heart" },
+  tradeDisputed: { kind: "social", icon: "info", tone: "accent" },
   // Community. A tag (build sheet item C5) is a social moment: the rally-coral tone, like kudos. Listed first so the
   // plain "social" kind keeps follow's look (the app's lib/notice.ts: the last of a kind wins).
   mention: { kind: "social", icon: "user", tone: "heart" },

@@ -12544,6 +12544,10 @@
             "t": "string",
             "optional": true
           },
+          "seller": {
+            "t": "string",
+            "optional": true
+          },
           "sport": {
             "t": "string",
             "optional": true
@@ -12581,14 +12585,61 @@
                 "condition": {
                   "t": "string"
                 },
+                "cover": {
+                  "t": "object",
+                  "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "url": {
+                      "t": "string"
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
+                },
                 "createdAt": {
                   "t": "string"
                 },
                 "currency": {
                   "t": "string"
                 },
+                "deliveryOptions": {
+                  "t": "array",
+                  "of": {
+                    "t": "enum",
+                    "values": [
+                      "delivery",
+                      "pickup",
+                      "meetup"
+                    ]
+                  },
+                  "optional": true
+                },
                 "id": {
                   "t": "number"
+                },
+                "matched": {
+                  "t": "array",
+                  "of": {
+                    "t": "enum",
+                    "values": [
+                      "title",
+                      "description",
+                      "city",
+                      "price"
+                    ]
+                  },
+                  "optional": true
+                },
+                "photoCount": {
+                  "t": "number",
+                  "optional": true
                 },
                 "photoUrl": {
                   "t": "string",
@@ -12596,6 +12647,96 @@
                 },
                 "priceMinor": {
                   "t": "number"
+                },
+                "seller": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "joinedAt": {
+                      "t": "string",
+                      "optional": true
+                    },
+                    "publicId": {
+                      "t": "string"
+                    },
+                    "rating": {
+                      "t": "object",
+                      "fields": {
+                        "average": {
+                          "t": "number",
+                          "nullable": true
+                        },
+                        "count": {
+                          "t": "number"
+                        }
+                      },
+                      "optional": true
+                    },
+                    "ratings": {
+                      "t": "object",
+                      "fields": {
+                        "asBuyer": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            },
+                            "distribution": {
+                              "t": "array",
+                              "of": {
+                                "t": "number"
+                              }
+                            }
+                          }
+                        },
+                        "asSeller": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            },
+                            "distribution": {
+                              "t": "array",
+                              "of": {
+                                "t": "number"
+                              }
+                            }
+                          }
+                        },
+                        "overall": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            },
+                            "distribution": {
+                              "t": "array",
+                              "of": {
+                                "t": "number"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "optional": true
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
                 },
                 "sport": {
                   "t": "string"
@@ -12617,6 +12758,33 @@
               }
             },
             "nullable": true
+          },
+          "search": {
+            "t": "object",
+            "fields": {
+              "price": {
+                "t": "object",
+                "fields": {
+                  "max": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "min": {
+                    "t": "number",
+                    "nullable": true
+                  }
+                },
+                "nullable": true
+              },
+              "words": {
+                "t": "array",
+                "of": {
+                  "t": "string"
+                }
+              }
+            },
+            "nullable": true,
+            "optional": true
           }
         }
       }
@@ -12747,6 +12915,13 @@
           "condition": {
             "t": "string"
           },
+          "deliveryOptions": {
+            "t": "array",
+            "of": {
+              "t": "string"
+            },
+            "optional": true
+          },
           "description": {
             "t": "string",
             "optional": true
@@ -12815,11 +12990,41 @@
               "condition": {
                 "t": "string"
               },
+              "cover": {
+                "t": "object",
+                "fields": {
+                  "height": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "url": {
+                    "t": "string"
+                  },
+                  "width": {
+                    "t": "number",
+                    "nullable": true
+                  }
+                },
+                "nullable": true,
+                "optional": true
+              },
               "createdAt": {
                 "t": "string"
               },
               "currency": {
                 "t": "string"
+              },
+              "deliveryOptions": {
+                "t": "array",
+                "of": {
+                  "t": "enum",
+                  "values": [
+                    "delivery",
+                    "pickup",
+                    "meetup"
+                  ]
+                },
+                "optional": true
               },
               "description": {
                 "t": "string"
@@ -12829,6 +13034,19 @@
               },
               "id": {
                 "t": "number"
+              },
+              "matched": {
+                "t": "array",
+                "of": {
+                  "t": "enum",
+                  "values": [
+                    "title",
+                    "description",
+                    "city",
+                    "price"
+                  ]
+                },
+                "optional": true
               },
               "mine": {
                 "t": "boolean"
@@ -12867,6 +13085,10 @@
                 },
                 "nullable": true
               },
+              "photoCount": {
+                "t": "number",
+                "optional": true
+              },
               "photoUrl": {
                 "t": "string",
                 "nullable": true
@@ -12876,6 +13098,11 @@
                 "of": {
                   "t": "object",
                   "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "id": {
                       "t": "number",
                       "optional": true
@@ -12894,6 +13121,11 @@
                     "url": {
                       "t": "string",
                       "nullable": true
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true,
+                      "optional": true
                     }
                   }
                 }
@@ -12910,8 +13142,85 @@
                   "displayName": {
                     "t": "string"
                   },
+                  "joinedAt": {
+                    "t": "string",
+                    "optional": true
+                  },
                   "publicId": {
                     "t": "string"
+                  },
+                  "rating": {
+                    "t": "object",
+                    "fields": {
+                      "average": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "count": {
+                        "t": "number"
+                      }
+                    },
+                    "optional": true
+                  },
+                  "ratings": {
+                    "t": "object",
+                    "fields": {
+                      "asBuyer": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      },
+                      "asSeller": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      },
+                      "overall": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "optional": true
                   }
                 },
                 "nullable": true
@@ -12924,6 +13233,173 @@
               },
               "title": {
                 "t": "string"
+              },
+              "trade": {
+                "t": "object",
+                "fields": {
+                  "canConfirm": {
+                    "t": "boolean"
+                  },
+                  "canDispute": {
+                    "t": "boolean"
+                  },
+                  "canRate": {
+                    "t": "boolean"
+                  },
+                  "completedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "completedBy": {
+                    "t": "enum",
+                    "values": [
+                      "buyer",
+                      "auto"
+                    ],
+                    "nullable": true
+                  },
+                  "confirmBy": {
+                    "t": "string"
+                  },
+                  "disputedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "listing": {
+                    "t": "object",
+                    "fields": {
+                      "cover": {
+                        "t": "object",
+                        "fields": {
+                          "height": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "url": {
+                            "t": "string"
+                          },
+                          "width": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        },
+                        "nullable": true
+                      },
+                      "currency": {
+                        "t": "string"
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "priceMinor": {
+                        "t": "number"
+                      },
+                      "title": {
+                        "t": "string"
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "myRating": {
+                    "t": "object",
+                    "fields": {
+                      "comment": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "t": "string"
+                      },
+                      "editableUntil": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "editedAt": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "published": {
+                        "t": "boolean"
+                      },
+                      "stars": {
+                        "t": "number"
+                      },
+                      "state": {
+                        "t": "enum",
+                        "values": [
+                          "visible",
+                          "hidden"
+                        ]
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "other": {
+                    "t": "object",
+                    "fields": {
+                      "displayName": {
+                        "t": "string"
+                      },
+                      "publicId": {
+                        "t": "string"
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "ratingClosesAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "role": {
+                    "t": "enum",
+                    "values": [
+                      "seller",
+                      "buyer"
+                    ]
+                  },
+                  "soldAt": {
+                    "t": "string"
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "awaiting_buyer",
+                      "completed",
+                      "disputed",
+                      "cancelled"
+                    ]
+                  },
+                  "theirRated": {
+                    "t": "boolean"
+                  },
+                  "theirRating": {
+                    "t": "object",
+                    "fields": {
+                      "comment": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "t": "string"
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "stars": {
+                        "t": "number"
+                      }
+                    },
+                    "nullable": true
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "unverified": {
                 "t": "boolean"
@@ -13053,11 +13529,41 @@
               "condition": {
                 "t": "string"
               },
+              "cover": {
+                "t": "object",
+                "fields": {
+                  "height": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "url": {
+                    "t": "string"
+                  },
+                  "width": {
+                    "t": "number",
+                    "nullable": true
+                  }
+                },
+                "nullable": true,
+                "optional": true
+              },
               "createdAt": {
                 "t": "string"
               },
               "currency": {
                 "t": "string"
+              },
+              "deliveryOptions": {
+                "t": "array",
+                "of": {
+                  "t": "enum",
+                  "values": [
+                    "delivery",
+                    "pickup",
+                    "meetup"
+                  ]
+                },
+                "optional": true
               },
               "description": {
                 "t": "string"
@@ -13067,6 +13573,19 @@
               },
               "id": {
                 "t": "number"
+              },
+              "matched": {
+                "t": "array",
+                "of": {
+                  "t": "enum",
+                  "values": [
+                    "title",
+                    "description",
+                    "city",
+                    "price"
+                  ]
+                },
+                "optional": true
               },
               "mine": {
                 "t": "boolean"
@@ -13105,6 +13624,10 @@
                 },
                 "nullable": true
               },
+              "photoCount": {
+                "t": "number",
+                "optional": true
+              },
               "photoUrl": {
                 "t": "string",
                 "nullable": true
@@ -13114,6 +13637,11 @@
                 "of": {
                   "t": "object",
                   "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "id": {
                       "t": "number",
                       "optional": true
@@ -13132,6 +13660,11 @@
                     "url": {
                       "t": "string",
                       "nullable": true
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true,
+                      "optional": true
                     }
                   }
                 }
@@ -13148,8 +13681,85 @@
                   "displayName": {
                     "t": "string"
                   },
+                  "joinedAt": {
+                    "t": "string",
+                    "optional": true
+                  },
                   "publicId": {
                     "t": "string"
+                  },
+                  "rating": {
+                    "t": "object",
+                    "fields": {
+                      "average": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "count": {
+                        "t": "number"
+                      }
+                    },
+                    "optional": true
+                  },
+                  "ratings": {
+                    "t": "object",
+                    "fields": {
+                      "asBuyer": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      },
+                      "asSeller": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      },
+                      "overall": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "optional": true
                   }
                 },
                 "nullable": true
@@ -13162,6 +13772,173 @@
               },
               "title": {
                 "t": "string"
+              },
+              "trade": {
+                "t": "object",
+                "fields": {
+                  "canConfirm": {
+                    "t": "boolean"
+                  },
+                  "canDispute": {
+                    "t": "boolean"
+                  },
+                  "canRate": {
+                    "t": "boolean"
+                  },
+                  "completedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "completedBy": {
+                    "t": "enum",
+                    "values": [
+                      "buyer",
+                      "auto"
+                    ],
+                    "nullable": true
+                  },
+                  "confirmBy": {
+                    "t": "string"
+                  },
+                  "disputedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "listing": {
+                    "t": "object",
+                    "fields": {
+                      "cover": {
+                        "t": "object",
+                        "fields": {
+                          "height": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "url": {
+                            "t": "string"
+                          },
+                          "width": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        },
+                        "nullable": true
+                      },
+                      "currency": {
+                        "t": "string"
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "priceMinor": {
+                        "t": "number"
+                      },
+                      "title": {
+                        "t": "string"
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "myRating": {
+                    "t": "object",
+                    "fields": {
+                      "comment": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "t": "string"
+                      },
+                      "editableUntil": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "editedAt": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "published": {
+                        "t": "boolean"
+                      },
+                      "stars": {
+                        "t": "number"
+                      },
+                      "state": {
+                        "t": "enum",
+                        "values": [
+                          "visible",
+                          "hidden"
+                        ]
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "other": {
+                    "t": "object",
+                    "fields": {
+                      "displayName": {
+                        "t": "string"
+                      },
+                      "publicId": {
+                        "t": "string"
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "ratingClosesAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "role": {
+                    "t": "enum",
+                    "values": [
+                      "seller",
+                      "buyer"
+                    ]
+                  },
+                  "soldAt": {
+                    "t": "string"
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "awaiting_buyer",
+                      "completed",
+                      "disputed",
+                      "cancelled"
+                    ]
+                  },
+                  "theirRated": {
+                    "t": "boolean"
+                  },
+                  "theirRating": {
+                    "t": "object",
+                    "fields": {
+                      "comment": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "t": "string"
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "stars": {
+                        "t": "number"
+                      }
+                    },
+                    "nullable": true
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "unverified": {
                 "t": "boolean"
@@ -13223,6 +14000,13 @@
               "t": "string"
             }
           },
+          "deliveryOptions": {
+            "t": "array",
+            "of": {
+              "t": "string"
+            },
+            "optional": true
+          },
           "limits": {
             "t": "object",
             "fields": {
@@ -13256,14 +14040,34 @@
               "questionsPerDay": {
                 "t": "number"
               },
+              "ratingComment": {
+                "t": "number",
+                "optional": true
+              },
+              "ratingEditHours": {
+                "t": "number",
+                "optional": true
+              },
               "renewals": {
                 "t": "number"
+              },
+              "search": {
+                "t": "number",
+                "optional": true
               },
               "title": {
                 "t": "array",
                 "of": {
                   "t": "number"
                 }
+              },
+              "tradeConfirmDays": {
+                "t": "number",
+                "optional": true
+              },
+              "tradeRatingDays": {
+                "t": "number",
+                "optional": true
               }
             }
           },
@@ -13300,6 +14104,392 @@
             ],
             "nullable": true,
             "optional": true
+          }
+        }
+      }
+    },
+    "market.member": {
+      "method": "GET",
+      "path": "/market/members/{publicId}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "publicId": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "completedTrades": {
+            "t": "object",
+            "fields": {
+              "asBuyer": {
+                "t": "number"
+              },
+              "asSeller": {
+                "t": "number"
+              }
+            }
+          },
+          "listings": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "category": {
+                  "t": "string"
+                },
+                "city": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "club": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string"
+                    }
+                  },
+                  "nullable": true
+                },
+                "condition": {
+                  "t": "string"
+                },
+                "cover": {
+                  "t": "object",
+                  "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "url": {
+                      "t": "string"
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "currency": {
+                  "t": "string"
+                },
+                "deliveryOptions": {
+                  "t": "array",
+                  "of": {
+                    "t": "enum",
+                    "values": [
+                      "delivery",
+                      "pickup",
+                      "meetup"
+                    ]
+                  },
+                  "optional": true
+                },
+                "id": {
+                  "t": "number"
+                },
+                "matched": {
+                  "t": "array",
+                  "of": {
+                    "t": "enum",
+                    "values": [
+                      "title",
+                      "description",
+                      "city",
+                      "price"
+                    ]
+                  },
+                  "optional": true
+                },
+                "photoCount": {
+                  "t": "number",
+                  "optional": true
+                },
+                "photoUrl": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "priceMinor": {
+                  "t": "number"
+                },
+                "seller": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "joinedAt": {
+                      "t": "string",
+                      "optional": true
+                    },
+                    "publicId": {
+                      "t": "string"
+                    },
+                    "rating": {
+                      "t": "object",
+                      "fields": {
+                        "average": {
+                          "t": "number",
+                          "nullable": true
+                        },
+                        "count": {
+                          "t": "number"
+                        }
+                      },
+                      "optional": true
+                    },
+                    "ratings": {
+                      "t": "object",
+                      "fields": {
+                        "asBuyer": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            },
+                            "distribution": {
+                              "t": "array",
+                              "of": {
+                                "t": "number"
+                              }
+                            }
+                          }
+                        },
+                        "asSeller": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            },
+                            "distribution": {
+                              "t": "array",
+                              "of": {
+                                "t": "number"
+                              }
+                            }
+                          }
+                        },
+                        "overall": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            },
+                            "distribution": {
+                              "t": "array",
+                              "of": {
+                                "t": "number"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "optional": true
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
+                },
+                "sport": {
+                  "t": "string"
+                },
+                "title": {
+                  "t": "string"
+                }
+              }
+            }
+          },
+          "member": {
+            "t": "object",
+            "fields": {
+              "displayName": {
+                "t": "string"
+              },
+              "joinedAt": {
+                "t": "string"
+              },
+              "publicId": {
+                "t": "string"
+              }
+            }
+          },
+          "mine": {
+            "t": "boolean"
+          },
+          "next": {
+            "t": "object",
+            "fields": {
+              "before": {
+                "t": "string"
+              },
+              "beforeId": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          },
+          "ratings": {
+            "t": "object",
+            "fields": {
+              "asBuyer": {
+                "t": "object",
+                "fields": {
+                  "average": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "count": {
+                    "t": "number"
+                  },
+                  "distribution": {
+                    "t": "array",
+                    "of": {
+                      "t": "number"
+                    }
+                  }
+                }
+              },
+              "asSeller": {
+                "t": "object",
+                "fields": {
+                  "average": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "count": {
+                    "t": "number"
+                  },
+                  "distribution": {
+                    "t": "array",
+                    "of": {
+                      "t": "number"
+                    }
+                  }
+                }
+              },
+              "overall": {
+                "t": "object",
+                "fields": {
+                  "average": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "count": {
+                    "t": "number"
+                  },
+                  "distribution": {
+                    "t": "array",
+                    "of": {
+                      "t": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.memberRatings": {
+      "method": "GET",
+      "path": "/market/members/{publicId}/ratings",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "publicId": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "as": {
+            "t": "enum",
+            "values": [
+              "seller",
+              "buyer"
+            ],
+            "optional": true
+          },
+          "before": {
+            "t": "string",
+            "optional": true
+          },
+          "beforeId": {
+            "t": "number",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "next": {
+            "t": "object",
+            "fields": {
+              "before": {
+                "t": "string"
+              },
+              "beforeId": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          },
+          "ratings": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "as": {
+                  "t": "enum",
+                  "values": [
+                    "seller",
+                    "buyer"
+                  ]
+                },
+                "at": {
+                  "t": "string"
+                },
+                "by": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "comment": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "id": {
+                  "t": "number"
+                },
+                "stars": {
+                  "t": "number"
+                }
+              }
+            }
           }
         }
       }
@@ -13401,11 +14591,41 @@
                 "condition": {
                   "t": "string"
                 },
+                "cover": {
+                  "t": "object",
+                  "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "url": {
+                      "t": "string"
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
+                },
                 "createdAt": {
                   "t": "string"
                 },
                 "currency": {
                   "t": "string"
+                },
+                "deliveryOptions": {
+                  "t": "array",
+                  "of": {
+                    "t": "enum",
+                    "values": [
+                      "delivery",
+                      "pickup",
+                      "meetup"
+                    ]
+                  },
+                  "optional": true
                 },
                 "description": {
                   "t": "string"
@@ -13415,6 +14635,19 @@
                 },
                 "id": {
                   "t": "number"
+                },
+                "matched": {
+                  "t": "array",
+                  "of": {
+                    "t": "enum",
+                    "values": [
+                      "title",
+                      "description",
+                      "city",
+                      "price"
+                    ]
+                  },
+                  "optional": true
                 },
                 "mine": {
                   "t": "boolean"
@@ -13453,6 +14686,10 @@
                   },
                   "nullable": true
                 },
+                "photoCount": {
+                  "t": "number",
+                  "optional": true
+                },
                 "photoUrl": {
                   "t": "string",
                   "nullable": true
@@ -13462,6 +14699,11 @@
                   "of": {
                     "t": "object",
                     "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true,
+                        "optional": true
+                      },
                       "id": {
                         "t": "number",
                         "optional": true
@@ -13480,6 +14722,11 @@
                       "url": {
                         "t": "string",
                         "nullable": true
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true,
+                        "optional": true
                       }
                     }
                   }
@@ -13496,8 +14743,85 @@
                     "displayName": {
                       "t": "string"
                     },
+                    "joinedAt": {
+                      "t": "string",
+                      "optional": true
+                    },
                     "publicId": {
                       "t": "string"
+                    },
+                    "rating": {
+                      "t": "object",
+                      "fields": {
+                        "average": {
+                          "t": "number",
+                          "nullable": true
+                        },
+                        "count": {
+                          "t": "number"
+                        }
+                      },
+                      "optional": true
+                    },
+                    "ratings": {
+                      "t": "object",
+                      "fields": {
+                        "asBuyer": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            },
+                            "distribution": {
+                              "t": "array",
+                              "of": {
+                                "t": "number"
+                              }
+                            }
+                          }
+                        },
+                        "asSeller": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            },
+                            "distribution": {
+                              "t": "array",
+                              "of": {
+                                "t": "number"
+                              }
+                            }
+                          }
+                        },
+                        "overall": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            },
+                            "distribution": {
+                              "t": "array",
+                              "of": {
+                                "t": "number"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "optional": true
                     }
                   },
                   "nullable": true
@@ -13510,6 +14834,173 @@
                 },
                 "title": {
                   "t": "string"
+                },
+                "trade": {
+                  "t": "object",
+                  "fields": {
+                    "canConfirm": {
+                      "t": "boolean"
+                    },
+                    "canDispute": {
+                      "t": "boolean"
+                    },
+                    "canRate": {
+                      "t": "boolean"
+                    },
+                    "completedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "completedBy": {
+                      "t": "enum",
+                      "values": [
+                        "buyer",
+                        "auto"
+                      ],
+                      "nullable": true
+                    },
+                    "confirmBy": {
+                      "t": "string"
+                    },
+                    "disputedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "listing": {
+                      "t": "object",
+                      "fields": {
+                        "cover": {
+                          "t": "object",
+                          "fields": {
+                            "height": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "url": {
+                              "t": "string"
+                            },
+                            "width": {
+                              "t": "number",
+                              "nullable": true
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "currency": {
+                          "t": "string"
+                        },
+                        "id": {
+                          "t": "number"
+                        },
+                        "priceMinor": {
+                          "t": "number"
+                        },
+                        "title": {
+                          "t": "string"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "myRating": {
+                      "t": "object",
+                      "fields": {
+                        "comment": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "t": "string"
+                        },
+                        "editableUntil": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "editedAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "id": {
+                          "t": "number"
+                        },
+                        "published": {
+                          "t": "boolean"
+                        },
+                        "stars": {
+                          "t": "number"
+                        },
+                        "state": {
+                          "t": "enum",
+                          "values": [
+                            "visible",
+                            "hidden"
+                          ]
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "other": {
+                      "t": "object",
+                      "fields": {
+                        "displayName": {
+                          "t": "string"
+                        },
+                        "publicId": {
+                          "t": "string"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "ratingClosesAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "role": {
+                      "t": "enum",
+                      "values": [
+                        "seller",
+                        "buyer"
+                      ]
+                    },
+                    "soldAt": {
+                      "t": "string"
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "awaiting_buyer",
+                        "completed",
+                        "disputed",
+                        "cancelled"
+                      ]
+                    },
+                    "theirRated": {
+                      "t": "boolean"
+                    },
+                    "theirRating": {
+                      "t": "object",
+                      "fields": {
+                        "comment": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "t": "string"
+                        },
+                        "id": {
+                          "t": "number"
+                        },
+                        "stars": {
+                          "t": "number"
+                        }
+                      },
+                      "nullable": true
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
                 },
                 "unanswered": {
                   "t": "number"
@@ -13652,6 +15143,2163 @@
         "t": "record",
         "of": {
           "t": "unknown"
+        }
+      }
+    },
+    "market.profile": {
+      "method": "GET",
+      "path": "/market/profile",
+      "auth": "session",
+      "response": {
+        "t": "object",
+        "fields": {
+          "completedTrades": {
+            "t": "object",
+            "fields": {
+              "asBuyer": {
+                "t": "number"
+              },
+              "asSeller": {
+                "t": "number"
+              }
+            }
+          },
+          "counts": {
+            "t": "object",
+            "fields": {
+              "active": {
+                "t": "number"
+              },
+              "committed": {
+                "t": "number"
+              },
+              "expired": {
+                "t": "number"
+              },
+              "sold": {
+                "t": "number"
+              }
+            }
+          },
+          "listings": {
+            "t": "object",
+            "fields": {
+              "active": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "category": {
+                      "t": "string"
+                    },
+                    "city": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "club": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "commitment": {
+                      "t": "object",
+                      "fields": {
+                        "id": {
+                          "t": "number"
+                        },
+                        "state": {
+                          "t": "enum",
+                          "values": [
+                            "requested",
+                            "confirmed",
+                            "declined",
+                            "withdrawn",
+                            "released"
+                          ]
+                        },
+                        "termsVersion": {
+                          "t": "number"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "commitments": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "buyer": {
+                            "t": "object",
+                            "fields": {
+                              "displayName": {
+                                "t": "string"
+                              },
+                              "publicId": {
+                                "t": "string"
+                              }
+                            }
+                          },
+                          "createdAt": {
+                            "t": "string"
+                          },
+                          "currentTerms": {
+                            "t": "boolean"
+                          },
+                          "id": {
+                            "t": "number"
+                          },
+                          "listingId": {
+                            "t": "number"
+                          },
+                          "state": {
+                            "t": "enum",
+                            "values": [
+                              "requested",
+                              "confirmed",
+                              "declined",
+                              "withdrawn",
+                              "released"
+                            ]
+                          },
+                          "termsVersion": {
+                            "t": "number"
+                          }
+                        }
+                      }
+                    },
+                    "condition": {
+                      "t": "string"
+                    },
+                    "cover": {
+                      "t": "object",
+                      "fields": {
+                        "height": {
+                          "t": "number",
+                          "nullable": true
+                        },
+                        "url": {
+                          "t": "string"
+                        },
+                        "width": {
+                          "t": "number",
+                          "nullable": true
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "createdAt": {
+                      "t": "string"
+                    },
+                    "currency": {
+                      "t": "string"
+                    },
+                    "deliveryOptions": {
+                      "t": "array",
+                      "of": {
+                        "t": "enum",
+                        "values": [
+                          "delivery",
+                          "pickup",
+                          "meetup"
+                        ]
+                      },
+                      "optional": true
+                    },
+                    "description": {
+                      "t": "string"
+                    },
+                    "expiresAt": {
+                      "t": "string"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "matched": {
+                      "t": "array",
+                      "of": {
+                        "t": "enum",
+                        "values": [
+                          "title",
+                          "description",
+                          "city",
+                          "price"
+                        ]
+                      },
+                      "optional": true
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "own": {
+                      "t": "object",
+                      "fields": {
+                        "clubId": {
+                          "t": "number",
+                          "optional": true
+                        },
+                        "hidden": {
+                          "t": "boolean"
+                        },
+                        "photoCheck": {
+                          "t": "enum",
+                          "values": [
+                            "approved",
+                            "waiting",
+                            "refused"
+                          ]
+                        },
+                        "renewals": {
+                          "t": "number"
+                        },
+                        "status": {
+                          "t": "enum",
+                          "values": [
+                            "active",
+                            "committed",
+                            "sold",
+                            "expired",
+                            "removed"
+                          ]
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "photoCount": {
+                      "t": "number",
+                      "optional": true
+                    },
+                    "photoUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "photos": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "height": {
+                            "t": "number",
+                            "nullable": true,
+                            "optional": true
+                          },
+                          "id": {
+                            "t": "number",
+                            "optional": true
+                          },
+                          "position": {
+                            "t": "number"
+                          },
+                          "state": {
+                            "t": "enum",
+                            "values": [
+                              "approved",
+                              "waiting",
+                              "gone"
+                            ]
+                          },
+                          "url": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "width": {
+                            "t": "number",
+                            "nullable": true,
+                            "optional": true
+                          }
+                        }
+                      }
+                    },
+                    "priceMinor": {
+                      "t": "number"
+                    },
+                    "reserved": {
+                      "t": "boolean"
+                    },
+                    "seller": {
+                      "t": "object",
+                      "fields": {
+                        "displayName": {
+                          "t": "string"
+                        },
+                        "joinedAt": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "publicId": {
+                          "t": "string"
+                        },
+                        "rating": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            }
+                          },
+                          "optional": true
+                        },
+                        "ratings": {
+                          "t": "object",
+                          "fields": {
+                            "asBuyer": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "asSeller": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "overall": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "optional": true
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "sport": {
+                      "t": "string"
+                    },
+                    "termsVersion": {
+                      "t": "number"
+                    },
+                    "title": {
+                      "t": "string"
+                    },
+                    "trade": {
+                      "t": "object",
+                      "fields": {
+                        "canConfirm": {
+                          "t": "boolean"
+                        },
+                        "canDispute": {
+                          "t": "boolean"
+                        },
+                        "canRate": {
+                          "t": "boolean"
+                        },
+                        "completedAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "completedBy": {
+                          "t": "enum",
+                          "values": [
+                            "buyer",
+                            "auto"
+                          ],
+                          "nullable": true
+                        },
+                        "confirmBy": {
+                          "t": "string"
+                        },
+                        "disputedAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "id": {
+                          "t": "number"
+                        },
+                        "listing": {
+                          "t": "object",
+                          "fields": {
+                            "cover": {
+                              "t": "object",
+                              "fields": {
+                                "height": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "url": {
+                                  "t": "string"
+                                },
+                                "width": {
+                                  "t": "number",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            },
+                            "currency": {
+                              "t": "string"
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "priceMinor": {
+                              "t": "number"
+                            },
+                            "title": {
+                              "t": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "myRating": {
+                          "t": "object",
+                          "fields": {
+                            "comment": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "createdAt": {
+                              "t": "string"
+                            },
+                            "editableUntil": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "editedAt": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "published": {
+                              "t": "boolean"
+                            },
+                            "stars": {
+                              "t": "number"
+                            },
+                            "state": {
+                              "t": "enum",
+                              "values": [
+                                "visible",
+                                "hidden"
+                              ]
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "other": {
+                          "t": "object",
+                          "fields": {
+                            "displayName": {
+                              "t": "string"
+                            },
+                            "publicId": {
+                              "t": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "ratingClosesAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "role": {
+                          "t": "enum",
+                          "values": [
+                            "seller",
+                            "buyer"
+                          ]
+                        },
+                        "soldAt": {
+                          "t": "string"
+                        },
+                        "status": {
+                          "t": "enum",
+                          "values": [
+                            "awaiting_buyer",
+                            "completed",
+                            "disputed",
+                            "cancelled"
+                          ]
+                        },
+                        "theirRated": {
+                          "t": "boolean"
+                        },
+                        "theirRating": {
+                          "t": "object",
+                          "fields": {
+                            "comment": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "createdAt": {
+                              "t": "string"
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "stars": {
+                              "t": "number"
+                            }
+                          },
+                          "nullable": true
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "unanswered": {
+                      "t": "number"
+                    },
+                    "unverified": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "committed": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "category": {
+                      "t": "string"
+                    },
+                    "city": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "club": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "commitment": {
+                      "t": "object",
+                      "fields": {
+                        "id": {
+                          "t": "number"
+                        },
+                        "state": {
+                          "t": "enum",
+                          "values": [
+                            "requested",
+                            "confirmed",
+                            "declined",
+                            "withdrawn",
+                            "released"
+                          ]
+                        },
+                        "termsVersion": {
+                          "t": "number"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "commitments": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "buyer": {
+                            "t": "object",
+                            "fields": {
+                              "displayName": {
+                                "t": "string"
+                              },
+                              "publicId": {
+                                "t": "string"
+                              }
+                            }
+                          },
+                          "createdAt": {
+                            "t": "string"
+                          },
+                          "currentTerms": {
+                            "t": "boolean"
+                          },
+                          "id": {
+                            "t": "number"
+                          },
+                          "listingId": {
+                            "t": "number"
+                          },
+                          "state": {
+                            "t": "enum",
+                            "values": [
+                              "requested",
+                              "confirmed",
+                              "declined",
+                              "withdrawn",
+                              "released"
+                            ]
+                          },
+                          "termsVersion": {
+                            "t": "number"
+                          }
+                        }
+                      }
+                    },
+                    "condition": {
+                      "t": "string"
+                    },
+                    "cover": {
+                      "t": "object",
+                      "fields": {
+                        "height": {
+                          "t": "number",
+                          "nullable": true
+                        },
+                        "url": {
+                          "t": "string"
+                        },
+                        "width": {
+                          "t": "number",
+                          "nullable": true
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "createdAt": {
+                      "t": "string"
+                    },
+                    "currency": {
+                      "t": "string"
+                    },
+                    "deliveryOptions": {
+                      "t": "array",
+                      "of": {
+                        "t": "enum",
+                        "values": [
+                          "delivery",
+                          "pickup",
+                          "meetup"
+                        ]
+                      },
+                      "optional": true
+                    },
+                    "description": {
+                      "t": "string"
+                    },
+                    "expiresAt": {
+                      "t": "string"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "matched": {
+                      "t": "array",
+                      "of": {
+                        "t": "enum",
+                        "values": [
+                          "title",
+                          "description",
+                          "city",
+                          "price"
+                        ]
+                      },
+                      "optional": true
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "own": {
+                      "t": "object",
+                      "fields": {
+                        "clubId": {
+                          "t": "number",
+                          "optional": true
+                        },
+                        "hidden": {
+                          "t": "boolean"
+                        },
+                        "photoCheck": {
+                          "t": "enum",
+                          "values": [
+                            "approved",
+                            "waiting",
+                            "refused"
+                          ]
+                        },
+                        "renewals": {
+                          "t": "number"
+                        },
+                        "status": {
+                          "t": "enum",
+                          "values": [
+                            "active",
+                            "committed",
+                            "sold",
+                            "expired",
+                            "removed"
+                          ]
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "photoCount": {
+                      "t": "number",
+                      "optional": true
+                    },
+                    "photoUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "photos": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "height": {
+                            "t": "number",
+                            "nullable": true,
+                            "optional": true
+                          },
+                          "id": {
+                            "t": "number",
+                            "optional": true
+                          },
+                          "position": {
+                            "t": "number"
+                          },
+                          "state": {
+                            "t": "enum",
+                            "values": [
+                              "approved",
+                              "waiting",
+                              "gone"
+                            ]
+                          },
+                          "url": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "width": {
+                            "t": "number",
+                            "nullable": true,
+                            "optional": true
+                          }
+                        }
+                      }
+                    },
+                    "priceMinor": {
+                      "t": "number"
+                    },
+                    "reserved": {
+                      "t": "boolean"
+                    },
+                    "seller": {
+                      "t": "object",
+                      "fields": {
+                        "displayName": {
+                          "t": "string"
+                        },
+                        "joinedAt": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "publicId": {
+                          "t": "string"
+                        },
+                        "rating": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            }
+                          },
+                          "optional": true
+                        },
+                        "ratings": {
+                          "t": "object",
+                          "fields": {
+                            "asBuyer": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "asSeller": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "overall": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "optional": true
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "sport": {
+                      "t": "string"
+                    },
+                    "termsVersion": {
+                      "t": "number"
+                    },
+                    "title": {
+                      "t": "string"
+                    },
+                    "trade": {
+                      "t": "object",
+                      "fields": {
+                        "canConfirm": {
+                          "t": "boolean"
+                        },
+                        "canDispute": {
+                          "t": "boolean"
+                        },
+                        "canRate": {
+                          "t": "boolean"
+                        },
+                        "completedAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "completedBy": {
+                          "t": "enum",
+                          "values": [
+                            "buyer",
+                            "auto"
+                          ],
+                          "nullable": true
+                        },
+                        "confirmBy": {
+                          "t": "string"
+                        },
+                        "disputedAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "id": {
+                          "t": "number"
+                        },
+                        "listing": {
+                          "t": "object",
+                          "fields": {
+                            "cover": {
+                              "t": "object",
+                              "fields": {
+                                "height": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "url": {
+                                  "t": "string"
+                                },
+                                "width": {
+                                  "t": "number",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            },
+                            "currency": {
+                              "t": "string"
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "priceMinor": {
+                              "t": "number"
+                            },
+                            "title": {
+                              "t": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "myRating": {
+                          "t": "object",
+                          "fields": {
+                            "comment": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "createdAt": {
+                              "t": "string"
+                            },
+                            "editableUntil": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "editedAt": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "published": {
+                              "t": "boolean"
+                            },
+                            "stars": {
+                              "t": "number"
+                            },
+                            "state": {
+                              "t": "enum",
+                              "values": [
+                                "visible",
+                                "hidden"
+                              ]
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "other": {
+                          "t": "object",
+                          "fields": {
+                            "displayName": {
+                              "t": "string"
+                            },
+                            "publicId": {
+                              "t": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "ratingClosesAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "role": {
+                          "t": "enum",
+                          "values": [
+                            "seller",
+                            "buyer"
+                          ]
+                        },
+                        "soldAt": {
+                          "t": "string"
+                        },
+                        "status": {
+                          "t": "enum",
+                          "values": [
+                            "awaiting_buyer",
+                            "completed",
+                            "disputed",
+                            "cancelled"
+                          ]
+                        },
+                        "theirRated": {
+                          "t": "boolean"
+                        },
+                        "theirRating": {
+                          "t": "object",
+                          "fields": {
+                            "comment": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "createdAt": {
+                              "t": "string"
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "stars": {
+                              "t": "number"
+                            }
+                          },
+                          "nullable": true
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "unanswered": {
+                      "t": "number"
+                    },
+                    "unverified": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "expired": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "category": {
+                      "t": "string"
+                    },
+                    "city": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "club": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "commitment": {
+                      "t": "object",
+                      "fields": {
+                        "id": {
+                          "t": "number"
+                        },
+                        "state": {
+                          "t": "enum",
+                          "values": [
+                            "requested",
+                            "confirmed",
+                            "declined",
+                            "withdrawn",
+                            "released"
+                          ]
+                        },
+                        "termsVersion": {
+                          "t": "number"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "commitments": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "buyer": {
+                            "t": "object",
+                            "fields": {
+                              "displayName": {
+                                "t": "string"
+                              },
+                              "publicId": {
+                                "t": "string"
+                              }
+                            }
+                          },
+                          "createdAt": {
+                            "t": "string"
+                          },
+                          "currentTerms": {
+                            "t": "boolean"
+                          },
+                          "id": {
+                            "t": "number"
+                          },
+                          "listingId": {
+                            "t": "number"
+                          },
+                          "state": {
+                            "t": "enum",
+                            "values": [
+                              "requested",
+                              "confirmed",
+                              "declined",
+                              "withdrawn",
+                              "released"
+                            ]
+                          },
+                          "termsVersion": {
+                            "t": "number"
+                          }
+                        }
+                      }
+                    },
+                    "condition": {
+                      "t": "string"
+                    },
+                    "cover": {
+                      "t": "object",
+                      "fields": {
+                        "height": {
+                          "t": "number",
+                          "nullable": true
+                        },
+                        "url": {
+                          "t": "string"
+                        },
+                        "width": {
+                          "t": "number",
+                          "nullable": true
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "createdAt": {
+                      "t": "string"
+                    },
+                    "currency": {
+                      "t": "string"
+                    },
+                    "deliveryOptions": {
+                      "t": "array",
+                      "of": {
+                        "t": "enum",
+                        "values": [
+                          "delivery",
+                          "pickup",
+                          "meetup"
+                        ]
+                      },
+                      "optional": true
+                    },
+                    "description": {
+                      "t": "string"
+                    },
+                    "expiresAt": {
+                      "t": "string"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "matched": {
+                      "t": "array",
+                      "of": {
+                        "t": "enum",
+                        "values": [
+                          "title",
+                          "description",
+                          "city",
+                          "price"
+                        ]
+                      },
+                      "optional": true
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "own": {
+                      "t": "object",
+                      "fields": {
+                        "clubId": {
+                          "t": "number",
+                          "optional": true
+                        },
+                        "hidden": {
+                          "t": "boolean"
+                        },
+                        "photoCheck": {
+                          "t": "enum",
+                          "values": [
+                            "approved",
+                            "waiting",
+                            "refused"
+                          ]
+                        },
+                        "renewals": {
+                          "t": "number"
+                        },
+                        "status": {
+                          "t": "enum",
+                          "values": [
+                            "active",
+                            "committed",
+                            "sold",
+                            "expired",
+                            "removed"
+                          ]
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "photoCount": {
+                      "t": "number",
+                      "optional": true
+                    },
+                    "photoUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "photos": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "height": {
+                            "t": "number",
+                            "nullable": true,
+                            "optional": true
+                          },
+                          "id": {
+                            "t": "number",
+                            "optional": true
+                          },
+                          "position": {
+                            "t": "number"
+                          },
+                          "state": {
+                            "t": "enum",
+                            "values": [
+                              "approved",
+                              "waiting",
+                              "gone"
+                            ]
+                          },
+                          "url": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "width": {
+                            "t": "number",
+                            "nullable": true,
+                            "optional": true
+                          }
+                        }
+                      }
+                    },
+                    "priceMinor": {
+                      "t": "number"
+                    },
+                    "reserved": {
+                      "t": "boolean"
+                    },
+                    "seller": {
+                      "t": "object",
+                      "fields": {
+                        "displayName": {
+                          "t": "string"
+                        },
+                        "joinedAt": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "publicId": {
+                          "t": "string"
+                        },
+                        "rating": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            }
+                          },
+                          "optional": true
+                        },
+                        "ratings": {
+                          "t": "object",
+                          "fields": {
+                            "asBuyer": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "asSeller": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "overall": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "optional": true
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "sport": {
+                      "t": "string"
+                    },
+                    "termsVersion": {
+                      "t": "number"
+                    },
+                    "title": {
+                      "t": "string"
+                    },
+                    "trade": {
+                      "t": "object",
+                      "fields": {
+                        "canConfirm": {
+                          "t": "boolean"
+                        },
+                        "canDispute": {
+                          "t": "boolean"
+                        },
+                        "canRate": {
+                          "t": "boolean"
+                        },
+                        "completedAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "completedBy": {
+                          "t": "enum",
+                          "values": [
+                            "buyer",
+                            "auto"
+                          ],
+                          "nullable": true
+                        },
+                        "confirmBy": {
+                          "t": "string"
+                        },
+                        "disputedAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "id": {
+                          "t": "number"
+                        },
+                        "listing": {
+                          "t": "object",
+                          "fields": {
+                            "cover": {
+                              "t": "object",
+                              "fields": {
+                                "height": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "url": {
+                                  "t": "string"
+                                },
+                                "width": {
+                                  "t": "number",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            },
+                            "currency": {
+                              "t": "string"
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "priceMinor": {
+                              "t": "number"
+                            },
+                            "title": {
+                              "t": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "myRating": {
+                          "t": "object",
+                          "fields": {
+                            "comment": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "createdAt": {
+                              "t": "string"
+                            },
+                            "editableUntil": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "editedAt": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "published": {
+                              "t": "boolean"
+                            },
+                            "stars": {
+                              "t": "number"
+                            },
+                            "state": {
+                              "t": "enum",
+                              "values": [
+                                "visible",
+                                "hidden"
+                              ]
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "other": {
+                          "t": "object",
+                          "fields": {
+                            "displayName": {
+                              "t": "string"
+                            },
+                            "publicId": {
+                              "t": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "ratingClosesAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "role": {
+                          "t": "enum",
+                          "values": [
+                            "seller",
+                            "buyer"
+                          ]
+                        },
+                        "soldAt": {
+                          "t": "string"
+                        },
+                        "status": {
+                          "t": "enum",
+                          "values": [
+                            "awaiting_buyer",
+                            "completed",
+                            "disputed",
+                            "cancelled"
+                          ]
+                        },
+                        "theirRated": {
+                          "t": "boolean"
+                        },
+                        "theirRating": {
+                          "t": "object",
+                          "fields": {
+                            "comment": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "createdAt": {
+                              "t": "string"
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "stars": {
+                              "t": "number"
+                            }
+                          },
+                          "nullable": true
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "unanswered": {
+                      "t": "number"
+                    },
+                    "unverified": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sold": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "category": {
+                      "t": "string"
+                    },
+                    "city": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "club": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "commitment": {
+                      "t": "object",
+                      "fields": {
+                        "id": {
+                          "t": "number"
+                        },
+                        "state": {
+                          "t": "enum",
+                          "values": [
+                            "requested",
+                            "confirmed",
+                            "declined",
+                            "withdrawn",
+                            "released"
+                          ]
+                        },
+                        "termsVersion": {
+                          "t": "number"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "commitments": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "buyer": {
+                            "t": "object",
+                            "fields": {
+                              "displayName": {
+                                "t": "string"
+                              },
+                              "publicId": {
+                                "t": "string"
+                              }
+                            }
+                          },
+                          "createdAt": {
+                            "t": "string"
+                          },
+                          "currentTerms": {
+                            "t": "boolean"
+                          },
+                          "id": {
+                            "t": "number"
+                          },
+                          "listingId": {
+                            "t": "number"
+                          },
+                          "state": {
+                            "t": "enum",
+                            "values": [
+                              "requested",
+                              "confirmed",
+                              "declined",
+                              "withdrawn",
+                              "released"
+                            ]
+                          },
+                          "termsVersion": {
+                            "t": "number"
+                          }
+                        }
+                      }
+                    },
+                    "condition": {
+                      "t": "string"
+                    },
+                    "cover": {
+                      "t": "object",
+                      "fields": {
+                        "height": {
+                          "t": "number",
+                          "nullable": true
+                        },
+                        "url": {
+                          "t": "string"
+                        },
+                        "width": {
+                          "t": "number",
+                          "nullable": true
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "createdAt": {
+                      "t": "string"
+                    },
+                    "currency": {
+                      "t": "string"
+                    },
+                    "deliveryOptions": {
+                      "t": "array",
+                      "of": {
+                        "t": "enum",
+                        "values": [
+                          "delivery",
+                          "pickup",
+                          "meetup"
+                        ]
+                      },
+                      "optional": true
+                    },
+                    "description": {
+                      "t": "string"
+                    },
+                    "expiresAt": {
+                      "t": "string"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "matched": {
+                      "t": "array",
+                      "of": {
+                        "t": "enum",
+                        "values": [
+                          "title",
+                          "description",
+                          "city",
+                          "price"
+                        ]
+                      },
+                      "optional": true
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "own": {
+                      "t": "object",
+                      "fields": {
+                        "clubId": {
+                          "t": "number",
+                          "optional": true
+                        },
+                        "hidden": {
+                          "t": "boolean"
+                        },
+                        "photoCheck": {
+                          "t": "enum",
+                          "values": [
+                            "approved",
+                            "waiting",
+                            "refused"
+                          ]
+                        },
+                        "renewals": {
+                          "t": "number"
+                        },
+                        "status": {
+                          "t": "enum",
+                          "values": [
+                            "active",
+                            "committed",
+                            "sold",
+                            "expired",
+                            "removed"
+                          ]
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "photoCount": {
+                      "t": "number",
+                      "optional": true
+                    },
+                    "photoUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "photos": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "height": {
+                            "t": "number",
+                            "nullable": true,
+                            "optional": true
+                          },
+                          "id": {
+                            "t": "number",
+                            "optional": true
+                          },
+                          "position": {
+                            "t": "number"
+                          },
+                          "state": {
+                            "t": "enum",
+                            "values": [
+                              "approved",
+                              "waiting",
+                              "gone"
+                            ]
+                          },
+                          "url": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "width": {
+                            "t": "number",
+                            "nullable": true,
+                            "optional": true
+                          }
+                        }
+                      }
+                    },
+                    "priceMinor": {
+                      "t": "number"
+                    },
+                    "reserved": {
+                      "t": "boolean"
+                    },
+                    "seller": {
+                      "t": "object",
+                      "fields": {
+                        "displayName": {
+                          "t": "string"
+                        },
+                        "joinedAt": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "publicId": {
+                          "t": "string"
+                        },
+                        "rating": {
+                          "t": "object",
+                          "fields": {
+                            "average": {
+                              "t": "number",
+                              "nullable": true
+                            },
+                            "count": {
+                              "t": "number"
+                            }
+                          },
+                          "optional": true
+                        },
+                        "ratings": {
+                          "t": "object",
+                          "fields": {
+                            "asBuyer": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "asSeller": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "overall": {
+                              "t": "object",
+                              "fields": {
+                                "average": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "count": {
+                                  "t": "number"
+                                },
+                                "distribution": {
+                                  "t": "array",
+                                  "of": {
+                                    "t": "number"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "optional": true
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "sport": {
+                      "t": "string"
+                    },
+                    "termsVersion": {
+                      "t": "number"
+                    },
+                    "title": {
+                      "t": "string"
+                    },
+                    "trade": {
+                      "t": "object",
+                      "fields": {
+                        "canConfirm": {
+                          "t": "boolean"
+                        },
+                        "canDispute": {
+                          "t": "boolean"
+                        },
+                        "canRate": {
+                          "t": "boolean"
+                        },
+                        "completedAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "completedBy": {
+                          "t": "enum",
+                          "values": [
+                            "buyer",
+                            "auto"
+                          ],
+                          "nullable": true
+                        },
+                        "confirmBy": {
+                          "t": "string"
+                        },
+                        "disputedAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "id": {
+                          "t": "number"
+                        },
+                        "listing": {
+                          "t": "object",
+                          "fields": {
+                            "cover": {
+                              "t": "object",
+                              "fields": {
+                                "height": {
+                                  "t": "number",
+                                  "nullable": true
+                                },
+                                "url": {
+                                  "t": "string"
+                                },
+                                "width": {
+                                  "t": "number",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            },
+                            "currency": {
+                              "t": "string"
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "priceMinor": {
+                              "t": "number"
+                            },
+                            "title": {
+                              "t": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "myRating": {
+                          "t": "object",
+                          "fields": {
+                            "comment": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "createdAt": {
+                              "t": "string"
+                            },
+                            "editableUntil": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "editedAt": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "published": {
+                              "t": "boolean"
+                            },
+                            "stars": {
+                              "t": "number"
+                            },
+                            "state": {
+                              "t": "enum",
+                              "values": [
+                                "visible",
+                                "hidden"
+                              ]
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "other": {
+                          "t": "object",
+                          "fields": {
+                            "displayName": {
+                              "t": "string"
+                            },
+                            "publicId": {
+                              "t": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "ratingClosesAt": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "role": {
+                          "t": "enum",
+                          "values": [
+                            "seller",
+                            "buyer"
+                          ]
+                        },
+                        "soldAt": {
+                          "t": "string"
+                        },
+                        "status": {
+                          "t": "enum",
+                          "values": [
+                            "awaiting_buyer",
+                            "completed",
+                            "disputed",
+                            "cancelled"
+                          ]
+                        },
+                        "theirRated": {
+                          "t": "boolean"
+                        },
+                        "theirRating": {
+                          "t": "object",
+                          "fields": {
+                            "comment": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "createdAt": {
+                              "t": "string"
+                            },
+                            "id": {
+                              "t": "number"
+                            },
+                            "stars": {
+                              "t": "number"
+                            }
+                          },
+                          "nullable": true
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "unanswered": {
+                      "t": "number"
+                    },
+                    "unverified": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "member": {
+            "t": "object",
+            "fields": {
+              "displayName": {
+                "t": "string"
+              },
+              "joinedAt": {
+                "t": "string"
+              },
+              "publicId": {
+                "t": "string"
+              }
+            },
+            "nullable": true
+          },
+          "ratings": {
+            "t": "object",
+            "fields": {
+              "asBuyer": {
+                "t": "object",
+                "fields": {
+                  "average": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "count": {
+                    "t": "number"
+                  },
+                  "distribution": {
+                    "t": "array",
+                    "of": {
+                      "t": "number"
+                    }
+                  }
+                }
+              },
+              "asSeller": {
+                "t": "object",
+                "fields": {
+                  "average": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "count": {
+                    "t": "number"
+                  },
+                  "distribution": {
+                    "t": "array",
+                    "of": {
+                      "t": "number"
+                    }
+                  }
+                }
+              },
+              "overall": {
+                "t": "object",
+                "fields": {
+                  "average": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "count": {
+                    "t": "number"
+                  },
+                  "distribution": {
+                    "t": "array",
+                    "of": {
+                      "t": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -13823,11 +17471,41 @@
               "condition": {
                 "t": "string"
               },
+              "cover": {
+                "t": "object",
+                "fields": {
+                  "height": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "url": {
+                    "t": "string"
+                  },
+                  "width": {
+                    "t": "number",
+                    "nullable": true
+                  }
+                },
+                "nullable": true,
+                "optional": true
+              },
               "createdAt": {
                 "t": "string"
               },
               "currency": {
                 "t": "string"
+              },
+              "deliveryOptions": {
+                "t": "array",
+                "of": {
+                  "t": "enum",
+                  "values": [
+                    "delivery",
+                    "pickup",
+                    "meetup"
+                  ]
+                },
+                "optional": true
               },
               "description": {
                 "t": "string"
@@ -13837,6 +17515,19 @@
               },
               "id": {
                 "t": "number"
+              },
+              "matched": {
+                "t": "array",
+                "of": {
+                  "t": "enum",
+                  "values": [
+                    "title",
+                    "description",
+                    "city",
+                    "price"
+                  ]
+                },
+                "optional": true
               },
               "mine": {
                 "t": "boolean"
@@ -13875,6 +17566,10 @@
                 },
                 "nullable": true
               },
+              "photoCount": {
+                "t": "number",
+                "optional": true
+              },
               "photoUrl": {
                 "t": "string",
                 "nullable": true
@@ -13884,6 +17579,11 @@
                 "of": {
                   "t": "object",
                   "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "id": {
                       "t": "number",
                       "optional": true
@@ -13902,6 +17602,11 @@
                     "url": {
                       "t": "string",
                       "nullable": true
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true,
+                      "optional": true
                     }
                   }
                 }
@@ -13918,8 +17623,85 @@
                   "displayName": {
                     "t": "string"
                   },
+                  "joinedAt": {
+                    "t": "string",
+                    "optional": true
+                  },
                   "publicId": {
                     "t": "string"
+                  },
+                  "rating": {
+                    "t": "object",
+                    "fields": {
+                      "average": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "count": {
+                        "t": "number"
+                      }
+                    },
+                    "optional": true
+                  },
+                  "ratings": {
+                    "t": "object",
+                    "fields": {
+                      "asBuyer": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      },
+                      "asSeller": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      },
+                      "overall": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "optional": true
                   }
                 },
                 "nullable": true
@@ -13932,6 +17714,173 @@
               },
               "title": {
                 "t": "string"
+              },
+              "trade": {
+                "t": "object",
+                "fields": {
+                  "canConfirm": {
+                    "t": "boolean"
+                  },
+                  "canDispute": {
+                    "t": "boolean"
+                  },
+                  "canRate": {
+                    "t": "boolean"
+                  },
+                  "completedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "completedBy": {
+                    "t": "enum",
+                    "values": [
+                      "buyer",
+                      "auto"
+                    ],
+                    "nullable": true
+                  },
+                  "confirmBy": {
+                    "t": "string"
+                  },
+                  "disputedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "listing": {
+                    "t": "object",
+                    "fields": {
+                      "cover": {
+                        "t": "object",
+                        "fields": {
+                          "height": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "url": {
+                            "t": "string"
+                          },
+                          "width": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        },
+                        "nullable": true
+                      },
+                      "currency": {
+                        "t": "string"
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "priceMinor": {
+                        "t": "number"
+                      },
+                      "title": {
+                        "t": "string"
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "myRating": {
+                    "t": "object",
+                    "fields": {
+                      "comment": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "t": "string"
+                      },
+                      "editableUntil": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "editedAt": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "published": {
+                        "t": "boolean"
+                      },
+                      "stars": {
+                        "t": "number"
+                      },
+                      "state": {
+                        "t": "enum",
+                        "values": [
+                          "visible",
+                          "hidden"
+                        ]
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "other": {
+                    "t": "object",
+                    "fields": {
+                      "displayName": {
+                        "t": "string"
+                      },
+                      "publicId": {
+                        "t": "string"
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "ratingClosesAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "role": {
+                    "t": "enum",
+                    "values": [
+                      "seller",
+                      "buyer"
+                    ]
+                  },
+                  "soldAt": {
+                    "t": "string"
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "awaiting_buyer",
+                      "completed",
+                      "disputed",
+                      "cancelled"
+                    ]
+                  },
+                  "theirRated": {
+                    "t": "boolean"
+                  },
+                  "theirRating": {
+                    "t": "object",
+                    "fields": {
+                      "comment": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "t": "string"
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "stars": {
+                        "t": "number"
+                      }
+                    },
+                    "nullable": true
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "unverified": {
                 "t": "boolean"
@@ -13959,6 +17908,1292 @@
           "ok": {
             "t": "literal",
             "value": true
+          },
+          "trade": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canRate": {
+                "t": "boolean"
+              },
+              "completedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "completedBy": {
+                "t": "enum",
+                "values": [
+                  "buyer",
+                  "auto"
+                ],
+                "nullable": true
+              },
+              "confirmBy": {
+                "t": "string"
+              },
+              "disputedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "listing": {
+                "t": "object",
+                "fields": {
+                  "cover": {
+                    "t": "object",
+                    "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "url": {
+                        "t": "string"
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "currency": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "priceMinor": {
+                    "t": "number"
+                  },
+                  "title": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "myRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "editableUntil": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "editedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "published": {
+                    "t": "boolean"
+                  },
+                  "stars": {
+                    "t": "number"
+                  },
+                  "state": {
+                    "t": "enum",
+                    "values": [
+                      "visible",
+                      "hidden"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "other": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "ratingClosesAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "role": {
+                "t": "enum",
+                "values": [
+                  "seller",
+                  "buyer"
+                ]
+              },
+              "soldAt": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "awaiting_buyer",
+                  "completed",
+                  "disputed",
+                  "cancelled"
+                ]
+              },
+              "theirRated": {
+                "t": "boolean"
+              },
+              "theirRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "stars": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true
+              }
+            },
+            "nullable": true,
+            "optional": true
+          }
+        }
+      }
+    },
+    "market.trade": {
+      "method": "GET",
+      "path": "/market/trades/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "trade": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canRate": {
+                "t": "boolean"
+              },
+              "completedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "completedBy": {
+                "t": "enum",
+                "values": [
+                  "buyer",
+                  "auto"
+                ],
+                "nullable": true
+              },
+              "confirmBy": {
+                "t": "string"
+              },
+              "disputedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "listing": {
+                "t": "object",
+                "fields": {
+                  "cover": {
+                    "t": "object",
+                    "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "url": {
+                        "t": "string"
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "currency": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "priceMinor": {
+                    "t": "number"
+                  },
+                  "title": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "myRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "editableUntil": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "editedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "published": {
+                    "t": "boolean"
+                  },
+                  "stars": {
+                    "t": "number"
+                  },
+                  "state": {
+                    "t": "enum",
+                    "values": [
+                      "visible",
+                      "hidden"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "other": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "ratingClosesAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "role": {
+                "t": "enum",
+                "values": [
+                  "seller",
+                  "buyer"
+                ]
+              },
+              "soldAt": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "awaiting_buyer",
+                  "completed",
+                  "disputed",
+                  "cancelled"
+                ]
+              },
+              "theirRated": {
+                "t": "boolean"
+              },
+              "theirRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "stars": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.tradeConfirm": {
+      "method": "POST",
+      "path": "/market/trades/{id}/confirm",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "trade": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canRate": {
+                "t": "boolean"
+              },
+              "completedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "completedBy": {
+                "t": "enum",
+                "values": [
+                  "buyer",
+                  "auto"
+                ],
+                "nullable": true
+              },
+              "confirmBy": {
+                "t": "string"
+              },
+              "disputedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "listing": {
+                "t": "object",
+                "fields": {
+                  "cover": {
+                    "t": "object",
+                    "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "url": {
+                        "t": "string"
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "currency": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "priceMinor": {
+                    "t": "number"
+                  },
+                  "title": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "myRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "editableUntil": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "editedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "published": {
+                    "t": "boolean"
+                  },
+                  "stars": {
+                    "t": "number"
+                  },
+                  "state": {
+                    "t": "enum",
+                    "values": [
+                      "visible",
+                      "hidden"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "other": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "ratingClosesAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "role": {
+                "t": "enum",
+                "values": [
+                  "seller",
+                  "buyer"
+                ]
+              },
+              "soldAt": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "awaiting_buyer",
+                  "completed",
+                  "disputed",
+                  "cancelled"
+                ]
+              },
+              "theirRated": {
+                "t": "boolean"
+              },
+              "theirRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "stars": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.tradeDispute": {
+      "method": "POST",
+      "path": "/market/trades/{id}/dispute",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "trade": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canRate": {
+                "t": "boolean"
+              },
+              "completedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "completedBy": {
+                "t": "enum",
+                "values": [
+                  "buyer",
+                  "auto"
+                ],
+                "nullable": true
+              },
+              "confirmBy": {
+                "t": "string"
+              },
+              "disputedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "listing": {
+                "t": "object",
+                "fields": {
+                  "cover": {
+                    "t": "object",
+                    "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "url": {
+                        "t": "string"
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "currency": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "priceMinor": {
+                    "t": "number"
+                  },
+                  "title": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "myRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "editableUntil": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "editedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "published": {
+                    "t": "boolean"
+                  },
+                  "stars": {
+                    "t": "number"
+                  },
+                  "state": {
+                    "t": "enum",
+                    "values": [
+                      "visible",
+                      "hidden"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "other": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "ratingClosesAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "role": {
+                "t": "enum",
+                "values": [
+                  "seller",
+                  "buyer"
+                ]
+              },
+              "soldAt": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "awaiting_buyer",
+                  "completed",
+                  "disputed",
+                  "cancelled"
+                ]
+              },
+              "theirRated": {
+                "t": "boolean"
+              },
+              "theirRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "stars": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.tradeRate": {
+      "method": "POST",
+      "path": "/market/trades/{id}/rating",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "comment": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "stars": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "trade": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canRate": {
+                "t": "boolean"
+              },
+              "completedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "completedBy": {
+                "t": "enum",
+                "values": [
+                  "buyer",
+                  "auto"
+                ],
+                "nullable": true
+              },
+              "confirmBy": {
+                "t": "string"
+              },
+              "disputedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "listing": {
+                "t": "object",
+                "fields": {
+                  "cover": {
+                    "t": "object",
+                    "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "url": {
+                        "t": "string"
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "currency": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "priceMinor": {
+                    "t": "number"
+                  },
+                  "title": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "myRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "editableUntil": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "editedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "published": {
+                    "t": "boolean"
+                  },
+                  "stars": {
+                    "t": "number"
+                  },
+                  "state": {
+                    "t": "enum",
+                    "values": [
+                      "visible",
+                      "hidden"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "other": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "ratingClosesAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "role": {
+                "t": "enum",
+                "values": [
+                  "seller",
+                  "buyer"
+                ]
+              },
+              "soldAt": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "awaiting_buyer",
+                  "completed",
+                  "disputed",
+                  "cancelled"
+                ]
+              },
+              "theirRated": {
+                "t": "boolean"
+              },
+              "theirRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "stars": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.tradeRateEdit": {
+      "method": "PATCH",
+      "path": "/market/trades/{id}/rating",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "comment": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "stars": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "trade": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canRate": {
+                "t": "boolean"
+              },
+              "completedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "completedBy": {
+                "t": "enum",
+                "values": [
+                  "buyer",
+                  "auto"
+                ],
+                "nullable": true
+              },
+              "confirmBy": {
+                "t": "string"
+              },
+              "disputedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "listing": {
+                "t": "object",
+                "fields": {
+                  "cover": {
+                    "t": "object",
+                    "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "url": {
+                        "t": "string"
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "currency": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "priceMinor": {
+                    "t": "number"
+                  },
+                  "title": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "myRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "editableUntil": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "editedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "published": {
+                    "t": "boolean"
+                  },
+                  "stars": {
+                    "t": "number"
+                  },
+                  "state": {
+                    "t": "enum",
+                    "values": [
+                      "visible",
+                      "hidden"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "other": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "ratingClosesAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "role": {
+                "t": "enum",
+                "values": [
+                  "seller",
+                  "buyer"
+                ]
+              },
+              "soldAt": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "awaiting_buyer",
+                  "completed",
+                  "disputed",
+                  "cancelled"
+                ]
+              },
+              "theirRated": {
+                "t": "boolean"
+              },
+              "theirRating": {
+                "t": "object",
+                "fields": {
+                  "comment": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "createdAt": {
+                    "t": "string"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "stars": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.trades": {
+      "method": "GET",
+      "path": "/market/trades",
+      "auth": "session",
+      "response": {
+        "t": "object",
+        "fields": {
+          "trades": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canConfirm": {
+                  "t": "boolean"
+                },
+                "canDispute": {
+                  "t": "boolean"
+                },
+                "canRate": {
+                  "t": "boolean"
+                },
+                "completedAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "completedBy": {
+                  "t": "enum",
+                  "values": [
+                    "buyer",
+                    "auto"
+                  ],
+                  "nullable": true
+                },
+                "confirmBy": {
+                  "t": "string"
+                },
+                "disputedAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "id": {
+                  "t": "number"
+                },
+                "listing": {
+                  "t": "object",
+                  "fields": {
+                    "cover": {
+                      "t": "object",
+                      "fields": {
+                        "height": {
+                          "t": "number",
+                          "nullable": true
+                        },
+                        "url": {
+                          "t": "string"
+                        },
+                        "width": {
+                          "t": "number",
+                          "nullable": true
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "currency": {
+                      "t": "string"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "priceMinor": {
+                      "t": "number"
+                    },
+                    "title": {
+                      "t": "string"
+                    }
+                  },
+                  "nullable": true
+                },
+                "myRating": {
+                  "t": "object",
+                  "fields": {
+                    "comment": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "t": "string"
+                    },
+                    "editableUntil": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "editedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "published": {
+                      "t": "boolean"
+                    },
+                    "stars": {
+                      "t": "number"
+                    },
+                    "state": {
+                      "t": "enum",
+                      "values": [
+                        "visible",
+                        "hidden"
+                      ]
+                    }
+                  },
+                  "nullable": true
+                },
+                "other": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  },
+                  "nullable": true
+                },
+                "ratingClosesAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "role": {
+                  "t": "enum",
+                  "values": [
+                    "seller",
+                    "buyer"
+                  ]
+                },
+                "soldAt": {
+                  "t": "string"
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "awaiting_buyer",
+                    "completed",
+                    "disputed",
+                    "cancelled"
+                  ]
+                },
+                "theirRated": {
+                  "t": "boolean"
+                },
+                "theirRating": {
+                  "t": "object",
+                  "fields": {
+                    "comment": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "t": "string"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "stars": {
+                      "t": "number"
+                    }
+                  },
+                  "nullable": true
+                }
+              }
+            }
           }
         }
       }
@@ -13989,6 +19224,13 @@
           },
           "condition": {
             "t": "string",
+            "optional": true
+          },
+          "deliveryOptions": {
+            "t": "array",
+            "of": {
+              "t": "string"
+            },
             "optional": true
           },
           "description": {
@@ -14063,11 +19305,41 @@
               "condition": {
                 "t": "string"
               },
+              "cover": {
+                "t": "object",
+                "fields": {
+                  "height": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "url": {
+                    "t": "string"
+                  },
+                  "width": {
+                    "t": "number",
+                    "nullable": true
+                  }
+                },
+                "nullable": true,
+                "optional": true
+              },
               "createdAt": {
                 "t": "string"
               },
               "currency": {
                 "t": "string"
+              },
+              "deliveryOptions": {
+                "t": "array",
+                "of": {
+                  "t": "enum",
+                  "values": [
+                    "delivery",
+                    "pickup",
+                    "meetup"
+                  ]
+                },
+                "optional": true
               },
               "description": {
                 "t": "string"
@@ -14077,6 +19349,19 @@
               },
               "id": {
                 "t": "number"
+              },
+              "matched": {
+                "t": "array",
+                "of": {
+                  "t": "enum",
+                  "values": [
+                    "title",
+                    "description",
+                    "city",
+                    "price"
+                  ]
+                },
+                "optional": true
               },
               "mine": {
                 "t": "boolean"
@@ -14115,6 +19400,10 @@
                 },
                 "nullable": true
               },
+              "photoCount": {
+                "t": "number",
+                "optional": true
+              },
               "photoUrl": {
                 "t": "string",
                 "nullable": true
@@ -14124,6 +19413,11 @@
                 "of": {
                   "t": "object",
                   "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "id": {
                       "t": "number",
                       "optional": true
@@ -14142,6 +19436,11 @@
                     "url": {
                       "t": "string",
                       "nullable": true
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true,
+                      "optional": true
                     }
                   }
                 }
@@ -14158,8 +19457,85 @@
                   "displayName": {
                     "t": "string"
                   },
+                  "joinedAt": {
+                    "t": "string",
+                    "optional": true
+                  },
                   "publicId": {
                     "t": "string"
+                  },
+                  "rating": {
+                    "t": "object",
+                    "fields": {
+                      "average": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "count": {
+                        "t": "number"
+                      }
+                    },
+                    "optional": true
+                  },
+                  "ratings": {
+                    "t": "object",
+                    "fields": {
+                      "asBuyer": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      },
+                      "asSeller": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      },
+                      "overall": {
+                        "t": "object",
+                        "fields": {
+                          "average": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "count": {
+                            "t": "number"
+                          },
+                          "distribution": {
+                            "t": "array",
+                            "of": {
+                              "t": "number"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "optional": true
                   }
                 },
                 "nullable": true
@@ -14172,6 +19548,173 @@
               },
               "title": {
                 "t": "string"
+              },
+              "trade": {
+                "t": "object",
+                "fields": {
+                  "canConfirm": {
+                    "t": "boolean"
+                  },
+                  "canDispute": {
+                    "t": "boolean"
+                  },
+                  "canRate": {
+                    "t": "boolean"
+                  },
+                  "completedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "completedBy": {
+                    "t": "enum",
+                    "values": [
+                      "buyer",
+                      "auto"
+                    ],
+                    "nullable": true
+                  },
+                  "confirmBy": {
+                    "t": "string"
+                  },
+                  "disputedAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "listing": {
+                    "t": "object",
+                    "fields": {
+                      "cover": {
+                        "t": "object",
+                        "fields": {
+                          "height": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "url": {
+                            "t": "string"
+                          },
+                          "width": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        },
+                        "nullable": true
+                      },
+                      "currency": {
+                        "t": "string"
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "priceMinor": {
+                        "t": "number"
+                      },
+                      "title": {
+                        "t": "string"
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "myRating": {
+                    "t": "object",
+                    "fields": {
+                      "comment": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "t": "string"
+                      },
+                      "editableUntil": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "editedAt": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "published": {
+                        "t": "boolean"
+                      },
+                      "stars": {
+                        "t": "number"
+                      },
+                      "state": {
+                        "t": "enum",
+                        "values": [
+                          "visible",
+                          "hidden"
+                        ]
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "other": {
+                    "t": "object",
+                    "fields": {
+                      "displayName": {
+                        "t": "string"
+                      },
+                      "publicId": {
+                        "t": "string"
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "ratingClosesAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "role": {
+                    "t": "enum",
+                    "values": [
+                      "seller",
+                      "buyer"
+                    ]
+                  },
+                  "soldAt": {
+                    "t": "string"
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "awaiting_buyer",
+                      "completed",
+                      "disputed",
+                      "cancelled"
+                    ]
+                  },
+                  "theirRated": {
+                    "t": "boolean"
+                  },
+                  "theirRating": {
+                    "t": "object",
+                    "fields": {
+                      "comment": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "t": "string"
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "stars": {
+                        "t": "number"
+                      }
+                    },
+                    "nullable": true
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "unverified": {
                 "t": "boolean"
@@ -15372,7 +20915,8 @@
               "question",
               "answer",
               "tag",
-              "club_cover"
+              "club_cover",
+              "trade_rating"
             ]
           }
         }
@@ -23326,6 +28870,11 @@
               },
               "joinedAt": {
                 "t": "string"
+              },
+              "marketPublicId": {
+                "t": "string",
+                "nullable": true,
+                "optional": true
               },
               "mine": {
                 "t": "boolean"

@@ -211,7 +211,7 @@ export const FROM = `FROM market_listings l
 export const isListingId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
 
-type PhotoRow = { listingId: number; position: number; url: string | null; width: number | null; height: number | null; state: ListingPhoto["state"]; photoId?: number };
+export type PhotoRow = { listingId: number; position: number; url: string | null; width: number | null; height: number | null; state: ListingPhoto["state"]; photoId?: number };
 const pixels = (v: unknown): number | null => (v === null || v === undefined || !Number.isFinite(Number(v)) || Number(v) <= 0 ? null : Number(v));
 
 /**
@@ -220,7 +220,7 @@ const pixels = (v: unknown): number | null => (v === null || v === undefined || 
  * all, and gives a waiting photo's file to the seller only; the callers'
  * own filters still apply on top.
  */
-async function photoStates(db: Db, ids: number[], viewerId: number): Promise<Map<number, PhotoRow[]>> {
+export async function listingPhotos(db: Db, ids: number[], viewerId: number): Promise<Map<number, PhotoRow[]>> {
   const out = new Map<number, PhotoRow[]>();
   if (ids.length === 0) return out;
   const { rows } = await db.query(`SELECT listing_id, position, url, width, height, state FROM market_photo_files($1::bigint[], $2::int)`, [ids, viewerId]);
@@ -358,7 +358,7 @@ function detail(r: Record<string, unknown>, photos: PhotoRow[], asSeller: boolea
 export async function sellerView(db: Db, id: number, sellerId: number): Promise<ListingDetail | null> {
   const { rows } = await db.query(`SELECT ${COLUMNS} ${FROM} WHERE l.id = $1`, [id]);
   if (!rows[0]) return null;
-  return detail(rows[0], await withPhotoIds(db, id, sellerId, (await photoStates(db, [id], sellerId)).get(id) ?? []), true, await starCounts(db, sellerIds(rows)));
+  return detail(rows[0], await withPhotoIds(db, id, sellerId, (await listingPhotos(db, [id], sellerId)).get(id) ?? []), true, await starCounts(db, sellerIds(rows)));
 }
 
 /**
@@ -380,7 +380,7 @@ export async function getListing(db: Db, viewerId: number, id: unknown, { env = 
   );
   const r = rows[0];
   if (!r) return err("not_found");
-  const photos = (await photoStates(db, [id], viewerId)).get(id) ?? [];
+  const photos = (await listingPhotos(db, [id], viewerId)).get(id) ?? [];
   return ok(detail(r, r.mine === true ? await withPhotoIds(db, id, viewerId, photos) : photos, r.mine === true, await starCounts(db, sellerIds(rows))));
 }
 
@@ -497,7 +497,7 @@ export async function browse(
     params,
   );
   const page = rows.slice(0, size);
-  const photos = await photoStates(db, page.map((r) => Number(r.id)), viewerId);
+  const photos = await listingPhotos(db, page.map((r) => Number(r.id)), viewerId);
   const stars = await starCounts(db, sellerIds(page));
   const listings = page.map((r) => {
     const c = card(r, photos.get(Number(r.id)) ?? [], stars);
@@ -547,7 +547,7 @@ export async function ownListings(db: Db, sellerId: number, { env = process.env 
      LIMIT ${OWN_LISTINGS_SHOWN}`,
     [sellerId],
   );
-  const photos = await photoStates(db, rows.map((r) => Number(r.id)), sellerId);
+  const photos = await listingPhotos(db, rows.map((r) => Number(r.id)), sellerId);
   const stars = await starCounts(db, sellerIds(rows));
   return rows.map((r) => detail(r, photos.get(Number(r.id)) ?? [], true, stars));
 }
@@ -567,6 +567,6 @@ export async function clubOwnListings(db: Db, clubId: number, viewerId: number):
      LIMIT ${OWN_LISTINGS_SHOWN}`,
     [clubId],
   );
-  const photos = await photoStates(db, rows.map((r) => Number(r.id)), viewerId);
+  const photos = await listingPhotos(db, rows.map((r) => Number(r.id)), viewerId);
   return rows.map((r) => detail(r, photos.get(Number(r.id)) ?? [], true));
 }

@@ -15,8 +15,14 @@ import { notBlockedSql } from "../moderation/blocks.ts";
 import { ownListings, type ListingDetail } from "./browse.ts";
 import { listCommitments, type SellerCommitment } from "./commitments.ts";
 import type { Db } from "./members.ts";
+import { tradesOfListings, type Trade } from "./trades.ts";
 
-export type MyListing = ListingDetail & { commitments: SellerCommitment[]; unanswered: number };
+export type MyListing = ListingDetail & {
+  commitments: SellerCommitment[];
+  unanswered: number;
+  /** A sold listing's trade with the buyer the seller had confirmed (trades.ts); null when there is none. */
+  trade: Trade | null;
+};
 
 export async function myListings(db: Db, sellerId: number, { env = process.env }: { env?: Env } = {}): Promise<MyListing[]> {
   const listings = await ownListings(db, sellerId, { env });
@@ -30,11 +36,12 @@ export async function myListings(db: Db, sellerId: number, { env = process.env }
     [sellerId, ids],
   );
   const unanswered = new Map(rows.map((r) => [Number(r.listing_id), Number(r.n)]));
+  const trades = await tradesOfListings(db, sellerId, listings.filter((l) => l.own?.status === "sold").map((l) => l.id));
   const out: MyListing[] = [];
   for (const listing of listings) {
     const live = listing.own?.status === "active" || listing.own?.status === "committed";
     const commitments = live && !listing.own?.hidden ? await listCommitments(db, sellerId, listing.id, { env }) : null;
-    out.push({ ...listing, commitments: commitments?.ok ? commitments.value : [], unanswered: unanswered.get(listing.id) ?? 0 });
+    out.push({ ...listing, commitments: commitments?.ok ? commitments.value : [], unanswered: unanswered.get(listing.id) ?? 0, trade: trades.get(listing.id) ?? null });
   }
   return out;
 }

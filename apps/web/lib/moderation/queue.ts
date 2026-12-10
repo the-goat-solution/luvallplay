@@ -227,6 +227,7 @@ export const AUTHOR_SQL = `CASE WHEN r.target_type = 'listing' AND EXISTS (SELEC
       WHEN 'listing' THEN (SELECT x.seller_player_id FROM market_listings x WHERE x.id = r.target_id)
       WHEN 'question' THEN (SELECT x.asker_id FROM market_questions x WHERE x.id = r.target_id)
       WHEN 'answer' THEN (SELECT xl.seller_player_id FROM market_questions x JOIN market_listings xl ON xl.id = x.listing_id WHERE x.id = r.target_id)
+      WHEN 'trade_rating' THEN (SELECT x.rater_id FROM market_trade_ratings x WHERE x.id = r.target_id)
     END,
     (SELECT e.author_player_id FROM moderation_evidence e WHERE e.report_id = r.id)) END`;
 
@@ -253,8 +254,8 @@ const SELECT = `
          c.state AS comment_state, c.body AS comment_body,
          tp.display_name AS profile_name, tp.bio AS profile_bio,
          ct.state AS club_state, ct.words AS club_words, ct.picture_url AS club_picture,
-         CASE WHEN r.target_type IN ('listing', 'question', 'answer') THEN am.public_id ELSE au.public_id END AS author_public_id,
-         CASE WHEN r.target_type IN ('listing', 'question', 'answer') THEN am.display_name ELSE au.display_name END AS author_name,
+         CASE WHEN r.target_type IN ('listing', 'question', 'answer', 'trade_rating') THEN am.public_id ELSE au.public_id END AS author_public_id,
+         CASE WHEN r.target_type IN ('listing', 'question', 'answer', 'trade_rating') THEN am.display_name ELSE au.display_name END AS author_name,
          ap.deleted_at IS NOT NULL AS author_deleted,
          ${URGENT_SQL} AS urgent,
          ml.id AS listing_id, ml.title AS listing_title, ml.description AS listing_description, ml.price_minor AS listing_price, ml.currency AS listing_currency,
@@ -262,6 +263,7 @@ const SELECT = `
          (SELECT ph.display_url FROM market_listing_photos lp JOIN player_photos ph ON ph.id = lp.photo_id AND ph.deleted_at IS NULL AND ph.status IN ('approved', 'needs_review')
            WHERE lp.listing_id = ml.id ORDER BY lp.position LIMIT 1) AS listing_photo,
          mq.state AS question_state, mq.body AS question_body, mq.answer AS question_answer, mq.listing_id AS question_listing,
+         mr.state AS rating_state, mr.stars AS rating_stars, mr.comment AS rating_comment,
          tg.id AS tag_id, tg.removed_at IS NULL AS tag_on, COALESCE(tgp.body, tgc.body) AS tag_words, COALESCE(tgc.state, tgp.state) AS tag_words_state,
          (SELECT count(*)::int FROM content_reports o WHERE o.target_type = r.target_type AND o.target_id = r.target_id AND o.status = 'open') AS reports
   FROM content_reports r
@@ -277,6 +279,7 @@ const SELECT = `
   LEFT JOIN social_posts tgp ON tgp.id = tg.post_id
   LEFT JOIN social_comments tgc ON tgc.id = tg.comment_id
   LEFT JOIN market_questions mq ON r.target_type IN ('question', 'answer') AND mq.id = r.target_id
+  LEFT JOIN market_trade_ratings mr ON r.target_type = 'trade_rating' AND mr.id = r.target_id
   LEFT JOIN market_listings ml ON (r.target_type = 'listing' AND ml.id = r.target_id) OR (r.target_type IN ('question', 'answer') AND ml.id = mq.listing_id)
   LEFT JOIN players ap ON ap.id = a.author_id
   LEFT JOIN social_profiles au ON au.player_id = a.author_id AND ap.deleted_at IS NULL
@@ -361,6 +364,10 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
     const there = row.question_answer !== null && row.question_answer !== undefined && row.question_state !== "removed";
     state = there ? "visible" : null;
     if (there && !gone) preview = String(row.question_answer);
+  } else if (type === "trade_rating" && row.rating_state) {
+    // A rating one member gave another after a sale (Marketplace v2): its stars and its words.
+    state = row.rating_state as TargetState;
+    if (state !== "removed" && !gone) preview = `${Number(row.rating_stars)}/5${row.rating_comment ? ` · ${String(row.rating_comment)}` : ""}`;
   }
   // A club's listing and a club's cover stay the club's when the account that made them goes.
   if (gone && type !== "listing" && type !== "club_cover") state = null;
@@ -524,7 +531,9 @@ export async function act(
     // A listing's row next, before anything is decided: the three-report hide (lib/marketplace/visible.ts)
     // takes it first too, so the two never act on what the other is changing.
     if (targetType === "listing") await tx.query(`SELECT id FROM market_listings WHERE id = $1 FOR UPDATE`, [targetId]);
-    const table = targetType === "post" ? "social_posts" : targetType === "comment" ? "social_comments" : targetType === "question" ? "market_questions" : null;
+    // A trade rating has a state like a comment's (visible, hidden, removed): hidden or removed, it counts in nobody's summary.
+    const table =
+      targetType === "post" ? "social_posts" : targetType === "comment" ? "social_comments" : targetType === "question" ? "market_questions" : targetType === "trade_rating" ? "market_trade_ratings" : null;
     let recordAs: { type: TargetType; id: number } = { type: targetType, id: targetId };
 
     if (isTakenDownInPlace(targetType) && (action === "hide" || action === "remove" || action === "restore" || action === "club_ban")) {

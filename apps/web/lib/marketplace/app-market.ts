@@ -16,7 +16,8 @@
 // they decide by. Anything the person can't see is 404 not_found, the same
 // answer, body included, as an id nobody has (the wrapper gives the same for
 // a path id that can't be valid).
-import { CATEGORIES, CONDITIONS, MARKET_LIMITS, MARKET_RULES_VERSION } from "@luvallplay/core/marketplace";
+import { after } from "next/server";
+import { CATEGORIES, CONDITIONS, DELIVERY_OPTIONS, MARKET_LIMITS, MARKET_RULES_VERSION, SEARCH_INPUT_MAX, TRADE_LIMITS } from "@luvallplay/core/marketplace";
 import { type AccessAsk, AppApiError, type AppSession, fail } from "../app-api";
 import { sql } from "../database";
 import type { Player } from "../player-db";
@@ -30,7 +31,10 @@ import { createListing, markSold, removeListing, renewListing, updateListing } f
 import { MARKET_NAME_MAX, joinMarket, marketAccess, type MarketAccess } from "./members.ts";
 import { myListings } from "./mine.ts";
 import { listNotices, markNoticeRead } from "./notices.ts";
+import { memberProfile, memberRatingsPage, myProfile } from "./profile.ts";
 import { answer, ask, listQuestions } from "./questions.ts";
+import { tellAboutTrade, type TradeEvent } from "./trade-notify.ts";
+import { confirmTrade, disputeTrade, editTradeRating, getTrade, listTrades, rateTrade, tradeOpenedBy, tradesOfListings, type TradeChange } from "./trades.ts";
 
 export type MarketOn = Extract<MarketAccess, { ok: true }>;
 
@@ -103,9 +107,20 @@ export async function marketMe(access: MarketAccess, player: Player) {
     rulesVersion: MARKET_RULES_VERSION,
     rulesCurrent: on?.rulesCurrent ?? false,
     clubs,
-    limits: { ...MARKET_LIMITS, title: [...MARKET_LIMITS.title], photos: [...MARKET_LIMITS.photos], displayName: MARKET_NAME_MAX },
+    limits: {
+      ...MARKET_LIMITS,
+      title: [...MARKET_LIMITS.title],
+      photos: [...MARKET_LIMITS.photos],
+      displayName: MARKET_NAME_MAX,
+      ratingComment: TRADE_LIMITS.comment,
+      tradeConfirmDays: TRADE_LIMITS.confirmDays,
+      tradeRatingDays: TRADE_LIMITS.ratingDays,
+      ratingEditHours: TRADE_LIMITS.editHours,
+      search: SEARCH_INPUT_MAX,
+    },
     categories: [...CATEGORIES],
     conditions: [...CONDITIONS],
+    deliveryOptions: [...DELIVERY_OPTIONS],
     // The app's photo picker needs the store's handshake flavour, as the Gallery learns it from photos.list.
     uploadMode: publicBlobUploadMode(),
     // Luvallplay's published safety contact, for Settings, as social.me gives it (a club may have the Marketplace and no Social).
@@ -141,7 +156,10 @@ export async function marketCreate(player: Player, body: Record<string, unknown>
 
 export async function marketListing(player: Player, id: number) {
   const r = await getListing(sql, player.id, id);
-  return r.ok ? { listing: r.value } : NOT_FOUND();
+  if (!r.ok) return NOT_FOUND();
+  // The person's own trade on it (they sold it, or it was sold to them): what the listing's screen offers next.
+  const trade = (await tradesOfListings(sql, player.id, [id])).get(id) ?? null;
+  return { listing: { ...r.value, trade } };
 }
 
 export async function marketUpdate(player: Player, id: number, body: Record<string, unknown>) {
@@ -158,7 +176,13 @@ export async function marketRenew(player: Player, id: number) {
 
 export async function marketSold(player: Player, id: number) {
   const r = await markSold(sql, player.id, id);
-  return r.ok ? { ok: true as const } : NOT_FOUND();
+  if (!r.ok) return NOT_FOUND();
+  // Sold to a confirmed buyer: the sale's trade is open, and the buyer is asked whether they got it.
+  const tradeId = await tradeOpenedBy(sql, player.id, id);
+  if (tradeId === null) return { ok: true as const, trade: null };
+  tellTradeLater({ type: "opened", tradeId });
+  const trade = await getTrade(sql, player.id, tradeId);
+  return { ok: true as const, trade: trade.ok ? trade.value : null };
 }
 
 export async function marketRemove(player: Player, id: number) {
@@ -168,6 +192,79 @@ export async function marketRemove(player: Player, id: number) {
 
 export async function marketMine(player: Player) {
   return { listings: await myListings(sql, player.id) };
+}
+
+/** "My profile": the person's own listings in groups, and their reputation. */
+export async function marketProfile(player: Player) {
+  return myProfile(sql, player.id);
+}
+
+// ── Members ─────────────────────────────────────────────────────────────────
+
+export async function marketMember(player: Player, publicId: string) {
+  const r = await memberProfile(sql, player.id, publicId);
+  return r.ok ? r.value : NOT_FOUND();
+}
+
+export async function marketMemberRatings(player: Player, publicId: string, query: { as?: string; before?: string; beforeId?: number } | undefined) {
+  if (!cursorOk(query)) return fail(400, "bad_request");
+  const r = await memberRatingsPage(sql, player.id, publicId, query ?? {});
+  return r.ok ? r.value : NOT_FOUND();
+}
+
+// ── Trades and trade ratings ────────────────────────────────────────────────
+
+/** Tells the other person of a trade, after the answer is sent (nobody waits for it). Not for a preview's test tables. */
+export function tellTradeLater(event: TradeEvent): void {
+  if (!process.env.POSTGRES_URL) return;
+  const work = () => tellAboutTrade(sql, event).then(() => undefined);
+  try {
+    after(work);
+  } catch {
+    // outside a request
+    void work();
+  }
+}
+
+const TRADE_STATUS: Record<string, number> = { forbidden: 403, not_member: 403, not_found: 404, not_open: 409, already_rated: 409, not_editable: 409 };
+
+/** The trade as it is now, and the notices of what this call changed (each sent once: trade-notify.ts). */
+function traded(r: TradeChange) {
+  const { trade, changed } = r;
+  if (changed.disputed) tellTradeLater({ type: "disputed", tradeId: trade.id });
+  if (changed.completed) tellTradeLater({ type: "completed", tradeId: trade.id });
+  if (changed.ratingId !== null) tellTradeLater({ type: "rated", ratingId: changed.ratingId });
+  return { trade };
+}
+
+export async function marketTrades(player: Player) {
+  return { trades: await listTrades(sql, player.id) };
+}
+
+export async function marketTrade(player: Player, id: number) {
+  const r = await getTrade(sql, player.id, id);
+  return r.ok ? { trade: r.value } : NOT_FOUND();
+}
+
+export async function marketTradeConfirm(player: Player, id: number) {
+  const r = await confirmTrade(sql, player.id, id);
+  return r.ok ? traded(r.value) : refuse(r.code, TRADE_STATUS);
+}
+
+export async function marketTradeDispute(player: Player, id: number) {
+  const r = await disputeTrade(sql, player.id, id);
+  return r.ok ? traded(r.value) : refuse(r.code, TRADE_STATUS);
+}
+
+export async function marketTradeRate(player: Player, id: number, body: { stars: number; comment?: string | null }) {
+  // Only the two fields the schema names are read; who is rated comes from the trade.
+  const r = await rateTrade(sql, player.id, id, { stars: body.stars, comment: body.comment });
+  return r.ok ? traded(r.value) : refuse(r.code, TRADE_STATUS);
+}
+
+export async function marketTradeRateEdit(player: Player, id: number, body: { stars: number; comment?: string | null }) {
+  const r = await editTradeRating(sql, player.id, id, { stars: body.stars, comment: body.comment });
+  return r.ok ? traded(r.value) : refuse(r.code, TRADE_STATUS);
 }
 
 // ── Questions ───────────────────────────────────────────────────────────────

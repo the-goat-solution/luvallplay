@@ -118,6 +118,8 @@ try {
     "profile-other": { path: `/community/people/${ids.other}` },
     me: { path: "/me" },
     "me-listings": { path: "/me?tab=listings" },
+    "me-posts": { path: "/me?tab=posts" },
+    "stats-clubs": { path: "/me/stats", with: secondClub },
     "me-clubs": { path: "/me", with: secondClub },
     stats: { path: "/me/stats" },
     calendar: { path: "/calendar" },

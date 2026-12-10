@@ -145,7 +145,7 @@ function Memberships({ clubs, multi, results }: { clubs: Club[]; multi: boolean;
 }
 
 /** A club's own pages that Home no longer lists (membership, shop, polls): one row each, named by the club with several. */
-function ClubPages({ clubs, configs, multi }: { clubs: Club[]; configs: (ClubConfig | null)[]; multi: boolean }) {
+function ClubPages({ clubs, configs, multi, market }: { clubs: Club[]; configs: (ClubConfig | null)[]; multi: boolean; market: boolean }) {
   const t = useT(null);
   const w = useNs("hub", hub);
   const id = useId();
@@ -155,7 +155,9 @@ function ClubPages({ clubs, configs, multi }: { clubs: Club[]; configs: (ClubCon
     { to: "/polls", module: "polls", label: t("polls_short"), icon: "calendar" },
   ];
   const rows = clubs.flatMap((club, i) => pages.filter((p) => configs[i]?.modules.includes(p.module)).map((p) => ({ club, config: configs[i], ...p })));
-  if (rows.length === 0) return null;
+  // The old navigation has no Community tab: this is the Marketplace's way in when Home's highlights are hidden (nothing listed).
+  const marketRow = market && !V2;
+  if (rows.length === 0 && !marketRow) return null;
   return (
     <section className="stack profile-section" aria-labelledby={id}>
       <h2 className="section-title" id={id}>{w("club_links")}</h2>
@@ -173,6 +175,15 @@ function ClubPages({ clubs, configs, multi }: { clubs: Club[]; configs: (ClubCon
             </Link>
           </li>
         ))}
+        {marketRow && (
+          <li>
+            <Link to="/market" className="row" data-entry="market">
+              <Icon name="bag" size={20} />
+              <span className="row-text"><strong>{w("tab_market")}</strong></span>
+              <Icon name="chevronRight" size={20} />
+            </Link>
+          </li>
+        )}
       </ul>
     </section>
   );
@@ -233,7 +244,7 @@ export default function ProfileScreen() {
                 <FamilyEntry />
               </ClubScopeProvider>
             ))}
-            <ClubPages clubs={clubs} configs={configs} multi={multi} />
+            <ClubPages clubs={clubs} configs={configs} multi={multi} market={Boolean(market)} />
           </>
         )}
         {tab === "posts" && <Suspense fallback={waitingTab}><MyPosts /></Suspense>}

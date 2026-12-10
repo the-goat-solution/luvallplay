@@ -30,6 +30,8 @@ const en = {
   // The Home card.
   preview_title: "Community",
   preview_open: "More",
+  preview_empty: "Nothing involving you yet",
+  preview_empty_hint: "Posts you write, or that tag you, show up here. Everyone's posts are in Community.",
   preview_none: "No games shared in your club yet",
   preview_none_hint: "Confirmed Arena games show up here.",
   preview_write: "Write the first post",
@@ -354,6 +356,8 @@ const vi: Messages<keyof typeof en> = {
 
   preview_title: "Cộng đồng",
   preview_open: "Thêm",
+  preview_empty: "Chưa có gì liên quan đến bạn",
+  preview_empty_hint: "Bài bạn viết, hoặc bài nhắc đến bạn, sẽ hiện ở đây. Bài của mọi người nằm trong Cộng đồng.",
   preview_none: "Câu lạc bộ của bạn chưa chia sẻ trận nào",
   preview_none_hint: "Các trận Arena đã xác nhận sẽ hiện ở đây.",
   preview_write: "Viết bài đầu tiên",

@@ -4,7 +4,7 @@
 // Community's own job now, so Home carries no composer. Self-contained, for Home to place:
 // - no Social (or suspended): nothing at all (as ShopSection with its module off);
 // - Social, not joined: one sentence and Join;
-// - joined, nothing yet: "No posts yet", and the way to Community;
+// - joined, nothing that involves them: one sentence saying so, and "More" to Community;
 // - loading: the section's own shape; a failure: LoadError compact.
 // Which posts it chooses from: with the new navigation, Community's "All" (the person's clubs' posts, and those other
 // clubs shared with everyone); with the old one it follows Community's filter on this device, where "My club" narrows
@@ -97,9 +97,9 @@ export function FeedPreview({ limit = 5, clubs }: { limit?: number; clubs?: read
       {head}
       {posts.length === 0 ? (
         <p className="muted">
-          <strong>{t("feed_empty")}</strong>
+          <strong>{t("preview_empty")}</strong>
           <br />
-          {t("feed_empty_hint")}
+          {t("preview_empty_hint")}
         </p>
       ) : (
         <ul className="feed-posts">

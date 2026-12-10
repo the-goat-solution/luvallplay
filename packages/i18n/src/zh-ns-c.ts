@@ -31,6 +31,8 @@ const social: PartialMessages<SocialKey> = {
 
   preview_title: "社区",
   preview_open: "更多",
+  preview_empty: "还没有与你相关的内容",
+  preview_empty_hint: "你发的帖子，或提到你的帖子，会显示在这里。大家的帖子都在社区里。",
   preview_none: "你的俱乐部还没有分享的比赛",
   preview_none_hint: "已确认的竞技场比赛会显示在这里。",
   preview_write: "发第一篇帖子",

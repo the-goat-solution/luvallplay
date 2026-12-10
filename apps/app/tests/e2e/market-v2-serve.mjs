@@ -14,7 +14,7 @@ import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { seedMarket } from "./market-seed.mjs";
-import { caller, seedBase, seedPeople } from "./restructure-seed.mjs";
+import { caller, seedBase, seedExtra, seedPeople } from "./restructure-seed.mjs";
 
 const APP_DIR = path.resolve(import.meta.dirname, "..", "..");
 const WEB_DIR = path.resolve(APP_DIR, "..", "web");
@@ -55,11 +55,13 @@ try {
   const call = caller(api);
   const first = await seedPeople(db, { PEOPLE, JOIN_CLUB_SQL });
   await seedBase(db, call, first, { PEOPLE });
+  // Community as the restructure's screens have it (posts with photos, kudos, comments; two of Mia's own).
+  const community = await seedExtra(db, call, first, "community");
   const seeded = await seedMarket({ db, api, PEOPLE, JOIN_CLUB_SQL });
   const social = {};
   for (const who of ["member", "coach", "player", "owner"]) social[who] = (await call("GET", "/social/me", seeded.tokens[who].token)).profile?.publicId ?? null;
   const ids = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.id]));
-  writeFileSync(STATE, JSON.stringify({ app: APP, api, base: env.base, dbUrl: env.dbUrl, tokens: seeded.tokens, members: seeded.members, listings: ids(seeded.listings), trades: ids(seeded.trades), social }, null, 2));
+  writeFileSync(STATE, JSON.stringify({ app: APP, api, base: env.base, dbUrl: env.dbUrl, tokens: seeded.tokens, members: seeded.members, listings: ids(seeded.listings), trades: ids(seeded.trades), social, posts: { mine: community.post, nets: community.nets } }, null, 2));
   console.log(`ready: ${APP} (state in ${STATE})`);
   await new Promise(() => {});
 } catch (e) {

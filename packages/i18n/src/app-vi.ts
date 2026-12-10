@@ -133,7 +133,7 @@ export const vi: Messages<AppKey> = {
   me_retry_load: "Không tải được. Hãy thử lại.",
 
   mem_title: "Thành viên",
-  mem_plan_line: "{plan} · {day}",
+  mem_plan_line: "{plan}\u00a0· {day}",
   mem_monthly: "Hàng tháng",
   mem_quarterly: "Hàng quý",
   mem_status_active: "Đang hoạt động",

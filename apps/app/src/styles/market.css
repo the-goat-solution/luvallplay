@@ -41,7 +41,8 @@
 a.market-tile:hover .market-photo, a.market-tile:focus-visible .market-photo { box-shadow: 0 0 0 2px var(--primary-soft); }
 .market-price { font-family: var(--font-display); font-weight: 700; font-size: var(--text-lg); color: var(--heading); line-height: 1.15; margin-top: 0.125rem; }
 .market-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; font-size: var(--text-sm); overflow-wrap: anywhere; }
-.market-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The club or the town, whole: a long name takes a second line rather than ending in "…". */
+.market-place { overflow-wrap: anywhere; line-height: 1.3; }
 .market-tile-skeleton { list-style: none; aspect-ratio: 0.78; border-radius: var(--radius-md); }
 
 /* The "Club" badge: the app's tag, over the photo's corner or inline. */

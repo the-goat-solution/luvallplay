@@ -104,6 +104,12 @@
 .club-card h3 { grid-column: 1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .club-card p { grid-column: 1; margin: 0; }
 .club-card-more { grid-column: 2; grid-row: 2 / span 2; }
+/* A narrow card (a 320px phone, a tight column): the button goes under the name and the line, which keep the card's
+   whole width (beside it, "Three Wolves Badminton Club" took four lines and the next play day's date three). */
+.card.club-card { container-type: inline-size; }
+@container (max-width: 20rem) {
+  .club-card-more { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 0.625rem; }
+}
 /* The whole card opens the club: the one link stretched over it. No press-in on that link: scaled, it would become the
    stretched part's box, which would shrink to the button before the finger lifts, and a tap on the card would be lost. */
 .club-card-more::after { content: ""; position: absolute; inset: 0; }

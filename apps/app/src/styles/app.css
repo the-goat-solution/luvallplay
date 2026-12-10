@@ -754,6 +754,7 @@ a.button { display: inline-flex; align-items: center; justify-content: center; g
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-height: 3.25rem; padding: 0.625rem 0; border-top: 1px solid var(--line); }
 /* A row's text keeps room for itself; a button beside it goes under it when the row is narrow (large text). */
 .row-text { flex: 1 1 9rem; min-width: 0; display: grid; gap: 0.125rem; }
+.row-text > * { min-width: 0; }
 .break { overflow-wrap: anywhere; }
 .grow { flex: 1 1 12rem; min-width: 0; }
 .code { display: block; padding: 0.625rem 0.75rem; border-radius: var(--radius-xs); background: var(--surface-sunken); font-family: ui-monospace, Menlo, monospace; font-size: 0.8125rem; overflow-wrap: anywhere; }
@@ -1162,6 +1163,9 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 .shell-head .sport-mark { background: var(--on-primary-strong); color: var(--primary-strong); box-shadow: 0 0 0 1.5px var(--primary-strong); }
 .club-mark-logo { width: min(2.5rem, 44px); height: min(2.5rem, 44px); }
 .club-mark-logo .club-logo { width: 100%; height: 100%; }
+/* Beside a name the badge is small and, without a crest, holds two initials: the sport sits further out, off the second letter. */
+.club-tag .club-badge:not(.club-badge-logo) + .sport-mark { right: -0.4375rem; bottom: -0.375rem; }
+.club-tag .club-mark:has(.club-badge:not(.club-badge-logo) + .sport-mark) { margin-inline-end: 0.25rem; }
 /* A tiny badge (a tag's quiet one, stacked avatars) carries no sport: it would be a smudge. */
 .club-tag-quiet .sport-mark, .home-area-badges .sport-mark { display: none; }
 
@@ -1169,7 +1173,8 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
   display: inline-flex; align-items: center; gap: 0.4375rem; min-width: 0; max-width: 100%;
   font-size: var(--text-sm); font-weight: 700; color: var(--ink); line-height: 1.3;
 }
-.club-tag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A club's name is shown whole: a long one wraps (it used to end in "…", which hid half of "Three Wolves Badminton Club" in Vietnamese's narrower rows). */
+.club-tag-name { min-width: 0; overflow-wrap: anywhere; }
 .club-tag-quiet { font-weight: 600; color: var(--ink-muted); font-size: var(--text-xs); gap: 0.375rem; }
 .club-tag-quiet .club-badge { width: 1.125rem; height: 1.125rem; font-size: 0.5rem; }
 /* A club's name where its look is worn (components/club-look.ts): its display face, and its colour where it leads. */
@@ -1191,9 +1196,22 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
   scroll-padding-inline: 1rem;
 }
 .club-filter::-webkit-scrollbar { display: none; }
+/* That there is more to the side is shown: the row fades out at its end (a row cut exactly between two chips looked
+   complete), and the last chip scrolls clear of the fade. A row that fits ends before the fade starts. */
+@media (max-width: 599.98px) {
+  .club-filter {
+    padding-inline-end: 2.75rem;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 2.5rem), transparent);
+  }
+}
 @media (min-width: 600px) { .club-filter { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; overflow: visible; } }
 .club-filter .chip-button { flex: none; display: inline-flex; align-items: center; gap: 0.375rem; max-width: 16rem; padding-inline: 0.875rem; box-shadow: var(--shadow-1); border-color: var(--card-border); }
 .club-filter .chip-club { padding-inline: 0.5rem 0.875rem; }
+/* A club's chip says the club's whole name on one line (the row scrolls on a phone and wraps on wider screens). */
+.club-filter .chip-club { max-width: none; }
+.club-filter .chip-club .club-tag-name { white-space: nowrap; }
+@media (min-width: 600px) { .club-filter .chip-club { max-width: 100%; } .club-filter .chip-club .club-tag-name { white-space: normal; } }
 .club-filter .chip-button[aria-pressed="true"] .club-tag { color: var(--on-primary); }
 .club-filter .chip-button[aria-pressed="true"] .club-badge { box-shadow: 0 0 0 2px var(--on-primary); }
 
@@ -1239,7 +1257,7 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 /* The heading's own icon in the accent, deepened toward the heading so it holds 3:1 on a card (Luvallplay's lime on white does not); an info tip in it keeps its own colour. */
 .card h2.icon-title > .icon { color: color-mix(in oklab, var(--accent) 45%, var(--heading)); }
 .tag .icon { margin-right: 0.25rem; }
-.stat-icon { display: inline-flex; align-items: center; gap: 0.25rem; }
+.stat-icon { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; max-width: 100%; }
 .stat-feature .stat-icon .icon { color: var(--accent); }
 .back { gap: 0.125rem; margin-left: -0.375rem; text-decoration: none; }
 .back:hover { text-decoration: underline; text-underline-offset: 0.2em; }
@@ -1781,6 +1799,8 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
 .next-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; min-width: 0; }
 .next-kicker h2 { margin: 0; }
 .next-up .next-date { margin: 0; font-size: 1.25rem; }
+/* Words that belong together (the day and month of a date) wrap as one piece. */
+.keep-together { white-space: nowrap; }
 .next-where { margin: 0; color: var(--on-primary-strong); font-size: var(--text-sm); line-height: 1.4; overflow-wrap: anywhere; }
 .next-more { flex: none; align-self: flex-start; margin: -0.375rem -0.5rem 0 0; }
 .next-more .icon-button { color: var(--on-primary-strong); background: transparent; border-color: transparent; }

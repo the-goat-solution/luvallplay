@@ -117,7 +117,7 @@ const vi: Messages<ClubPageKey> = {
   club_place_remove_no: "Giữ lại",
   club_polls_lead: "Cho câu lạc bộ biết khi nào bạn chơi được, để câu lạc bộ sắp xếp sân.",
   club_no_membership: "Câu lạc bộ này chưa có gói thành viên trong ứng dụng. Hãy hỏi câu lạc bộ cách tham gia.",
-  clubs_mine_field: "Tìm trong câu lạc bộ của bạn",
+  clubs_mine_field: "Tìm CLB của bạn",
   clubs_mine_none: "Không có câu lạc bộ nào của bạn khớp.",
   clubs_search_all: "Tìm “{q}” trong tất cả câu lạc bộ",
   clubs_find_field: "Tên câu lạc bộ, thành phố hoặc môn",

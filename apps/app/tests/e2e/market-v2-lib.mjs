@@ -102,3 +102,44 @@ export function png(seed = 0) {
   const b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==";
   return { name: `photo-${seed}.png`, mimeType: "image/png", buffer: Buffer.from(b64, "base64") };
 }
+
+// States the seed doesn't have, as changes to what a context is answered (as restructure-shots.mjs does for its
+// pictures): a membership payment that failed, a first visit, no play day, an empty Marketplace, a second club.
+const answer = (body) => ({ status: 200, headers: { ...cors, "content-type": "application/json", "cache-control": "no-store" }, body: JSON.stringify(body) });
+const meWith = (change) => async (context) => {
+  await context.route(`${state.api}/clubs/three-wolves/me`, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    return route.fulfill({ response, json: change(await response.json()) });
+  });
+};
+export const scenes = {
+  alert: meWith((m) => ({ ...m, membership: m.membership && { ...m.membership, status: "past_due" } })),
+  welcome: meWith((m) => ({ ...m, welcome: true })),
+  noDay: meWith((m) => ({ ...m, calendar: [], membership: null, join: { monthly: 4800, quarterly: 13000, days: ["friday"] } })),
+  noMarket: async (context) => {
+    await context.route(new RegExp(`^${state.api}/market/listings(\\?|$)`), (route) => (route.request().method() === "GET" ? route.fulfill(answer({ listings: [], next: null })) : route.fallback()));
+  },
+  secondClub: async (context) => {
+    const base = await (await fetch(`${state.api}/clubs/three-wolves/config`)).json();
+    const serve = (url, body) => context.route(url, (route) => (route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: cors }) : route.fulfill(answer(body))));
+    const tuesdayIn = (weeks) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + ((2 - d.getUTCDay() + 7) % 7 || 7) + 7 * weeks); return d.toISOString().slice(0, 10); };
+    await context.route(`${state.api}/clubs`, async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fallback();
+      const response = await route.fetch();
+      const body = await response.json();
+      body.clubs.push({ ...body.clubs[0], slug: "harbour-smash", name: "Harbour Smash", role: "member", canOpenAdmin: false });
+      return route.fulfill({ response, json: body });
+    });
+    await serve(`${state.api}/clubs/harbour-smash/config`, { ...base, club: { ...base.club, slug: "harbour-smash", name: "Harbour Smash", currency: "AUD", country: "AU" }, modules: base.modules.filter((m) => m !== "arena"), theme: { ...base.theme, scheme: "test", artSet: "luvallplay", logoUrl: null, light: { ...base.theme.light, primary: "#7a1f3d", "on-primary": "#ffffff" }, dark: { ...base.theme.dark, primary: "#b0486a" } }, terms: { ...base.terms, visionName: "Smash Cam", localized: {} } });
+    await context.route(`${state.api}/clubs/harbour-smash/me`, async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      const mine = await (await fetch(`${state.api}/clubs/three-wolves/me`, { headers: { authorization: route.request().headers().authorization } })).json();
+      const days = [0, 1, 2].map((w) => ({ date: tuesdayIn(w), startTime: `${tuesdayIn(w)}T05:30:00Z`, endTime: `${tuesdayIn(w)}T07:30:00Z`, location: "Harbour Hall", included: false, booked: false, absent: false, paused: false, closed: false, bookable: true, spots: 6 - w }));
+      return route.fulfill(answer({ ...mine, membership: null, join: { monthly: 4000, quarterly: 11000, days: ["tuesday"] }, calendar: days, inbox: { unread: 1, latest: [] }, welcome: false }));
+    });
+    await serve(`${state.api}/clubs/harbour-smash/shop`, { products: [], orders: [], cash: false });
+    await serve(`${state.api}/clubs/harbour-smash/me/photos`, { photos: [], uploadMode: null, perDay: 20 });
+    await serve(`${state.api}/clubs/harbour-smash/player/stats`, { error: "not_found" });
+  },
+};

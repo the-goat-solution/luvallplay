@@ -106,9 +106,10 @@ export async function seedBase(db, call, tokens, { PEOPLE }) {
 
 /**
  * More of Community (posts with photos, kudos, comments; two of them Mia's own) and the Marketplace. Returns what the
- * screens' addresses need: Mia's and Cora's public ids, and the listings' ids.
+ * screens' addresses need: Mia's and Cora's public ids, and the listings' ids. `only`: "community" stops before the
+ * Marketplace (market-v2-serve.mjs seeds its own).
  */
-export async function seedExtra(db, call, tokens) {
+export async function seedExtra(db, call, tokens, only = null) {
   let n = 0;
   const photo = async (who, drawing, purpose) => {
     const url = `${STORE}/${purpose}-photos/${tokens[who].id}/${drawing}-${++n}.svg`;
@@ -136,11 +137,12 @@ export async function seedExtra(db, call, tokens) {
   await comment(mine, "coach", "Told you. Split step first, always.");
   const mine2 = await post("member", "Does anyone have a spare 4U racquet I could try on Wednesday before I buy one?");
   await kudos(mine2, ["player"]);
+  if (only === "community") return { me: me.profile.publicId, other: cora.profile.publicId, post: mine, nets };
 
   // The Marketplace: Mia, Cora and Pete have joined.
   await db.query(`UPDATE tenants SET terms = terms || '{"contact_email": "club.desk@e2e.test"}'::jsonb WHERE id = 1`);
   for (const [who, name] of [["member", "Mia M."], ["coach", "Cora C."], ["player", "Pete P."]]) {
-    await call("POST", "/market/me", tokens[who].token, { adultConfirmed: true, rulesVersion: "2026-12", displayName: name });
+    await call("POST", "/market/me", tokens[who].token, { adultConfirmed: true, rulesVersion: "2026-12-10", displayName: name });
   }
   const list = async (who, drawings, body) => {
     const l = (await call("POST", "/market/listings", tokens[who].token, { clubId: 1, sport: "badminton", city: "Hamilton", photoIds: await Promise.all(drawings.map((d) => photo(who, d, "market"))), ...body })).listing;

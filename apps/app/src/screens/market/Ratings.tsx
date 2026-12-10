@@ -81,7 +81,7 @@ function RatingItem({ rating, t, locale, onReport }: { rating: PublicRating; t: 
         <div className="stack-tight">
           <Stars value={rating.stars} size={16} label={t("stars_of_5", { n: rating.stars })} />
           <p className="muted small">
-            {rating.by ?? t("former_member")} · {t(rating.as === "seller" ? "rated_as_seller" : "rated_as_buyer")} · {dayLabel(localDay(rating.at), locale)}
+            {rating.by ?? t("former_member")} · {t(rating.as === "seller" ? "rated_as_seller" : "rated_as_buyer")} · <span className="keep-together">{dayLabel(localDay(rating.at), locale)}</span>
           </p>
         </div>
         {onReport && <OverflowMenu label={t("menu_label")} items={[{ label: t("menu_report_rating"), onSelect: onReport }]} />}

@@ -8,7 +8,7 @@
 // The calendar: closed unless the person opened it (kept on this device, store.calOpen), or there is no next play day
 // and there are days to pick from. Its button says whether it is open (aria-expanded) and names what it opens.
 import { standingKind } from "./standing.ts";
-import { useId, useState, type ReactNode } from "react";
+import { Fragment, useId, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { hub } from "@luvallplay/i18n/hub";
 import { store } from "../../app.ts";
@@ -90,7 +90,8 @@ export function NextUp({ day, config, membership, calendar, days = 0, children }
               </div>
               {day ? (
                 <>
-                  <p className="next-date">{dayLabel(day.date, locale)}</p>
+                  {/* A date too long for a narrow phone breaks after the weekday's comma, never inside "11 thg 12". */}
+                  <p className="next-date">{dayLabel(day.date, locale).split(", ").map((part, i, all) => <Fragment key={i}><span className="keep-together">{part}</span>{i < all.length - 1 ? ", " : ""}</Fragment>)}</p>
                   <p className="next-where">{[timeRange(day.startTime, day.endTime, locale, timezone), day.location].filter(Boolean).join(" · ")}</p>
                 </>
               ) : (

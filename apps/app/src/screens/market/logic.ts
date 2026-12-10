@@ -5,6 +5,8 @@
 import type { ResponseOf } from "@luvallplay/api/contract";
 import { market, type MarketKey } from "@luvallplay/i18n/market";
 import { cleanText } from "@luvallplay/core/social";
+import { MARKET_LIMITS } from "@luvallplay/core/marketplace";
+import { readSearch } from "../../lib/market-search.ts";
 import { CURRENCY_EXPONENT, type Currency } from "@luvallplay/core/money";
 import { money } from "../../lib/format.ts";
 import type { ReportReason } from "../social/logic.ts";
@@ -16,6 +18,21 @@ export type Listing = ResponseOf<"market.listing">["listing"];
 export type MineListing = ResponseOf<"market.mine">["listings"][number];
 export type Question = ResponseOf<"market.questions">["questions"][number];
 export type Notice = ResponseOf<"market.notices">["notices"][number];
+// Marketplace v2 (docs/design/marketplace-v2-backend/API.md).
+/** What the server read the search text as; null when nothing was searched. */
+export type SearchEcho = BrowsePage["search"];
+/** The seller on a card and on a listing: Marketplace id, name, rating in short. Null for a club's listing. */
+export type Seller = NonNullable<Card["seller"]>;
+export type DeliveryOption = NonNullable<Card["deliveryOptions"]>[number];
+/** A sale between two members, as one of them reads it (role, status, what they may do, the two ratings). */
+export type Trade = ResponseOf<"market.trade">["trade"];
+export type TradeRating = NonNullable<Trade["myRating"]>;
+/** Another member's public Marketplace profile: their ratings as seller and as buyer, and their listings for sale. */
+export type MemberProfile = ResponseOf<"market.member">;
+export type MemberRatings = MemberProfile["ratings"];
+export type PublicRating = ResponseOf<"market.memberRatings">["ratings"][number];
+/** "My profile": the person's own listings in groups, their ratings and counts. */
+export type MyProfile = ResponseOf<"market.profile">;
 export type MarketT = (key: MarketKey, vars?: Record<string, string | number>) => string;
 
 /**
@@ -78,11 +95,16 @@ export function buyerAction(l: Pick<Listing, "mine" | "reserved" | "commitment">
   return { kind: "want" };
 }
 
-export { marketNext, marketSearch, type MarketSearch } from "../../lib/market-search.ts";
+export { marketNext, marketSearch, readSearch, searchHighlights, SEARCH_DEBOUNCE_MS, type MarketSearch } from "../../lib/market-search.ts";
 
-/** Whether a search finds anything at all: the server leaves out words under three letters (SEARCH_WORD_MIN). */
+/**
+ * Whether a search can find anything at all, read as the server reads it: a
+ * word of three letters or more, or a price ("50", "under 100"). Only short
+ * words ("áo") find nothing, and the screen says so.
+ */
 export function searchHasWords(q: string | undefined): boolean {
-  return !!q && q.split(/\s+/).some((w) => [...w].length >= 3);
+  const read = readSearch(q);
+  return !!read && !read.nothing;
 }
 
 /** Characters as the server counts them (core's cleanText: spaces tidied, code points). */
@@ -184,7 +206,7 @@ export function readDraft(raw: string | null): Draft {
     const photos = Array.isArray(d.photos)
       ? d.photos
           .filter((p): p is FormPhoto => !!p && typeof p.key === "string" && typeof p.preview === "string" && Number.isSafeInteger(p.id) && (p.state === "approved" || p.state === "needs_review"))
-          .slice(0, 6)
+          .slice(0, MARKET_LIMITS.photos[1])
           .map((p) => ({ key: p.key, id: p.id, state: p.state, preview: safePhoto(p.preview) ?? "" }))
       : [];
     return {

@@ -1,6 +1,6 @@
 # App Store Connect "App Privacy": draft answers
 
-For App Store Connect → the app → **App Privacy**. Answers describe the **store app from 2.1.3** (`com.luvallplay.app`): Social, and the Marketplace for clubs that have it switched on (Three Wolves first); Juniors, Vision passes and Connected apps hidden; Sentry crash reports since 1.0 (store plan W4). The Marketplace adds **no new data type** to what 1.0 declared, so the answers to tick are the same; only the wording below is wider, and the privacy manifest is unchanged.
+For App Store Connect → the app → **App Privacy**. Answers describe the **store app from 3.0.0** (`com.luvallplay.app`): Social, and the Marketplace for clubs that have it switched on (Three Wolves first); Juniors, Vision passes and Connected apps hidden; Sentry crash reports since 1.0 (store plan W4). The Marketplace adds **no new data type** to what 1.0 declared, so the answers to tick are the same; only the wording below is wider, and the privacy manifest is unchanged.
 
 Written 1 Dec 2026 and updated for the Marketplace on 9 Dec 2026 from [`data-map.json`](./data-map.json), which traces every field to its code. The privacy manifest (`apps/native/ios/App/App/PrivacyInfo.xcprivacy`) declares the same types, and `apps/native/tests/privacy-manifest.test.ts` keeps them in step. **Change the code, then the data map, then this sheet and the manifest.** The owner submits; whoever submits attests the answers.
 

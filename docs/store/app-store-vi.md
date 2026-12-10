@@ -70,7 +70,20 @@ cầu lông,câu lạc bộ,thể thao,đặt sân,thành viên,bảng xếp h�
 
 ## Có gì mới (tối đa 4000)
 ```
-Luvallplay 2.1.3
+Luvallplay 3.0.0
+
+TRANG CHỦ VÀ CỘNG ĐỒNG
+• Trang chủ hiện năm bài viết mới nhất trong cộng đồng có liên quan đến bạn, nút Thêm mở Cộng đồng
+• Cộng đồng có hai tab: Bài viết và Chợ; ảnh của bạn mở các bài viết và tin rao của chính bạn
+
+CHỢ
+• Tìm theo tên, giá hoặc địa điểm
+• Chọn cách trao đổi: giao hàng, nhận tại chỗ hoặc gặp nơi công cộng
+• Tối đa 10 ảnh mỗi tin rao, xem toàn màn hình và phóng to
+• Sau giao dịch, đánh giá người bán hoặc người mua; đánh giá được ẩn đến khi cả hai đã đánh giá (hoặc sau một tuần), rồi hiển thị công khai
+
+TRANG TÔI
+• Mọi tin rao của bạn ở một nơi, và các con số của bạn trong trang Thống kê
 
 TỪ NGƯỜI CHƠI
 • Mua bán đồ thể thao đã qua sử dụng với người lớn trong câu lạc bộ: trên Trang chủ, mục Khắp Luvallplay, nơi câu lạc bộ có tính năng này

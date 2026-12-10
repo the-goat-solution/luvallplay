@@ -58,7 +58,14 @@ Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc b�
 Dành cho người từ 18 tuổi trở lên. Câu hỏi hoặc lo ngại về an toàn: hello@luvallplay.com và safety@luvallplay.com.
 ```
 
-## Ghi chú phát hành (bản 2.1.3; tối đa 500)
+## Ghi chú phát hành (bản 3.0.0; tối đa 500)
+```
+Luvallplay 3.0.0:
+• Trang chủ hiện năm bài viết mới nhất trong cộng đồng có liên quan đến bạn
+• Cộng đồng có hai tab: Bài viết và Chợ
+• Chợ: tìm theo tên, giá hoặc địa điểm; giao hàng, nhận tại chỗ hoặc gặp nơi công cộng; tối đa 10 ảnh, có phóng to
+• Đánh giá người bán hoặc người mua sau mỗi giao dịch; đánh giá hiển thị công khai
+• Trang Tôi: mọi tin rao của bạn và trang Thống kê
 ```
 Luvallplay 2.1.3:
 • Từ người chơi: mua bán đồ thể thao đã qua sử dụng với người lớn trong câu lạc bộ, trên Trang chủ nơi câu lạc bộ có tính năng này

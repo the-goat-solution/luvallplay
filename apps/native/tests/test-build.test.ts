@@ -70,7 +70,7 @@ test("the marketing version comes from package.json (3.0.0); the build number is
   const gradle = read("../android/app/build.gradle");
   assert.match(gradle, /versionName System\.getenv\("ANDROID_VERSION_NAME"\) \?: "3\.0\.0"/);
   const pbx = read("../ios/App/App.xcodeproj/project.pbxproj");
-  assert.equal((pbx.match(/MARKETING_VERSION = 2\.1\.3;/g) ?? []).length, 2);
+  assert.equal((pbx.match(/MARKETING_VERSION = 3\.0\.0;/g) ?? []).length, 2);
 });
 
 test("both release workflows run the full release check, with no placeholder or platform shortcuts", () => {

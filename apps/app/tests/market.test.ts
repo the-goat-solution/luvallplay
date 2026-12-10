@@ -144,7 +144,7 @@ describe("words", () => {
       }
       for (const [k, v] of Object.entries(market[lang])) assert.doesNotMatch(v, /\p{Extended_Pictographic}/u, `${lang}.${k}`);
     }
-    assert.equal(MARKET_RULES_VERSION, "2026-12");
+    assert.equal(MARKET_RULES_VERSION, "2026-12-10");
   });
   test("report reasons are ones the server takes, a banned item first", () => {
     assert.equal(MARKET_REPORT_REASONS[0], "prohibited_item");

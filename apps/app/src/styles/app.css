@@ -1862,3 +1862,6 @@ a.row > .icon { flex: none; color: var(--ink-muted); }
   .mine-row { flex-wrap: wrap; }
   .mine-row > .icon { display: none; }
 }
+
+/* The membership pill is as wide as its words, not as wide as the page. */
+.profile-who > .pill { justify-self: start; }

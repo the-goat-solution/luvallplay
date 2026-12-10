@@ -126,7 +126,7 @@ function Feed({ me }: { me: SocialMe }) {
       <HubPanel tab="posts">
       <p className="muted small social-pull" role="status">{refreshing ? t("refreshing") : ""}</p>
       {element}
-      {v2 ? <ShareBlock me={me} inputRef={write} open={writing} onOpen={setWriting} /> : <Composer me={me} inputRef={write} />}
+      {v2 ? <ShareBlock me={me} inputRef={write} open={writing} onOpen={setWriting} picture={false} /> : <Composer me={me} inputRef={write} />}
       <div className="social-bar">
         <ScopeFilter me={me} />
         <button type="button" className="icon-button social-refresh" aria-label={t("refresh")} title={t("refresh")} aria-busy={refreshing || undefined} disabled={feed.isFetching} onClick={() => void feed.refetch()}>

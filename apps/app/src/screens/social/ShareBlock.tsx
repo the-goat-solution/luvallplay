@@ -9,7 +9,8 @@ import { Avatar } from "./PostHeader.tsx";
 import type { SocialMe } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 
-export function ShareBlock({ me, inputRef, open, onOpen, club }: { me: SocialMe; inputRef: RefObject<HTMLTextAreaElement | null>; open: boolean; onOpen: (open: boolean) => void; club?: string }) {
+/** `picture`: the person's own picture, the way to their profile (not in Community itself, whose title row has it). */
+export function ShareBlock({ me, inputRef, open, onOpen, club, picture = true }: { me: SocialMe; inputRef: RefObject<HTMLTextAreaElement | null>; open: boolean; onOpen: (open: boolean) => void; club?: string; picture?: boolean }) {
   const { t } = useSocialT();
   const button = useRef<HTMLButtonElement>(null);
   const was = useRef(open);
@@ -25,7 +26,7 @@ export function ShareBlock({ me, inputRef, open, onOpen, club }: { me: SocialMe;
     <>
       {!open && (
         <div className="social-share">
-          {profile && (
+          {profile && picture && (
             <Link to="/community/people/$id" params={{ id: profile.publicId }} className="social-share-me" aria-label={t("my_profile")} title={t("my_profile")}>
               <Avatar name={profile.displayName} src={profile.avatarUrl} />
             </Link>

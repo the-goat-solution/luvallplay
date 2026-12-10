@@ -6,17 +6,18 @@
 // (@luvallplay/core/club-config): tenants.terms.contact_email when it is a
 // valid address; otherwise, for the built-in club only (Three Wolves, whose
 // settings predate the column and have no Admin field for it), the built-in
-// address (lib/constants.ts, the club's public inbox). Any other club
-// without one has none, and can't list. Never an admin's own login email.
+// club's brand's address (lib/club-brand.ts BUILT_IN_BRAND, the club's
+// public inbox). Any other club without one has none, and can't list. Never
+// an admin's own login email.
 //
-// No database or app imports: libraries and tests share it.
-import { CLUB_CONTACT_EMAIL, CLUB_SLUG } from "../constants.ts";
+// No database imports: libraries and tests share it.
+import { BUILT_IN_BRAND } from "../club-brand.ts";
 
 /** A contact address as parseClubConfig accepts one: no spaces, angle brackets or quotes. */
 export const CLUB_EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 
 /** The built-in club and its address (lib/club-config.ts DEFAULT_CLUB_CONFIG). */
-export const BUILT_IN_CONTACT = { slug: CLUB_SLUG, email: CLUB_CONTACT_EMAIL } as const;
+export const BUILT_IN_CONTACT = { slug: BUILT_IN_BRAND.slug, email: BUILT_IN_BRAND.contactEmail } as const;
 
 /**
  * SQL for the contact address of the tenants row aliased `t`, or NULL.

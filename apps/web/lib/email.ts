@@ -1,11 +1,9 @@
 import { playerLink } from "./player-links";
 import { meteredResend } from "./usage-hooks";
-import { CLUB_TIME_ZONE } from "./constants";
 import { Resend } from "resend";
 import { capturingResend, previewSignInAllowed, sideEffectAllowed } from "./side-effects.ts";
 import type { RosterEntry } from "./db";
 import type { MembershipDay, MembershipTier } from "./constants";
-import { BANK_ACCOUNT_NAME, BANK_ACCOUNT_NUMBER } from "./jersey";
 import {
   contactFooterNote,
   contactFooterNoteText,
@@ -19,7 +17,7 @@ import {
   withDisplayName,
 } from "./email-layout";
 import { clubMoney } from "./money";
-import { clubAmountWithCode, clubContactEmail, clubLocale, clubName, clubShortName, currentClubBrand, weekdayName } from "./club-brand";
+import { clubAmountWithCode, clubBankAccount, clubContactEmail, clubLocale, clubName, clubShortName, currentClubBrand, weekdayName } from "./club-brand";
 
 let resend: Resend | null = null;
 
@@ -811,7 +809,7 @@ export async function sendJerseyRegistrationEmail(input: {
   const price = clubMoney(input.priceCents, { trimZeros: false });
   const deadline = input.deadline
     ? new Intl.DateTimeFormat(vi ? "vi-VN" : clubLocale(), {
-        timeZone: CLUB_TIME_ZONE,
+        timeZone: currentClubBrand().timeZone,
         dateStyle: "full",
         timeStyle: "short",
       }).format(input.deadline)
@@ -823,12 +821,18 @@ export async function sendJerseyRegistrationEmail(input: {
     : "";
   const holdText = holdNote.replace(/<[^>]+>/g, "");
   const code = escapeHtml(input.refCode);
+  // The club's own account from its settings. A club that hasn't given one
+  // gets no account at all (never another club's): the member is asked to
+  // contact the club for its bank details.
+  const account = clubBankAccount();
 
   const T = vi
     ? {
         title: "Đăng ký áo đấu CLB",
         h: "Bạn đã đăng ký áo đấu của CLB",
-        intro: `Xin chào ${escapeHtml(input.firstName)}, cảm ơn bạn đã đăng ký! Để giữ áo, vui lòng chuyển khoản <strong>${price}</strong> vào:`,
+        intro: account
+          ? `Xin chào ${escapeHtml(input.firstName)}, cảm ơn bạn đã đăng ký! Để giữ áo, vui lòng chuyển khoản <strong>${price}</strong> vào:`
+          : `Xin chào ${escapeHtml(input.firstName)}, cảm ơn bạn đã đăng ký! Để giữ áo, vui lòng thanh toán <strong>${price}</strong> cho câu lạc bộ. Vui lòng liên hệ câu lạc bộ để nhận thông tin chuyển khoản.`,
         codeLabel: "Mã tham chiếu của bạn",
         must: `<strong>Vui lòng ghi ${code} vào ô nội dung (reference) khi chuyển khoản.</strong> Nhờ mã này chúng tôi mới đối chiếu được khoản thanh toán của bạn — nếu thiếu mã, chúng tôi có thể không tìm thấy giao dịch và bạn có thể mất suất.`,
         rules:
@@ -837,7 +841,9 @@ export async function sendJerseyRegistrationEmail(input: {
         text: [
           `Xin chào ${input.firstName}, cảm ơn bạn đã đăng ký áo đấu CLB!`,
           "",
-          `Vui lòng chuyển khoản ${price} vào ${BANK_ACCOUNT_NAME}, số tài khoản ${BANK_ACCOUNT_NUMBER}.`,
+          account
+            ? `Vui lòng chuyển khoản ${price} vào ${account.name}, số tài khoản ${account.number}.`
+            : `Vui lòng thanh toán ${price} cho câu lạc bộ. Vui lòng liên hệ câu lạc bộ để nhận thông tin chuyển khoản.`,
           `Mã tham chiếu: ${input.refCode}`,
           "",
           `Vui lòng ghi ${input.refCode} vào ô nội dung (reference). Nếu thiếu mã, chúng tôi có thể không tìm thấy giao dịch và bạn có thể mất suất.`,
@@ -849,7 +855,9 @@ export async function sendJerseyRegistrationEmail(input: {
     : {
         title: "Club jersey registration",
         h: "You're registered for the club jersey",
-        intro: `Hi ${escapeHtml(input.firstName)}, thanks for registering! To secure your jersey, please transfer <strong>${price}</strong> to:`,
+        intro: account
+          ? `Hi ${escapeHtml(input.firstName)}, thanks for registering! To secure your jersey, please transfer <strong>${price}</strong> to:`
+          : `Hi ${escapeHtml(input.firstName)}, thanks for registering! To secure your jersey, please pay <strong>${price}</strong> to the club. Contact the club for its bank details.`,
         codeLabel: "Your reference code",
         must: `<strong>Please put ${code} in the reference field of your transfer.</strong> It's how we match your payment to you — without it we may not be able to find your transfer and you could lose your spot.`,
         rules:
@@ -858,7 +866,7 @@ export async function sendJerseyRegistrationEmail(input: {
         text: [
           `Hi ${input.firstName}, thanks for registering for the club jersey!`,
           "",
-          `Please transfer ${price} to ${BANK_ACCOUNT_NAME}, ${BANK_ACCOUNT_NUMBER}.`,
+          account ? `Please transfer ${price} to ${account.name}, ${account.number}.` : `Please pay ${price} to the club. Contact the club for its bank details.`,
           `Reference code: ${input.refCode}`,
           "",
           `Please put ${input.refCode} in the reference field. Without it we may not be able to find your transfer and you could lose your spot.`,
@@ -871,7 +879,7 @@ export async function sendJerseyRegistrationEmail(input: {
   const bodyHtml = `
     ${heading(T.h)}
     ${paragraph(T.intro)}
-    ${paragraph(`<strong>${escapeHtml(BANK_ACCOUNT_NAME)}</strong><br/>${escapeHtml(BANK_ACCOUNT_NUMBER)}`)}
+    ${account ? paragraph(`<strong>${escapeHtml(account.name)}</strong><br/>${escapeHtml(account.number)}`) : ""}
     <div style="margin:8px 0 20px;padding:18px;text-align:center;background:#fff;border:2px dashed ${currentClubBrand().email.accent};border-radius:12px">
       <div style="font-size:13px;color:${currentClubBrand().email.inkMuted}">${T.codeLabel}</div>
       <div style="font-size:38px;font-weight:800;letter-spacing:.2em;color:${currentClubBrand().email.primary}">${code}</div>

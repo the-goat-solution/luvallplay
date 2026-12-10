@@ -16,7 +16,8 @@
 // (CUTOVER_REPLY_TO; for Three Wolves threewolvesbadminton@gmail.com by
 // default): a member who presses Reply writes to the club's inbox.
 import { playerAppUrl } from "./app-cutover.ts";
-import { clubContactEmail, clubLocale, clubName, clubShortName } from "./club-brand.ts";
+import { BUILT_IN_BRAND, clubContactEmail, clubLocale, clubName, clubShortName } from "./club-brand.ts";
+import { BUILT_IN_CLUB } from "./tenant-settings.ts";
 import type { CutoverEmailKind, DateKey } from "./cutover-engine.ts";
 import { getResend } from "./email.ts";
 import { ctaButton, escapeHtml, getSiteUrl, heading, paragraph, renderEmailLayout } from "./email-layout.ts";
@@ -24,12 +25,20 @@ import { storeLinks } from "./store-links.ts";
 import { visionName } from "./club-terms.ts";
 import { defaultTenantSlug } from "./tenant-members.ts";
 
-const THREE_WOLVES = { slug: "three-wolves", name: "Three Wolves Badminton", replyTo: "threewolvesbadminton@gmail.com" };
+// Three Wolves' own (the owner's D5), for Three Wolves' deployment only.
+const THREE_WOLVES = { slug: BUILT_IN_CLUB, name: "Three Wolves Badminton", replyTo: BUILT_IN_BRAND.contactEmail };
 const ADDRESS = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
-/** The address replies go to: CUTOVER_REPLY_TO, else the club's Gmail for Three Wolves, else the club's inbox. Null when none is a real address. */
+/**
+ * The address replies go to: CUTOVER_REPLY_TO, else the club's Gmail for
+ * Three Wolves, else the club's inbox. Null when none is a real address.
+ * Another club's replies never go to Three Wolves' Gmail, even when
+ * CUTOVER_REPLY_TO names it (a copied environment): its own inbox instead.
+ */
 export function cutoverReplyTo(env: Record<string, string | undefined> = process.env, slug = defaultTenantSlug()): string | null {
-  const v = env.CUTOVER_REPLY_TO?.trim() || (slug === THREE_WOLVES.slug ? THREE_WOLVES.replyTo : clubContactEmail());
+  const builtIn = slug === THREE_WOLVES.slug;
+  const own = (v: string | undefined) => (v && (builtIn || v.toLowerCase() !== THREE_WOLVES.replyTo) ? v : "");
+  const v = own(env.CUTOVER_REPLY_TO?.trim()) || (builtIn ? THREE_WOLVES.replyTo : own(clubContactEmail()));
   return v && ADDRESS.test(v) ? v : null;
 }
 

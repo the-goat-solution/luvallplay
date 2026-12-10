@@ -20,6 +20,11 @@ export const CLUB_COUNTRY = "NZ";
 // Where the club is, as its emails' footers say it, and the inbox people can write to.
 export const CLUB_PLACE = "Christchurch, NZ";
 export const CLUB_CONTACT_EMAIL = "threewolvesbadminton@gmail.com";
+// The account members pay by bank transfer (the jersey email): the built-in
+// value of the club's bank details (tenants.bank_details account_name,
+// account_number). Another club's comes from its own settings, or none.
+export const CLUB_BANK_ACCOUNT_NAME = "THREE WOLVES BADMINTON CLUB INC";
+export const CLUB_BANK_ACCOUNT_NUMBER = "01-0798-0949150-00";
 // The club's logo files under /uploads, as emails link to them (the admin
 // shell and letterheads take the logo from the club's theme in step A3).
 export const CLUB_EMAIL_LOGO_PATH = "/uploads/Three%20wolves%20logo.png";

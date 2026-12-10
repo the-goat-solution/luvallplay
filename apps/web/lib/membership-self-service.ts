@@ -1,4 +1,5 @@
-import { clubClock } from "./club";
+import { clubBrand, clubClock } from "./club";
+import { clubLocale, weekdayName } from "./club-brand";
 import { paymentMethodFromRef, type PaymentMethod } from "./offline-payment";
 import { sql } from "./database";
 import { clubDayInstant } from "./shop-db";
@@ -154,10 +155,11 @@ export async function getBilling(player: Player, m: MemberView | null): Promise<
   const billing: Billing = { ...empty };
 
   const { paymentMethod, receipts } = await customers.billing(customerId);
+  const { shortName } = await clubBrand();
   billing.receipts = receipts.map((r) => ({
     date: isoDate(r.paidAt) ?? "",
     amountCents: r.amount,
-    description: r.description ?? "Three Wolves",
+    description: r.description ?? shortName,
     url: r.url,
     refunded: r.refunded,
   }));
@@ -302,11 +304,10 @@ export async function listRecentFeedback(limit = 30): Promise<{ email: string; n
 }
 
 const PLAN_LABEL: Record<MembershipTier, string> = { monthly: "Monthly", quarterly: "Quarterly" };
-const DAY_LABEL: Record<MembershipDay, string> = { friday: "Friday", wednesday: "Wednesday" };
 
 export function formatNzDate(dateKey: string | null): string {
   if (!dateKey) return "";
-  return new Date(`${dateKey}T00:00:00Z`).toLocaleDateString("en-NZ", {
+  return new Date(`${dateKey}T00:00:00Z`).toLocaleDateString(clubLocale(), {
     timeZone: "UTC",
     weekday: "short",
     day: "numeric",
@@ -323,23 +324,24 @@ export async function cancelAtPeriodEnd(player: Player, m: MemberView, reason: s
   await subscriptions.setCancelAtPeriodEnd(sub.id, true);
   await sql`UPDATE memberships SET cancel_at_period_end = TRUE WHERE id = ${m.id};`;
   await recordFeedback(player.id, m.id, "cancel", reason, comment);
+  const { shortName } = await clubBrand();
   const end = formatNzDate(m.periodEnd);
   const vi = player.lang === "vi";
   await Promise.allSettled([
     sendPlayerNoticeEmail({
       to: player.email,
-      subject: vi ? "Đã tắt tự động gia hạn thành viên Three Wolves" : "Your Three Wolves membership won't renew",
+      subject: vi ? `Đã tắt tự động gia hạn thành viên ${shortName}` : `Your ${shortName} membership won't renew`,
       heading: vi ? "Đã tắt tự động gia hạn" : "Auto-renew is off",
       lines: vi
-        ? [`Thẻ thành viên ${PLAN_LABEL[m.plan]} (${DAY_LABEL[m.day]}) của bạn sẽ kết thúc vào ${end}. Bạn sẽ không bị trừ tiền nữa.`, "Đổi ý? Bạn có thể bật lại bất cứ lúc nào trước ngày đó trong hồ sơ."]
-        : [`Your ${PLAN_LABEL[m.plan]} (${DAY_LABEL[m.day]}) membership will end on ${end}. You won't be charged again.`, "Changed your mind? You can resume it any time before then from your profile."],
+        ? [`Thẻ thành viên ${PLAN_LABEL[m.plan]} (${weekdayName(m.day)}) của bạn sẽ kết thúc vào ${end}. Bạn sẽ không bị trừ tiền nữa.`, "Đổi ý? Bạn có thể bật lại bất cứ lúc nào trước ngày đó trong hồ sơ."]
+        : [`Your ${PLAN_LABEL[m.plan]} (${weekdayName(m.day)}) membership will end on ${end}. You won't be charged again.`, "Changed your mind? You can resume it any time before then from your profile."],
       cta: { label: vi ? "Mở thẻ thành viên" : "Open my membership", path: "/profile" },
     }),
     sendAdminAlertEmail({
       subject: `Membership cancelling: ${player.firstName} ${player.lastName}`,
       heading: "A member turned off auto-renew",
       lines: [
-        `${player.firstName} ${player.lastName} (${player.email}) — ${PLAN_LABEL[m.plan]}, ${DAY_LABEL[m.day]}. Ends ${end}.`,
+        `${player.firstName} ${player.lastName} (${player.email}) — ${PLAN_LABEL[m.plan]}, ${weekdayName(m.day)}. Ends ${end}.`,
         `Reason: ${reason}${comment ? ` — “${comment}”` : ""}`,
       ],
       cta: { label: "Message them", path: "/admin/inbox" },
@@ -495,7 +497,7 @@ export async function confirmAutoRenewFromOneTime(
     price: { priceId: await resolvePriceId(plan, m.day) },
     paymentMethodId: paymentMethod,
     firstChargeAt: trialEnd * 1000,
-    description: membershipDescription(plan, m.day),
+    description: await membershipDescription(plan, m.day),
     metadata: { plan, day: m.day, firstName: player.firstName, lastName: player.lastName, email: player.email, renewalOf: String(m.id) },
   });
   await attachStripeIdToMembership(assignment.membershipId, { stripeSubscriptionId: sub.subscriptionId });

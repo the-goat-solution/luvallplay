@@ -31,6 +31,15 @@ export type ClubConfig = {
    */
   contactEmail?: string;
   place?: string;
+  /**
+   * The account members pay by bank transfer (the jersey email), as the
+   * bank writes it. Stored in `tenants.bank_details` (`account_name`,
+   * `account_number`; no migration). Optional: a club without them gets
+   * none, and only the built-in club falls back to the built-in account, so
+   * no club ever prints another club's account.
+   */
+  bankAccountName?: string;
+  bankAccountNumber?: string;
   /** tenants.theme as stored: the club's look (packages/ui resolveClubTheme). Not compared by diffClubConfig. */
   theme?: unknown;
   country: string;
@@ -81,6 +90,8 @@ export type TenantRow = {
   terms: unknown;
   /** tenants.theme; absent when the query didn't read it. */
   theme?: unknown;
+  /** tenants.bank_details; absent when the query didn't read it. */
+  bank_details?: unknown;
 };
 export type ModuleSettingsRow = { module_id: string; settings: unknown };
 
@@ -161,6 +172,7 @@ export function parseClubConfig(tenant: TenantRow, modules: ModuleSettingsRow[],
   const str = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
 
   const terms = isObj(tenant.terms) ? tenant.terms : {};
+  const bank = isObj(tenant.bank_details) ? tenant.bank_details : {};
   const pd = settings.get("play-days") ?? {};
   const rr = settings.get("round-robin") ?? {};
   const mem = settings.get("memberships") ?? {};
@@ -193,6 +205,8 @@ export function parseClubConfig(tenant: TenantRow, modules: ModuleSettingsRow[],
     shortName: shortNameOf(tenant, terms.short_name, defaults),
     contactEmail: contactOf(tenant, terms.contact_email, defaults.contactEmail, (v) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v), defaults),
     place: contactOf(tenant, terms.place, defaults.place, (v) => !/[<>]/.test(v), defaults),
+    bankAccountName: contactOf(tenant, bank.account_name, defaults.bankAccountName, (v) => !/[<>]/.test(v), defaults),
+    bankAccountNumber: contactOf(tenant, bank.account_number, defaults.bankAccountNumber, (v) => !/[<>]/.test(v), defaults),
     theme: tenant.theme ?? defaults.theme,
     country: pick("tenant.country", tenant.country, (v): v is string => typeof v === "string" && /^[A-Z]{2}$/.test(v), defaults.country),
     region: pick("tenant.region", tenant.region, str, defaults.region),

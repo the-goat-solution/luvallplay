@@ -70,33 +70,28 @@ const SCAN_DIRS = ["app/admin", "components/admin", "lib", "app/api"];
 // file with fewer lines than listed fails too, so the list only shrinks.
 const ALLOWED: Record<string, { lines: number; why: string }> = {
   // The one place each built-in value is typed (lib/club-brand.ts reads them).
-  "lib/constants.ts": { lines: 46, why: "the built-in values themselves: Three Wolves' name, slug, locale, currency, days, terms, plan prices" },
+  "lib/constants.ts": { lines: 47, why: "the built-in values themselves: Three Wolves' name, slug, locale, currency, days, terms, plan prices, bank account" },
   // Not the club's words.
   "lib/dates.ts": { lines: 7, why: "the names of all seven weekdays, for any club's dates" },
   "lib/arena-db.ts": { lines: 1, why: "en-US only to read a time zone's offset out of Intl's parts, never shown" },
   "lib/payments/stripe-provider.ts": { lines: 1, why: "the currencies Stripe's card provider supports, not the club's" },
   "lib/payments/fake-provider.ts": { lines: 2, why: "the test providers' supported currencies" },
   "lib/tenant-settings.ts": { lines: 1, why: "the built-in club's identity: which tenant the built-in values belong to (lane T)" },
-  "lib/webhooks.ts": { lines: 4, why: "the webhook headers (X-ThreeWolves-*) are a published contract consumers verify; renaming is a versioned API change (lane H)" },
+  "lib/webhooks.ts": { lines: 1, why: "Three Wolves' webhook headers (X-ThreeWolves-*) are a published contract its consumers verify; every other club gets X-Luvallplay-*" },
   // Stored keys, fixed by the schema until the schema part of A2 (lane T's queue).
   "lib/pricing-plans.ts": { lines: 4, why: "plan ids (fridayMonthly…) are stored keys behind the pricing_plans CHECK" },
   "lib/payments/index.ts": { lines: 1, why: "the free-period coupon's id in Three Wolves' Stripe account (changing it touches Stripe)" },
   // Three Wolves' own content and deployment, not code for every club.
   "lib/welcome-email-template.ts": { lines: 2, why: "Three Wolves' own launch email (its jersey, its price); becomes a stored template per club (lane W)" },
-  "lib/jersey.ts": { lines: 1, why: "Three Wolves' jersey campaign's bank account name; becomes the club's payout details (lane W, Payments)" },
   "lib/jersey-server.ts": { lines: 1, why: "the jersey hashes' fallback secret; changing it would orphan existing duplicate checks" },
-  "lib/redirects.ts": { lines: 4, why: "Three Wolves' website's /studio redirect to its Sanity studio (decision D moves content per club, lane W), and the old URL of its renamed logo file (unit U17)" },
-  "lib/setup-check.ts": { lines: 1, why: "an operator hint naming Three Wolves' site address; per-club addresses come with custom domains (lane W)" },
-  "lib/sms.ts": { lines: 1, why: "an operator hint naming Three Wolves' domains for Firebase; per-club domains come with custom domains (lane W)" },
+  "lib/redirects.ts": { lines: 4, why: "Three Wolves' website's own (no other club gets them) /studio redirect to its Sanity studio (decision D moves content per club, lane W), and the old URL of its renamed logo file (unit U17)" },
+  "lib/setup-check.ts": { lines: 1, why: "an operator hint naming Three Wolves' site address, for Three Wolves only; any other club is shown its own address" },
+  "lib/sms.ts": { lines: 1, why: "an operator hint naming Three Wolves' domains for Firebase, for Three Wolves only; any other club is shown its own site address" },
   "lib/cutover-emails.ts": { lines: 1, why: "the owner's choice (D5, 2 Dec 2026) of the sender name and reply-to Gmail for Three Wolves' own move to the app; any other club gets its own name and inbox" },
   // Another lane's files: the owner makes the change (§9.4 rule 2). Each entry goes when its lane cleans the file.
   "lib/app-membership.ts": { lines: 1, why: "lane W: one membership path (H5) replaces this list" },
-  "lib/membership-self-service.ts": { lines: 9, why: "lane W: the Stripe description strings, the renewal email and its days" },
-  "lib/payments/membership.ts": { lines: 2, why: "lane W: the membership's Stripe description (use membershipDescription())" },
-  "app/api/create-donation-intent/route.ts": { lines: 1, why: "lane W: the donation's Stripe description" },
+  "lib/membership-self-service.ts": { lines: 5, why: "lane W: the membership days its plan-change and renewal logic accepts (friday, wednesday)" },
   "app/api/create-subscription/route.ts": { lines: 1, why: "lane W: the membership days the route accepts" },
-  "lib/match-stats-db.ts": { lines: 3, why: "lane H: the tracker's word for an unnamed player (use playerWord())" },
-  "lib/wolf-vision-share.ts": { lines: 2, why: "lane H: the share's locale and its fallback sender name" },
 };
 
 const CLUB_LITERALS: [name: string, pattern: RegExp][] = [

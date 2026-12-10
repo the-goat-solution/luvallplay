@@ -11,7 +11,7 @@ export function clubMeta(c: ClubMetaInput) {
       title: `${c.name} — ${c.place || "Christchurch, NZ"}`,
       description: `${c.name} — Badminton sessions in Christchurch. All skill levels welcome.`,
       appTitle: c.shortName,
-      manifestDescription: "Your Three Wolves membership, play days, leaderboard and club shop.",
+      manifestDescription: `Your ${c.shortName} membership, play days, leaderboard and club shop.`,
     };
   }
   const where = c.place ? ` — ${c.place}` : "";

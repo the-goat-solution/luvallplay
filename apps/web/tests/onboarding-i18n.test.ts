@@ -51,5 +51,5 @@ test("messages are filled and follow the language", () => {
   assert.equal(ot("en", "import_button", { n: 12 }), "Import 12 players");
   assert.equal(ot("vi", "import_button", { n: 12 }), "Nhập 12 người chơi");
   assert.equal(at("vi", "nav_new_clubs"), "Câu lạc bộ mới");
-  for (const code of ["platform.club_created", "platform.club_import", "platform.club_owner_link", "platform.club_removed"]) assert.notEqual(auditLabel(code), code, code);
+  for (const code of ["platform.club_created", "platform.club_import", "platform.club_owner_link", "platform.club_removed", "platform.club_application_approved", "platform.club_application_declined", "platform.readiness_gate_ticked", "platform.readiness_gate_unticked"]) assert.notEqual(auditLabel(code), code, code);
 });

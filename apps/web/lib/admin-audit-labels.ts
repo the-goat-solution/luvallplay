@@ -19,6 +19,10 @@ export const LABELS: Record<string, string> = {
   "platform.club_import": "Imported a club's players",
   "platform.club_owner_link": "Emailed a new club's owner their sign-in link",
   "platform.club_removed": "Removed a club draft",
+  "platform.club_application_approved": "Approved a club's application",
+  "platform.club_application_declined": "Declined a club's application",
+  "platform.readiness_gate_ticked": "Ticked a readiness gate",
+  "platform.readiness_gate_unticked": "Unticked a readiness gate",
   // Per-action rows with an outcome (lib/admin-audit.ts).
   "module.switch": "Switched a module",
   "module.lock": "Locked or unlocked a module",

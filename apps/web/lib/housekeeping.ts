@@ -13,6 +13,10 @@
 //   surface_seen     player_events "where used" rows (lib/surface-seen.ts)
 //                    older than 90 days
 //   shadow_log       admin_audit_log rows 'shadow.*' older than 30 days
+//   self_serve_drafts
+//                    club applications from the public page never submitted
+//                    and untouched for 30 days, with their logo and font
+//                    (expireSelfServeDrafts, below)
 //   deleted_account_absences
 //                    player_absences of a deleted account whose play day has
 //                    passed. Account deletion keeps the future-dated ones (the
@@ -27,6 +31,7 @@
 // them once for each club.
 
 import type { Db } from "./club-config.ts";
+import { expireStaleDrafts, type Db as OnboardingDb } from "./onboarding/store.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -152,4 +157,28 @@ export async function runHousekeeping(db: Db, opts: HousekeepingOptions): Promis
     out.push({ id: r.id, label: r.label, scope: r.scope, matched, deleted });
   }
   return out;
+}
+
+// ── Applicants' stale drafts (onboarding plan O-4) ──────────────────────────
+//
+// A draft from the public "Start your club" page that nobody has touched for
+// 30 days is deleted (lib/onboarding/store.ts expireStaleDrafts), and the
+// logo and font it named go with it (the caller passes uploads.ts
+// deleteClubFiles, so this file loads no storage client). Never a console
+// draft, never a submitted, declined or created application. Like the rules
+// above, it only counts until HOUSEKEEPING_APPLY=1.
+
+export const STALE_DRAFT_DAYS = 30;
+
+export type StaleDraftResult = { id: "self_serve_drafts"; label: string; matched: number; deleted: number };
+
+export async function expireSelfServeDrafts(
+  db: OnboardingDb,
+  opts: { apply?: boolean; now?: Date; deleteFiles?: (urls: string[], onboardingId: number) => Promise<void> } = {},
+): Promise<StaleDraftResult> {
+  const found = await expireStaleDrafts(db, STALE_DRAFT_DAYS, { apply: opts.apply === true, now: opts.now });
+  if (opts.apply === true && opts.deleteFiles) {
+    for (const d of found) if (d.files.length) await opts.deleteFiles(d.files, d.id);
+  }
+  return { id: "self_serve_drafts", label: "Club applications never submitted, untouched for 30 days", matched: found.length, deleted: opts.apply === true ? found.length : 0 };
 }

@@ -2,7 +2,8 @@ import { cronAuthorized } from "@/lib/cron";
 import { cronStatus, forEachClub, runAsClub } from "@/lib/tenant-context";
 import { sql } from "@/lib/database";
 import { NextResponse } from "next/server";
-import { runHousekeeping } from "@/lib/housekeeping";
+import { expireSelfServeDrafts, runHousekeeping } from "@/lib/housekeeping";
+import { deleteClubFiles } from "@/lib/onboarding/uploads";
 import { sweepDeletedAccounts } from "@/lib/account-data";
 
 export const runtime = "nodejs";
@@ -26,6 +27,8 @@ export async function GET(request: Request) {
   let platform;
   try {
     platform = await runHousekeeping(sql, { scope: "platform", apply });
+    // Applicants' drafts never submitted (platform table club_onboardings), and their files.
+    platform.push({ scope: "platform", ...(await expireSelfServeDrafts(sql, { apply, deleteFiles: (urls, id) => deleteClubFiles(urls, id) })) });
   } catch (err) {
     console.error("Housekeeping (platform) failed", err);
     return NextResponse.json({ error: "Housekeeping failed" }, { status: 500 });

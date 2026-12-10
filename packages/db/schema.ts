@@ -1029,6 +1029,20 @@ export const platform_admins = pgTable("platform_admins", {
 		}).onDelete("restrict"),
 ]);
 
+// The build plan's §11.3 readiness gates a platform admin ticked, each with
+// the link to its evidence (test plan §3.18; 0070). Platform-wide. Untick =
+// delete the row. The gates themselves: apps/web/lib/onboarding/gate.ts.
+export const platform_readiness_gates = pgTable("platform_readiness_gates", {
+	gate: text().primaryKey().notNull(),
+	evidence_url: text().notNull(),
+	ticked_by: integer(),
+	ticked_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.ticked_by], foreignColumns: [players.id], name: "platform_readiness_gates_ticked_by_fkey" }).onDelete("restrict"),
+	check("platform_readiness_gates_gate_check", sql`gate ~ '^[a-z0-9_]{1,60}$'::text`),
+	check("platform_readiness_gates_evidence_url_check", sql`(evidence_url ~ '^https://'::text) AND (char_length(evidence_url) <= 500)`),
+]);
+
 export const player_events = pgTable("player_events", {
 	id: serial().primaryKey().notNull(),
 	player_id: integer(),
@@ -2125,13 +2139,27 @@ export const club_onboardings = pgTable("club_onboardings", {
 	created_by: integer(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// 0070: 'console' (the platform admin's wizard) or 'self_serve' (the public
+	// application a platform admin approves or declines).
+	source: text().default('console').notNull(),
+	applicant_player_id: integer(),
+	submitted_at: timestamp({ withTimezone: true, mode: 'string' }),
+	terms_version: text(),
+	// A platform admin's reason for declining (emailed to the applicant).
+	review_note: text(),
 }, (table) => [
+	uniqueIndex("club_onboardings_applicant_open_key").using("btree", table.applicant_player_id.asc().nullsLast()).where(sql`((source = 'self_serve'::text) AND (status = ANY (ARRAY['draft'::text, 'submitted'::text])))`),
 	unique("club_onboardings_club_id_key").on(table.club_id),
 	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "club_onboardings_club_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "club_onboardings_created_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.applicant_player_id], foreignColumns: [players.id], name: "club_onboardings_applicant_player_id_fkey" }).onDelete("restrict"),
 	check("club_onboardings_step_check", sql`(step >= 1) AND (step <= 4)`),
-	check("club_onboardings_status_check", sql`status = ANY (ARRAY['draft'::text, 'created'::text, 'abandoned'::text])`),
+	check("club_onboardings_status_check", sql`status = ANY (ARRAY['draft'::text, 'submitted'::text, 'created'::text, 'declined'::text, 'abandoned'::text])`),
 	check("club_onboardings_created_check", sql`(status = 'created'::text) = (club_id IS NOT NULL)`),
+	check("club_onboardings_source_check", sql`source = ANY (ARRAY['console'::text, 'self_serve'::text])`),
+	check("club_onboardings_applicant_check", sql`(source = 'self_serve'::text) = (applicant_player_id IS NOT NULL)`),
+	check("club_onboardings_submitted_check", sql`(status <> ALL (ARRAY['submitted'::text, 'declined'::text])) OR ((source = 'self_serve'::text) AND (submitted_at IS NOT NULL) AND (terms_version IS NOT NULL))`),
+	check("club_onboardings_review_check", sql`((review_note IS NULL) OR (char_length(review_note) <= 1000)) AND ((terms_version IS NULL) OR ((char_length(terms_version) >= 1) AND (char_length(terms_version) <= 40)))`),
 ]);
 
 // Which plan a club is on, and since when. One current row per club (ends_at

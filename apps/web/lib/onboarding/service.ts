@@ -126,7 +126,16 @@ export async function createdClubState(slug: string, tenantId: number): Promise<
   });
 }
 
-/** The one email the wizard sends, only when the admin presses the button: the owner's sign-in link. */
+/** A plain email to someone who applied to start a club (no club's branding: the club may not exist). Used when an application is declined. */
+export async function sendApplicantEmail(input: { to: string; lang: "en" | "vi"; subject: string; body: string }): Promise<void> {
+  const from = process.env.EMAIL_FROM;
+  if (!from) throw new Error("EMAIL_FROM is not configured");
+  const html = `<!doctype html><html lang="${input.lang}"><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#1b1f1d;max-width:560px;margin:0 auto;padding:24px">
+<p style="white-space:pre-line">${escapeHtml(input.body)}</p></body></html>`;
+  await getResend().emails.send({ from, to: input.to, subject: input.subject, html, text: input.body });
+}
+
+/** The one email the wizard sends, only when the admin presses the button: the owner's sign-in link. (Also the approval email of an application: the applicant is the owner.) */
 export async function sendOwnerLink(input: { to: string; host: string; lang: "en" | "vi"; subject: string; body: string; button: string }): Promise<void> {
   const from = process.env.EMAIL_FROM;
   if (!from) throw new Error("EMAIL_FROM is not configured");

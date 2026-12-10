@@ -3,7 +3,7 @@
 // only when RELEASE=true and the version's state is exactly PENDING_DEVELOPER_RELEASE.
 import { ascClient, appId } from "./asc.mjs";
 
-const { BUNDLE_ID = "com.luvallplay.app", VERSION = "2.1.3", RELEASE } = process.env;
+const { BUNDLE_ID = "com.luvallplay.app", VERSION = "3.0.0", RELEASE } = process.env;
 const asc = ascClient();
 const app = await appId(asc, BUNDLE_ID);
 const versions = await asc.get(`/v1/apps/${app}/appStoreVersions?filter[platform]=IOS&filter[versionString]=${encodeURIComponent(VERSION)}&limit=5`);

@@ -1,5 +1,5 @@
 // Reads the store app's own version as installed from the store (the native
-// shell's, "2.1.3"), not the bundle's, which an update over the air replaces,
+// shell's, "3.0.0"), not the bundle's, which an update over the air replaces,
 // from Capacitor's App plugin, and hands it to lib/modules.ts. Loaded at start
 // in the store app only (main.tsx), as a chunk of its own, so the first
 // screen in a browser carries none of it. Gives up after `ms`: null, which

@@ -17,7 +17,7 @@ import { cityOf, clubLogoUrl, clubPageMeta, clubPhotos, clubWordsOf, isThreeWolv
 const WEB = new URL("..", import.meta.url).pathname;
 const before: Record<Namespace, Record<"en" | "vi", Record<string, string>>> = JSON.parse(readFileSync(new URL("./fixtures/i18n/strings-before-merge.json", import.meta.url), "utf8"));
 // The fixture's values, without the club's own (the club's words fill those).
-const VARS = { n: 7, name: "Mia", date: "Fri 27 Nov", days: 3, count: 2, amount: "$33", place: "1st", rank: "Silver", x: "X", total: 9, price: "$10" };
+const VARS = { n: 7, name: "Mia", date: "Fri 27 Nov", days: 3, count: 2, amount: "$33", place: "1st", rank: "Silver", x: "X", total: 9, price: "$10", min: "$2", max: "$5,000", symbol: "$", currency: "NZD" };
 
 const OTHER: ClubBrand = {
   ...BUILT_IN_BRAND,
@@ -45,7 +45,7 @@ const RENDERED: Namespace[] = ["site", "profile", "arena"];
 
 test("Three Wolves' words are its short name and its town", () => {
   assert.ok(isThreeWolves(BUILT_IN_BRAND));
-  assert.deepEqual(clubWordsOf(BUILT_IN_BRAND), { clubName: "Three Wolves", city: "Christchurch" });
+  assert.deepEqual(clubWordsOf(BUILT_IN_BRAND), { clubName: "Three Wolves", city: "Christchurch", currency: "NZD" });
 });
 
 test("Three Wolves: every string renders exactly as before, the club's words filling {clubName} and {city}", () => {
@@ -83,7 +83,7 @@ test("Three Wolves keeps its logo, its photos and its page titles", () => {
 
 test("another club: its own name and town, never Three Wolves' (en, vi and zh)", () => {
   assert.ok(!isThreeWolves(OTHER));
-  assert.deepEqual(clubWordsOf(OTHER), { clubName: "One day or day one", city: "Quận 3, Thành phố Hồ Chí Minh" });
+  assert.deepEqual(clubWordsOf(OTHER), { clubName: "One day or day one", city: "Quận 3, Thành phố Hồ Chí Minh", currency: "VND" });
   setClubWords(clubWordsOf(OTHER));
   try {
     const leaking: string[] = [];
@@ -163,4 +163,19 @@ test("the visitor's pages name Three Wolves only where its own content is gated 
     }
   }
   assert.deepEqual(found, allowed);
+});
+
+test("another club's donation text names its own currency, not NZD", () => {
+  setClubWords(clubWordsOf(OTHER));
+  try {
+    for (const lang of LANGS) {
+      for (const key of ["donate_amt_lbl", "donate_amt_error", "donate_pay_btn_pre"] as const) {
+        const s = translate("site", lang, key, { min: "200", max: "500,000", symbol: "" });
+        assert.doesNotMatch(s, /NZD|\{currency\}/, `site.${lang}.${key}`);
+        assert.match(s, /VND/, `site.${lang}.${key}`);
+      }
+    }
+  } finally {
+    setClubWords({ clubName: "", city: "", currency: "" });
+  }
 });

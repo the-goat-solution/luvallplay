@@ -7,7 +7,7 @@ import type { ClubWords } from "@luvallplay/i18n";
 import type { ClubBrand } from "../lib/club-brand.ts";
 import { CLUB_SLUG, GALLERY_IMAGES } from "../lib/constants.ts";
 
-type Brand = Pick<ClubBrand, "slug" | "name" | "shortName" | "place" | "country">;
+type Brand = Pick<ClubBrand, "slug" | "name" | "shortName" | "place" | "country"> & { currency?: string };
 
 /** True on Three Wolves' own site: its photos, venue, reviews and contact show there only. */
 export function isThreeWolves(brand: Pick<ClubBrand, "slug">): boolean {
@@ -27,7 +27,7 @@ export function cityOf(place: string, country: string): string {
 
 /** {clubName} (the short name) and {city}, for the website's translated text. */
 export function clubWordsOf(brand: Brand): ClubWords {
-  return { clubName: brand.shortName || brand.name, city: cityOf(brand.place, brand.country) };
+  return { clubName: brand.shortName || brand.name, city: cityOf(brand.place, brand.country), currency: brand.currency ?? "" };
 }
 
 /**

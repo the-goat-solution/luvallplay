@@ -2470,7 +2470,7 @@ export const content_reports = pgTable("content_reports", {
 	index("content_reports_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast()),
 	foreignKey({ columns: [table.reporter_id], foreignColumns: [players.id], name: "content_reports_reporter_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "content_reports_club_id_fkey" }).onDelete("restrict"),
-	check("content_reports_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text])`),
+	check("content_reports_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text, 'trade_rating'::text])`),
 	check("content_reports_reason_check", sql`reason = ANY (ARRAY['spam'::text, 'harassment'::text, 'hate'::text, 'sexual'::text, 'violence'::text, 'self_harm'::text, 'child_safety'::text, 'scam'::text, 'prohibited_item'::text, 'other'::text])`),
 	check("content_reports_severity_check", sql`severity = ANY (ARRAY['normal'::text, 'serious'::text])`),
 	check("content_reports_queue_check", sql`queue = ANY (ARRAY['club'::text, 'platform'::text])`),
@@ -2500,7 +2500,7 @@ export const moderation_actions = pgTable("moderation_actions", {
 	index("moderation_actions_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast(), table.id.desc().nullsFirst()),
 	index("moderation_actions_report_id_idx").using("btree", table.report_id.asc().nullsLast()).where(sql`(report_id IS NOT NULL)`),
 	foreignKey({ columns: [table.report_id], foreignColumns: [content_reports.id], name: "moderation_actions_report_id_fkey" }).onDelete("restrict"),
-	check("moderation_actions_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text])`),
+	check("moderation_actions_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text, 'trade_rating'::text])`),
 	check("moderation_actions_action_check", sql`action = ANY (ARRAY['hide'::text, 'restore'::text, 'remove'::text, 'suspend'::text, 'unsuspend'::text, 'club_ban'::text, 'club_unban'::text, 'dismiss'::text])`),
 	check("moderation_actions_reason_check", sql`char_length(reason) >= 1 AND char_length(reason) <= 200`),
 ]);
@@ -2564,6 +2564,8 @@ export const market_listings = pgTable("market_listings", {
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),	// When terms_version last went up (0035); null: never since it was listed.
 	terms_changed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// How the item gets to its buyer (0069): any of delivery, pickup, meetup; at least one, in that order.
+	delivery_options: text().array().default(["pickup", "meetup"]).notNull(),
 }, (table) => [
 	index("market_listings_status_created_idx").using("btree", table.status.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
 	index("market_listings_seller_status_idx").using("btree", table.seller_player_id.asc().nullsLast(), table.status.asc().nullsLast()),
@@ -2588,6 +2590,7 @@ export const market_listings = pgTable("market_listings", {
 	check("market_listings_renewals_check", sql`renewals BETWEEN 0 AND 3`),
 	check("market_listings_terms_version_check", sql`terms_version >= 1`),
 	check("market_listings_removed_by_moderation_check", sql`NOT removed_by_moderation OR status = 'removed'::text`),
+	check("market_listings_delivery_options_check", sql`delivery_options = ANY (ARRAY[ARRAY['delivery'::text], ARRAY['pickup'::text], ARRAY['meetup'::text], ARRAY['delivery'::text, 'pickup'::text], ARRAY['delivery'::text, 'meetup'::text], ARRAY['pickup'::text, 'meetup'::text], ARRAY['delivery'::text, 'pickup'::text, 'meetup'::text]])`),
 ]);
 
 // A listing's photos in order (the first is the cover). One photo, one listing.
@@ -2601,7 +2604,7 @@ export const market_listing_photos = pgTable("market_listing_photos", {
 	foreignKey({ columns: [table.photo_id], foreignColumns: [player_photos.id], name: "market_listing_photos_photo_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.listing_id, table.position], name: "market_listing_photos_pkey" }),
 	unique("market_listing_photos_photo_id_key").on(table.photo_id),
-	check("market_listing_photos_position_check", sql`"position" BETWEEN 1 AND 6`),
+	check("market_listing_photos_position_check", sql`"position" BETWEEN 1 AND 10`),
 ]);
 
 // Public questions on a listing, and the seller's answer.
@@ -2678,6 +2681,78 @@ export const market_notices = pgTable("market_notices", {
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "market_notices_player_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.listing_id], foreignColumns: [market_listings.id], name: "market_notices_listing_id_fkey" }).onDelete("cascade"),
 	check("market_notices_kind_check", sql`kind = ANY (ARRAY['wants_to_buy'::text, 'confirmed'::text, 'answered'::text, 'terms_changed'::text])`),
+]);
+
+// A sale to the buyer the seller had confirmed (0069): what trade ratings hang off. One per listing, ever.
+// seller_id, buyer_id and listing_id empty once that account (or the listing's row) is gone.
+export const market_trades = pgTable("market_trades", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	listing_id: bigint({ mode: "number" }),
+	seller_id: integer(),
+	buyer_id: integer(),
+	club_id: integer().notNull(),
+	status: text().default('awaiting_buyer').notNull(),
+	sold_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// When it completes by itself if the buyer says nothing.
+	confirm_by: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	completed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	completed_by: text(),
+	rating_closes_at: timestamp({ withTimezone: true, mode: 'string' }),
+	disputed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// Each notice is claimed once.
+	confirm_asked_at: timestamp({ withTimezone: true, mode: 'string' }),
+	rate_asked_at: timestamp({ withTimezone: true, mode: 'string' }),
+	dispute_told_at: timestamp({ withTimezone: true, mode: 'string' }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("market_trades_seller_idx").using("btree", table.seller_id.asc().nullsLast(), table.sold_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
+	index("market_trades_buyer_idx").using("btree", table.buyer_id.asc().nullsLast(), table.sold_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
+	index("market_trades_confirm_by_idx").using("btree", table.confirm_by.asc().nullsLast()).where(sql`(status = 'awaiting_buyer'::text)`),
+	index("market_trades_club_idx").using("btree", table.club_id.asc().nullsLast()),
+	foreignKey({ columns: [table.listing_id], foreignColumns: [market_listings.id], name: "market_trades_listing_id_fkey" }).onDelete("set null"),
+	foreignKey({ columns: [table.seller_id], foreignColumns: [players.id], name: "market_trades_seller_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.buyer_id], foreignColumns: [players.id], name: "market_trades_buyer_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "market_trades_club_id_fkey" }).onDelete("restrict"),
+	unique("market_trades_listing_id_key").on(table.listing_id),
+	check("market_trades_status_check", sql`status = ANY (ARRAY['awaiting_buyer'::text, 'completed'::text, 'disputed'::text, 'cancelled'::text])`),
+	check("market_trades_completed_by_check", sql`completed_by = ANY (ARRAY['buyer'::text, 'auto'::text])`),
+	check("market_trades_completed_check", sql`((status = 'completed'::text) = (completed_at IS NOT NULL)) AND ((completed_at IS NULL) = (completed_by IS NULL)) AND ((completed_at IS NULL) = (rating_closes_at IS NULL))`),
+	check("market_trades_parties_check", sql`seller_id IS NULL OR buyer_id IS NULL OR seller_id <> buyer_id`),
+	check("market_trades_confirm_by_check", sql`confirm_by > sold_at`),
+]);
+
+// One side's TRADE rating of the other (0069; not a skill rating). Blind until published_at.
+// rater_id empty once the writer's account is deleted (the stars stay, the comment goes).
+export const market_trade_ratings = pgTable("market_trade_ratings", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	trade_id: bigint({ mode: "number" }).notNull(),
+	rater_role: text().notNull(),
+	rater_id: integer(),
+	ratee_id: integer().notNull(),
+	stars: smallint().notNull(),
+	comment: text(),
+	state: text().default('visible').notNull(),
+	published_at: timestamp({ withTimezone: true, mode: 'string' }),
+	told_at: timestamp({ withTimezone: true, mode: 'string' }),
+	edited_at: timestamp({ withTimezone: true, mode: 'string' }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("market_trade_ratings_ratee_idx").using("btree", table.ratee_id.asc().nullsLast(), table.rater_role.asc().nullsLast(), table.published_at.desc().nullsFirst(), table.id.desc().nullsFirst()).where(sql`((state = 'visible'::text) AND (published_at IS NOT NULL))`),
+	index("market_trade_ratings_rater_idx").using("btree", table.rater_id.asc().nullsLast()),
+	index("market_trade_ratings_unpublished_idx").using("btree", table.trade_id.asc().nullsLast()).where(sql`(published_at IS NULL)`),
+	foreignKey({ columns: [table.trade_id], foreignColumns: [market_trades.id], name: "market_trade_ratings_trade_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.rater_id], foreignColumns: [players.id], name: "market_trade_ratings_rater_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.ratee_id], foreignColumns: [players.id], name: "market_trade_ratings_ratee_id_fkey" }).onDelete("restrict"),
+	unique("market_trade_ratings_trade_role_key").on(table.trade_id, table.rater_role),
+	check("market_trade_ratings_rater_role_check", sql`rater_role = ANY (ARRAY['seller'::text, 'buyer'::text])`),
+	check("market_trade_ratings_stars_check", sql`stars BETWEEN 1 AND 5`),
+	check("market_trade_ratings_comment_check", sql`char_length(comment) BETWEEN 1 AND 300`),
+	check("market_trade_ratings_state_check", sql`state = ANY (ARRAY['visible'::text, 'hidden'::text, 'removed'::text])`),
+	check("market_trade_ratings_self_check", sql`rater_id IS NULL OR rater_id <> ratee_id`),
 ]);
 
 // Availability polls (3-week build sheet, item 1.3; migration 0040): a club

@@ -152,7 +152,8 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
     assert.deepEqual(
       tables,
       // market_notices is 0032's (Task 3).
-      ["market_commitments", "market_contact_reveals", "market_listing_photos", "market_listings", "market_members", "market_notices", "market_questions"].map((t) => ({ t, rls: false, tenant: false })),
+      // market_trade_ratings and market_trades are 0069's (trade ratings).
+      ["market_commitments", "market_contact_reveals", "market_listing_photos", "market_listings", "market_members", "market_notices", "market_questions", "market_trade_ratings", "market_trades"].map((t) => ({ t, rls: false, tenant: false })),
     );
     const index = (await rows(`SELECT indexdef FROM pg_indexes WHERE indexname = 'market_listings_search_text_trgm_idx'`))[0];
     assert.match(String(index.indexdef), /USING gin \(search_text gin_trgm_ops\)/);
@@ -319,7 +320,10 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
         assert.equal(made.value.photoUrl, made.value.photos[0].url, "the first photo is the cover");
         assert.equal(made.value.unverified, true);
         assert.equal(made.value.club, null);
-        assert.deepEqual(made.value.seller, { publicId: (await rows(`SELECT public_id FROM market_members WHERE player_id = $1`, [MIA]))[0].public_id, displayName: `Seller ${MIA}` });
+        assert.equal(made.value.seller?.publicId, (await rows(`SELECT public_id FROM market_members WHERE player_id = $1`, [MIA]))[0].public_id);
+        assert.equal(made.value.seller?.displayName, `Seller ${MIA}`);
+        assert.deepEqual(made.value.seller?.rating, { average: null, count: 0 });
+        assert.deepEqual(made.value.deliveryOptions, ["pickup", "meetup"]);
       });
 
       test("a listing is refused for someone who hasn't joined, a club that isn't theirs, words that break the rules, and photos that aren't theirs to use", async () => {
@@ -605,10 +609,10 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
         assert.deepEqual(card.club, { name: "Hanoi Smash" });
         assert.ok(card.photoUrl?.startsWith(STORE), "another club's photo, read across clubs");
         assert.equal(both.listings.find((l) => l.id === hanoi)!.club, null);
-        assert.deepEqual(Object.keys(card).sort(), ["category", "city", "club", "condition", "createdAt", "currency", "id", "photoUrl", "priceMinor", "sport", "title"]);
+        assert.deepEqual(Object.keys(card).sort(), ["category", "city", "club", "condition", "cover", "createdAt", "currency", "deliveryOptions", "id", "photoCount", "photoUrl", "priceMinor", "seller", "sport", "title"]);
         assert.deepEqual(await look(PETE, {}).then((p) => p.listings.find((l) => l.id === racket)?.currency), "NZD");
         // Nothing for someone with no Marketplace.
-        assert.deepEqual(await browse(db, QUINN, {}, { env: {} }), { listings: [], next: null });
+        assert.deepEqual(await browse(db, QUINN, {}, { env: {} }), { listings: [], next: null, search: null });
         assert.deepEqual(await getListing(db, QUINN, racket, { env: {} }), NOT_FOUND);
         assert.deepEqual(await getListing(db, QUINN, hanoi, { env: ON }), NOT_FOUND, "another club's market");
 
@@ -643,7 +647,7 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
         const second = await browse(db, QUINN, { before: first.next!.before, beforeId: first.next!.beforeId }, { env: ON, limit: 3 });
         assert.deepEqual([...ids(first), ...ids(second)], all);
         assert.equal(second.next, null);
-        assert.deepEqual(await look(QUINN, { before: "not a time", beforeId: 1 }), { listings: [], next: null });
+        assert.deepEqual(await look(QUINN, { before: "not a time", beforeId: 1 }), { listings: [], next: null, search: null });
       });
 
       test("one listing: a seller's name and public id, never their account; the notice for a player's listing; the badge for a club's", async () => {

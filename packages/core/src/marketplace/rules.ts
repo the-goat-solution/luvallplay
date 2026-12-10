@@ -13,7 +13,7 @@ import { contactDetail, joinSpacedLetters } from "./contact.ts";
 export const MARKET_LIMITS = {
   title: [3, 80],
   description: 2000,
-  photos: [1, 6],
+  photos: [1, 10],
   priceMax: 10_000_000,
   activePerSeller: 20,
   question: 300,
@@ -36,6 +36,31 @@ export type Condition = (typeof CONDITIONS)[number];
 export const LISTING_STATUSES = ["active", "committed", "sold", "expired", "removed"] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 
+/**
+ * How the item gets to its buyer. The seller ticks any of them, at least one:
+ * `delivery` (the seller sends or brings it), `pickup` (the buyer collects it
+ * from the seller), `meetup` (the two meet in a public place). Saved in this
+ * order, each once.
+ */
+export const DELIVERY_OPTIONS = ["delivery", "pickup", "meetup"] as const;
+export type DeliveryOption = (typeof DELIVERY_OPTIONS)[number];
+/** What a listing made before the choice existed means, and what a request that doesn't send the field gets. */
+export const DEFAULT_DELIVERY_OPTIONS: readonly DeliveryOption[] = ["pickup", "meetup"];
+export const isDeliveryOption = (v: unknown): v is DeliveryOption => typeof v === "string" && (DELIVERY_OPTIONS as readonly string[]).includes(v);
+
+/**
+ * The delivery options as they are saved: in DELIVERY_OPTIONS' order, each
+ * once. `undefined` (the field wasn't sent: an app from before the choice)
+ * gives the default. `delivery_required` for an empty list;
+ * `delivery_invalid` for anything that isn't a list of the three words.
+ */
+export function cleanDeliveryOptions(raw: unknown): { ok: true; value: DeliveryOption[] } | { ok: false; code: "delivery_required" | "delivery_invalid" } {
+  if (raw === undefined) return { ok: true, value: [...DEFAULT_DELIVERY_OPTIONS] };
+  if (!Array.isArray(raw) || !raw.every(isDeliveryOption)) return { ok: false, code: "delivery_invalid" };
+  if (raw.length === 0) return { ok: false, code: "delivery_required" };
+  return { ok: true, value: DELIVERY_OPTIONS.filter((o) => raw.includes(o)) };
+}
+
 export const isCategory = (v: unknown): v is Category => typeof v === "string" && (CATEGORIES as readonly string[]).includes(v);
 export const isCondition = (v: unknown): v is Condition => typeof v === "string" && (CONDITIONS as readonly string[]).includes(v);
 
@@ -48,6 +73,8 @@ export type ListingInput = {
   condition?: unknown;
   sport?: unknown;
   photoIds?: unknown;
+  /** Any of DELIVERY_OPTIONS, at least one. Left out: DEFAULT_DELIVERY_OPTIONS. */
+  deliveryOptions?: unknown;
 };
 
 export type CleanListing = {
@@ -61,6 +88,8 @@ export type CleanListing = {
   sport: string;
   /** In the seller's order, each once. The first is the cover. */
   photoIds: number[];
+  /** In DELIVERY_OPTIONS' order, each once, never empty. */
+  deliveryOptions: DeliveryOption[];
   /** Title and description folded for search (no accents, lower case): the `search_text` column. */
   searchText: string;
 };
@@ -75,6 +104,8 @@ export type ListingError =
   | "sport_invalid"
   | "photos_required"
   | "too_many_photos"
+  | "delivery_required"
+  | "delivery_invalid"
   | "banned_item"
   | "not_allowed";
 
@@ -137,7 +168,7 @@ const screenWords = (text: string) => screenText(foldLookAlikes(text));
  * details and banned items, then the word screen. `not_allowed` when either refuses; `held`
  * when the word screen would hold it.
  */
-function screenPublic(text: string): "ok" | "hold" | "not_allowed" {
+export function screenPublic(text: string): "ok" | "hold" | "not_allowed" {
   // Banned items too: a question or answer may not offer what a listing may not (security review, 8 Dec 2026).
   if (contactDetail(text) !== null || bannedItem(text) !== null) return "not_allowed";
   const screened = screenWords(text);
@@ -163,8 +194,11 @@ export function publicNameAllowed(name: string): boolean {
  * - The title is 3–80 characters once cleaned; under 3 is `title_required`.
  * - The price is whole minor units, 0 ("Free") to 10,000,000, in a currency
  *   the code knows. A price typed by a person goes through `parsePrice` first.
- * - Photos: 1–6 ids, positive whole numbers; one given twice counts once.
+ * - Photos: 1–10 ids, positive whole numbers; one given twice counts once.
  *   Whether each is the seller's and approved is the database's check.
+ * - Delivery: any of delivery, pickup, meetup, at least one
+ *   (`delivery_required`); anything else is `delivery_invalid`. A request
+ *   without the field (an app from before the choice) gets pick-up and meet-up.
  * - `banned_item`: the title or description names a banned kind (banned.ts).
  * - `not_allowed`: contact details in the title or description, or words the
  *   screen refuses or holds. A listing has no "held" state, so what the
@@ -200,12 +234,15 @@ export function checkListing(
   if (photoIds.length < MARKET_LIMITS.photos[0]) errors.push("photos_required");
   else if (photoIds.length > MARKET_LIMITS.photos[1]) errors.push("too_many_photos");
 
+  const delivery = cleanDeliveryOptions(input.deliveryOptions);
+  if (!delivery.ok) errors.push(delivery.code);
+
   const text = [title.ok ? title.text : "", description].join("\n");
   const banned = bannedItem(text) !== null;
   if (banned) errors.push("banned_item");
   if (contactDetail(text) !== null || (!banned && screenWords(text) !== "ok")) errors.push("not_allowed");
 
-  if (errors.length > 0 || !title.ok) return { ok: false, errors };
+  if (errors.length > 0 || !title.ok || !delivery.ok) return { ok: false, errors };
   return {
     ok: true,
     value: {
@@ -217,6 +254,7 @@ export function checkListing(
       condition: input.condition as Condition,
       sport: sport as string,
       photoIds,
+      deliveryOptions: delivery.value,
       searchText: searchTextOf(title.text, description),
     },
   };

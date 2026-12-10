@@ -5,3 +5,5 @@ export * from "./rules.ts";
 export * from "./banned.ts";
 export * from "./contact.ts";
 export * from "./commitments.ts";
+export * from "./search.ts";
+export * from "./trades.ts";

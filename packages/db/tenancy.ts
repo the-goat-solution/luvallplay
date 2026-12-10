@@ -122,6 +122,8 @@ export const PLATFORM_TABLES = [
   "market_members", // a person who joined the Marketplace (18+, the rules, a display name)
   "market_notices", // a person's Marketplace notices, in-app only (ids and a kind)
   "market_questions", // public questions on a listing, and the seller's answers
+  "market_trade_ratings", // one side's trade rating of the other after a completed sale (blind until published; 0069)
+  "market_trades", // a sale to the buyer the seller confirmed: what trade ratings hang off (0069)
   "moderation_actions", // what a moderator did, by id (insert only)
   "moderation_evidence", // a sealed copy of the content of a child-safety report (insert only)
   "plans", // what Luvallplay offers, per country and sport

@@ -3,6 +3,7 @@
 import { termed, withTerms } from "@/lib/club-terms";
 import { useSyncExternalStore } from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useClub } from "@/context/ClubContext";
 import { RankIcon } from "@/components/arena/RankIcon";
 import { isTrial } from "@/lib/wolf-vision-trial";
 import s from "./appFeatures.module.css";
@@ -85,6 +86,7 @@ const serverFalse = () => false;
 
 export function AppFeatures() {
   const { lang } = useLanguage();
+  const { brand } = useClub();
   const t = termed(COPY[lang === "vi" ? "vi" : "en"], lang === "vi" ? "vi" : "en");
   // Decided on the client (server snapshot is false) so the cached page never
   // shows the badge after the trial.
@@ -133,7 +135,7 @@ export function AppFeatures() {
               <img src="/features/rank-card.webp" alt="" width={400} height={420} loading="lazy" />
             </figure>
             <figure className={`${s.phone} ${s.phoneFront}`}>
-              <img src="/features/leaderboard.webp" alt="Three Wolves leaderboard" width={400} height={760} loading="lazy" />
+              <img src="/features/leaderboard.webp" alt={`${brand.shortName || brand.name} leaderboard`} width={400} height={760} loading="lazy" />
             </figure>
             <span className={s.sample}>{t.sample}</span>
           </div>

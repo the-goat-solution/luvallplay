@@ -2,6 +2,8 @@
 
 import { useClub } from "@/context/ClubContext";
 import { linkShown } from "@/lib/club-public";
+import { isThreeWolves } from "@/context/club-site";
+import { ClubLogo } from "@/components/ClubLogo";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -292,8 +294,13 @@ export function ProfileShell({
         <LangSync lang={player.lang} />
         {!focus && (
           <header className={styles.topbar}>
-            <Link href="/profile" className={styles.brand} aria-label="Three Wolves">
-              <img src="/icons/wolf-mark-light.png" alt="" width={44} height={24} />
+            <Link href="/profile" className={styles.brand} aria-label={club.brand.shortName || club.brand.name}>
+              {/* Three Wolves' wolf mark is its own; another club's logo, when it has one, stands in. */}
+              {isThreeWolves(club.brand) ? (
+                <img src="/icons/wolf-mark-light.png" alt="" width={44} height={24} />
+              ) : (
+                <ClubLogo onDark wordmark={false} alt="" style={{ height: 24, width: "auto" }} />
+              )}
               <span className={styles.brandTitle}>{tr("app_title")}</span>
             </Link>
             <div className={styles.topbarSpacer} />

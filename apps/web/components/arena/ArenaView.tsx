@@ -13,6 +13,8 @@ import {
   type ReactNode,
 } from "react";
 import { useArenaT, type ArenaKey } from "@/lib/arena-i18n";
+import { useClub } from "@/context/ClubContext";
+import { isThreeWolves } from "@/context/club-site";
 import {
   LADDER,
   LEAGUES,
@@ -1984,10 +1986,12 @@ function Result({
 
 function RankUp({ to, onDone }: { to: number; onDone: () => void }) {
   const { t, lang } = useArenaT();
+  const { brand } = useClub();
   const r = LADDER[to];
   const name = rankName(r, lang);
   const share = async () => {
-    const text = `${t("rankup_body")} ${name} 🐺 Three Wolves`;
+    // Three Wolves signs its shares with a wolf; another club with its name alone.
+    const text = `${t("rankup_body")} ${name} ${isThreeWolves(brand) ? "🐺" : "·"} ${brand.shortName || brand.name}`;
     const url = `${location.origin}/challenges`;
     try {
       if (navigator.share)

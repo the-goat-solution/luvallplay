@@ -10,10 +10,12 @@ import { ProfileShell } from "@/components/profile/ProfileShell";
 import { smartAppBannerMeta } from "@/lib/store-links";
 import { recordSurfaceLater } from "@/lib/surface-seen";
 import { CLUB_TIME_ZONE } from "@/lib/constants";
+import { clubBrand } from "@/lib/club";
+import { clubPageMeta } from "@/context/club-site";
 
-export function generateMetadata(): Metadata {
+export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "My Three Wolves",
+    ...clubPageMeta(await clubBrand()).profile,
     robots: { index: false },
     // Smart App Banner: only once NEXT_PUBLIC_APPLE_APP_ID is set (lib/store-links.ts).
     other: smartAppBannerMeta(),

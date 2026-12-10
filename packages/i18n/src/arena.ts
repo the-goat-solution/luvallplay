@@ -5,7 +5,7 @@ import { CAPS, REPEAT_WINDOW_DAYS } from "@luvallplay/core/ranks";
 import type { Messages } from "./format.ts";
 
 const en = {
-  eyebrow: "Three Wolves · Challenges",
+  eyebrow: "{clubName} · Challenges",
   title: "The Arena",
   tag1: "Throw down.",
   tag2: "Show up.",
@@ -41,7 +41,7 @@ const en = {
   invite_link: "Invite link",
   invite_share: "Share link",
   invite_copied: "Link copied",
-  invite_text: "Team up with me in the Three Wolves Arena!",
+  invite_text: "Team up with me in the {clubName} Arena!",
   invite_ready: "Your partner scans this with their phone camera (they need to be signed in). You're a pair as soon as it opens.",
   joined: "You're a pair! Put yourselves up for a challenge.",
   post_options: "Choose days or add a note",
@@ -271,7 +271,7 @@ const en = {
 export type ArenaKey = keyof typeof en;
 
 const vi: Messages<ArenaKey> = {
-  eyebrow: "Three Wolves · Thách đấu",
+  eyebrow: "{clubName} · Thách đấu",
   title: "Đấu Trường",
   tag1: "Thách đấu.",
   tag2: "Có mặt.",
@@ -307,7 +307,7 @@ const vi: Messages<ArenaKey> = {
   invite_link: "Liên kết mời",
   invite_share: "Chia sẻ liên kết",
   invite_copied: "Đã sao chép liên kết",
-  invite_text: "Ghép cặp với mình trong Three Wolves Arena nhé!",
+  invite_text: "Ghép cặp với mình trong {clubName} Arena nhé!",
   invite_ready: "Đồng đội quét mã này bằng camera điện thoại (cần đăng nhập). Mở ra là hai bạn thành cặp.",
   joined: "Hai bạn đã thành cặp! Hãy đăng thách đấu nhé.",
   post_options: "Chọn số ngày hoặc thêm ghi chú",

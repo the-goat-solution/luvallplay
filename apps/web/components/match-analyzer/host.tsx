@@ -9,6 +9,8 @@ import { VisionHostProvider, type VisionEndpoint, type VisionHost, type VisionTr
 import { termed, visionName } from "@/lib/club-terms";
 import { useLanguage } from "@/context/LanguageContext";
 import { ProfileFocusContext } from "@/components/profile/focus";
+import { useClub } from "@/context/ClubContext";
+import { clubLogoUrl, isThreeWolves } from "@/context/club-site";
 
 const PATHS: Record<VisionEndpoint, string> = {
   challenge: "/api/arena/match-stats",
@@ -48,6 +50,8 @@ const LINKS: VisionHost["links"] = {
 export function WebVisionHost({ children }: { children: ReactNode }) {
   const { lang, setLang } = useLanguage();
   const onFocus = useContext(ProfileFocusContext) ?? undefined;
+  const { brand } = useClub();
+  const own = isThreeWolves(brand);
   const host = useMemo<VisionHost>(
     () => ({
       lang,
@@ -56,13 +60,16 @@ export function WebVisionHost({ children }: { children: ReactNode }) {
       visionName: visionName(),
       transport: webTransport,
       links: LINKS,
-      words: WORDS,
+      // Three Wolves' wolves and pack; another club's players and pairs.
+      words: own ? WORDS : undefined,
       prices: PRICES,
       onFocus,
-      // The website's own overlay line and crest, as it has always drawn them.
-      brand: { line: "THREE WOLVES · WOLF VISION", logoUrl: "/uploads/three-wolves-logo-white-mini.png" },
+      // Three Wolves' overlay line and crest, as it has always drawn them; another club's name and tracker, and its logo.
+      brand: own
+        ? { line: "THREE WOLVES · WOLF VISION", logoUrl: clubLogoUrl(brand, true) }
+        : { line: [brand.shortName || brand.name, visionName()].filter(Boolean).join(" · ").toUpperCase(), logoUrl: clubLogoUrl(brand, true) },
     }),
-    [lang, setLang, onFocus],
+    [lang, setLang, onFocus, own, brand],
   );
   return <VisionHostProvider host={host}>{children}</VisionHostProvider>;
 }

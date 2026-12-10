@@ -70,7 +70,7 @@ const SCAN_DIRS = ["app/admin", "components/admin", "lib", "app/api"];
 // file with fewer lines than listed fails too, so the list only shrinks.
 const ALLOWED: Record<string, { lines: number; why: string }> = {
   // The one place each built-in value is typed (lib/club-brand.ts reads them).
-  "lib/constants.ts": { lines: 46, why: "the built-in values themselves: Three Wolves' name, slug, locale, currency, days, terms, plan prices" },
+  "lib/constants.ts": { lines: 44, why: "the built-in values themselves: Three Wolves' name, slug, locale, currency, days, terms, plan prices" },
   // Not the club's words.
   "lib/dates.ts": { lines: 7, why: "the names of all seven weekdays, for any club's dates" },
   "lib/arena-db.ts": { lines: 1, why: "en-US only to read a time zone's offset out of Intl's parts, never shown" },

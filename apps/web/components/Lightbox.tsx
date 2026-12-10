@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GALLERY_IMAGES } from "@/lib/constants";
 import { useLanguage } from "@/context/LanguageContext";
+import { useClub } from "@/context/ClubContext";
+import { isThreeWolves } from "@/context/club-site";
 import { pickLocale } from "@/lib/sanity";
 import type { CmsGalleryImage } from "@/lib/sanity-queries";
 
@@ -15,13 +17,16 @@ type LightboxImage = {
 };
 
 /** File name offered for a same-origin download (cross-origin URLs name themselves). */
-function downloadName(url: string): string {
+function downloadName(url: string, slug: string): string {
   const path = url.split("?")[0];
-  return decodeURIComponent(path.slice(path.lastIndexOf("/") + 1)) || "three-wolves-photo.jpg";
+  return decodeURIComponent(path.slice(path.lastIndexOf("/") + 1)) || `${slug}-photo.jpg`;
 }
 
 export function Lightbox({ images }: { images?: CmsGalleryImage[] }) {
   const { lang, tr } = useLanguage();
+  const { brand } = useClub();
+  // The bundled photos are Three Wolves' own.
+  const own = isThreeWolves(brand);
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
 
@@ -35,13 +40,14 @@ export function Lightbox({ images }: { images?: CmsGalleryImage[] }) {
         credit: img.credit,
       }));
     }
+    if (!own) return [];
     return GALLERY_IMAGES.map((img) => ({
       src: img.src,
       alt: img.alt,
       thumb: img.src,
       downloadUrl: img.src,
     }));
-  }, [images, lang]);
+  }, [images, lang, own]);
 
   const count = galleryImages.length;
 
@@ -101,7 +107,7 @@ export function Lightbox({ images }: { images?: CmsGalleryImage[] }) {
           href={img.downloadUrl}
           // Same-origin files download via the attribute; Sanity and Blob
           // URLs carry their own "attachment" header instead.
-          download={sameOrigin ? downloadName(img.downloadUrl) : undefined}
+          download={sameOrigin ? downloadName(img.downloadUrl, brand.slug) : undefined}
           rel="noopener"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">

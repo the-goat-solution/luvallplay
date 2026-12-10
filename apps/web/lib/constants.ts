@@ -132,10 +132,11 @@ export const DONATION_MAX_CENTS = 500000;
 
 export type DonationFrequency = "once" | "monthly";
 
+// Three Wolves' own photos: its site only shows them (context/club-site.ts).
 export const GALLERY_IMAGES = [
   {
     src: "/uploads/705237516_122111863220852785_3866235625892853843_n.jpg",
-    alt: "Three Wolves — group photo",
+    alt: `${CLUB_SHORT_NAME} — group photo`,
   },
   {
     src: "/uploads/678602054_122107704008852785_8338718090885557850_n.jpg",
@@ -143,7 +144,7 @@ export const GALLERY_IMAGES = [
   },
   {
     src: "/uploads/656703917_122095036622852785_1698823098359580880_n.jpg",
-    alt: "Three Wolves members on court",
+    alt: `${CLUB_SHORT_NAME} members on court`,
   },
 ] as const;
 

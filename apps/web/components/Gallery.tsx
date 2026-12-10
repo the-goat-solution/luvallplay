@@ -1,6 +1,7 @@
 "use client";
 
 import { useClub } from "@/context/ClubContext";
+import { isThreeWolves } from "@/context/club-site";
 import { useMemo } from "react";
 import { GALLERY_IMAGES } from "@/lib/constants";
 import { Trans } from "@/components/Trans";
@@ -36,6 +37,9 @@ const GALLERY_SHAPES = [
 
 export function Gallery({ images }: { images?: CmsGalleryImage[] }) {
   const { lang } = useLanguage();
+  const club = useClub();
+  // The bundled photos and the line about its venue are Three Wolves' own.
+  const own = isThreeWolves(club.brand);
 
   // fullIndex tracks each photo's position in the complete list (not the
   // rotated subset below) so a click opens the Lightbox — which carousels
@@ -48,18 +52,20 @@ export function Gallery({ images }: { images?: CmsGalleryImage[] }) {
             alt: img.alt ? pickLocale(img.alt, lang) : "Gallery photo",
             credit: img.credit,
           }))
-        : GALLERY_IMAGES.map((img) => ({ src: img.src, alt: img.alt, credit: undefined as string | undefined }));
+        : own
+          ? GALLERY_IMAGES.map((img) => ({ src: img.src, alt: img.alt, credit: undefined as string | undefined }))
+          : [];
     return full.map((img, fullIndex) => ({ ...img, fullIndex }));
-  }, [images, lang]);
+  }, [images, lang, own]);
 
   // Deterministic weekly rotation (see lib/gallery-rotation.ts) — the same
   // shuffled subset shows to everyone until it rolls over next Wednesday,
   // rather than reshuffling on every page load.
-  const club = useClub();
   const galleryImages = useMemo(
     () => selectWeeklyRotation(fullGalleryImages, GALLERY_DISPLAY_LIMIT, club.clock),
     [fullGalleryImages, club.clock],
   );
+  if (galleryImages.length === 0) return null;
 
   return (
     <section className="section" id="gallery" data-screen-label="Gallery">
@@ -70,9 +76,11 @@ export function Gallery({ images }: { images?: CmsGalleryImage[] }) {
         <h2 className="section-title">
           <Trans k="gal_h" />
         </h2>
+        {own && (
         <p className="section-sub">
           <Trans k="gal_sub" />
         </p>
+        )}
 
         <div className="gallery-grid">
           {galleryImages.map((img, i) => (

@@ -5,6 +5,9 @@ import { useClub } from "@/context/ClubContext";
 import { moduleOn } from "@/lib/club-public";
 import { useLanguage } from "@/context/LanguageContext";
 import { Trans } from "@/components/Trans";
+import { ClubLogo } from "@/components/ClubLogo";
+import { isThreeWolves } from "@/context/club-site";
+import { CLUB_CONTACT_EMAIL, CLUB_PLACE } from "@/lib/constants";
 import type { Lang } from "@/lib/i18n";
 
 // The platform's public site.
@@ -15,6 +18,11 @@ export function Footer() {
   const { lang, setLang } = useLanguage();
   // Links to sections whose module is off aren't offered.
   const club = useClub();
+  // Three Wolves' tagline, phone, venue, reviews and Facebook page are its own;
+  // another club shows its own inbox and place, when it has said them.
+  const own = isThreeWolves(club.brand);
+  const contactEmail = own ? CLUB_CONTACT_EMAIL : club.brand.contactEmail;
+  const place = own ? CLUB_PLACE : club.brand.place;
 
   const setLanguage = (l: Lang) => {
     setLang(l);
@@ -26,14 +34,13 @@ export function Footer() {
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand-col">
-            <img
-              src="/uploads/three-wolves-logo-transparent.svg"
-              alt="Three Wolves Badminton Club"
-              className="footer-logo"
-            />
+            <ClubLogo className="footer-logo" alt={club.brand.name} />
+            {own && (
             <p className="footer-tagline">
               <Trans k="footer_tagline" />
             </p>
+            )}
+            {own && (
             <div className="footer-social">
               <a
                 href={FB_URL}
@@ -46,6 +53,7 @@ export function Footer() {
                 </svg>
               </a>
             </div>
+            )}
           </div>
 
           <div>
@@ -77,9 +85,11 @@ export function Footer() {
                 </a>
                 </li>
               )}
-              <li>
-                <a href="/#reviews">Reviews</a>
-              </li>
+              {own && (
+                <li>
+                  <a href="/#reviews">Reviews</a>
+                </li>
+              )}
               <li>
                 <a href="#donate">
                   <Trans k="nav_donate" />
@@ -94,10 +104,12 @@ export function Footer() {
             </ul>
           </div>
 
+          {(own || contactEmail || place) && (
           <div>
             <div className="footer-heading">
               <Trans k="footer_contact" />
             </div>
+            {own && (
             <div className="footer-contact-row">
               <svg
                 width="14"
@@ -111,6 +123,8 @@ export function Footer() {
               </svg>
               <span>(+64) 27 244 4098</span>
             </div>
+            )}
+            {contactEmail && (
             <div className="footer-contact-row">
               <svg
                 width="14"
@@ -123,8 +137,10 @@ export function Footer() {
                 <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
                 <polyline points="22,6 12,13 2,6" />
               </svg>
-              <a href="mailto:threewolvesbadminton@gmail.com">threewolvesbadminton@gmail.com</a>
+              <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
             </div>
+            )}
+            {(own || place) && (
             <div className="footer-contact-row">
               <svg
                 width="14"
@@ -137,17 +153,25 @@ export function Footer() {
                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
                 <circle cx="12" cy="10" r="3" />
               </svg>
-              <span>
-                Graham Condon Recreation Centre
-                <br />
-                3 Sisson Drive, Papanui
-                <br />
-                Christchurch 8053, NZ
-              </span>
+              {own ? (
+                <span>
+                  Graham Condon Recreation Centre
+                  <br />
+                  3 Sisson Drive, Papanui
+                  <br />
+                  Christchurch 8053, NZ
+                </span>
+              ) : (
+                <span>{place}</span>
+              )}
             </div>
+            )}
           </div>
+          )}
 
           <div>
+            {own && (
+            <>
             <div className="footer-heading">
               <Trans k="footer_follow" />
             </div>
@@ -166,7 +190,9 @@ export function Footer() {
                 </a>
               </li>
             </ul>
-            <div style={{ marginTop: 28 }}>
+            </>
+            )}
+            <div style={own ? { marginTop: 28 } : undefined}>
               <div className="footer-heading">
                 <Trans k="footer_lang" />
               </div>
@@ -200,7 +226,7 @@ export function Footer() {
           <p className="footer-copy">
             <Trans k="footer_copy" />
           </p>
-          <p className="footer-copy">Secured by Stripe · Christchurch, NZ</p>
+          <p className="footer-copy">{place ? `Secured by Stripe · ${place}` : "Secured by Stripe"}</p>
         </div>
       </div>
     </footer>

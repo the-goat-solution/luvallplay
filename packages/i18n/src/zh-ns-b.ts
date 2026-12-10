@@ -892,7 +892,7 @@ const juniors: PartialMessages<JuniorsKey> = {
 // Chinese string; it reads in English until the reviewer decides (docs/i18n/zh-glossary.md, "Z2-B additions").
 // Rank names (Plastic Shuttle ... Diamond Racket) come from the ladder in packages/core and stay English.
 const arena: PartialMessages<ArenaKey> = {
-  eyebrow: "Three Wolves · 挑战",
+  eyebrow: "{clubName} · 挑战",
   title: "竞技场",
   tag1: "发起挑战。",
   tag2: "准时到场。",
@@ -926,7 +926,7 @@ const arena: PartialMessages<ArenaKey> = {
   invite_link: "邀请链接",
   invite_share: "分享链接",
   invite_copied: "链接已复制",
-  invite_text: "和我一起在 Three Wolves 竞技场组队吧！",
+  invite_text: "和我一起在 {clubName} 竞技场组队吧！",
   invite_ready: "你的搭档用手机相机扫描这个码（需要先登录）。一打开你们就组成搭档了。",
   joined: "你们组成搭档了！去发起一场挑战吧。",
   post_options: "选择天数或添加备注",

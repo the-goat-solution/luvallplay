@@ -310,6 +310,8 @@ button{font-family:var(--font-sans);cursor:pointer}
 footer{background:var(--navy-dark);color:#fff;padding:80px 0 36px}
 .footer-grid{display:grid;grid-template-columns:2fr 1fr 1.4fr 1fr;gap:48px;padding-bottom:60px;border-bottom:1px solid rgba(255,255,255,.1)}
 .footer-logo{height:58px;width:auto;filter:brightness(0) invert(1);margin-bottom:14px}
+/* A club without a logo: its name, in the logo's place (components/ClubLogo.tsx). */
+.club-wordmark{display:inline-block;height:auto;font-weight:800;font-size:22px;line-height:1.2;letter-spacing:.04em}
 .footer-tagline{color:rgba(255,255,255,.5);font-size:14px;line-height:1.7;max-width:250px}
 .footer-social{display:flex;gap:10px;margin-top:22px}
 .footer-social a{width:37px;height:37px;border-radius:var(--radius-md);background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.6);transition:all var(--ease)}

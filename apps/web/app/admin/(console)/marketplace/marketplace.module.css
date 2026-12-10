@@ -36,4 +36,14 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
+  font-size: 0.875rem;
+}
+
+/* A table cell of two lines (a name and a note under it), on a phone's card too. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: start;
 }

@@ -106,20 +106,22 @@ export default async function MarketplacePage() {
               key: "about",
               label: t("col_about"),
               render: (r) => (
-                <>
+                <div className={styles.stack}>
                   <strong>{r.about}</strong>
                   <span className={kit.sub}>{t(r.as === "seller" ? "rated_as_seller" : "rated_as_buyer")}</span>
-                </>
+                </div>
               ),
             },
             {
               key: "rating",
               label: t("col_rating"),
               render: (r) => (
-                <>
-                  {t("stars_of_5", { n: r.stars })} {r.state === "hidden" && <Badge tone="warn">{t("rating_hidden")}</Badge>}
+                <div className={styles.stack}>
+                  <span>
+                    {t("stars_of_5", { n: r.stars })} {r.state === "hidden" && <Badge tone="warn">{t("rating_hidden")}</Badge>}
+                  </span>
                   {r.comment && <span className={kit.sub}>{r.comment}</span>}
-                </>
+                </div>
               ),
             },
             { key: "by", label: t("col_by"), render: (r) => r.by ?? <span className={kit.muted}>{t("former_member")}</span> },

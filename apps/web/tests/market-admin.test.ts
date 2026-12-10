@@ -290,6 +290,23 @@ describe("a club's listings in Admin and listings in the review queue", { skip: 
         assert.deepEqual(await clubListings(db, MIA, 1, opt), FORBIDDEN);
       });
 
+      test("a club's listing says how the buyer gets the item (Admin's form: the boxes ticked); none ticked, or a made-up one, is refused", async () => {
+        // Left out (the form before this change): pick-up or a public meet-up, as every listing was.
+        assert.deepEqual((await rows(`SELECT delivery_options FROM market_listings WHERE id = $1`, [await clubListing()]))[0].delivery_options, ["pickup", "meetup"]);
+        const made = await createClubListing(db, OLIVIA, 1, await item(OLIVIA, { deliveryOptions: ["meetup", "delivery"] }), opt);
+        assert.ok(made.ok, JSON.stringify(made));
+        assert.deepEqual(made.value.deliveryOptions, ["delivery", "meetup"], "in the one order, whatever order was sent");
+        assert.deepEqual(await createClubListing(db, OLIVIA, 1, await item(OLIVIA, { deliveryOptions: [] }), opt), { ok: false, code: "delivery_required" });
+        assert.deepEqual(await createClubListing(db, OLIVIA, 1, await item(OLIVIA, { deliveryOptions: ["drone"] }), opt), { ok: false, code: "delivery_invalid" });
+        const edited = await updateClubListing(db, ADAM, 1, made.value.id, { deliveryOptions: ["pickup"] }, opt);
+        assert.ok(edited.ok, JSON.stringify(edited));
+        assert.deepEqual(edited.value.deliveryOptions, ["pickup"]);
+        assert.deepEqual(await updateClubListing(db, ADAM, 1, made.value.id, { deliveryOptions: [] }, opt), { ok: false, code: "delivery_required" });
+        const shown = await clubListings(db, ADAM, 1, opt);
+        assert.ok(shown.ok);
+        assert.deepEqual(shown.value.find((l) => l.id === made.value.id)?.deliveryOptions, ["pickup"]);
+      });
+
       test("a club's listing needs the club's contact address, and the cap of 20 is the club's", async () => {
         // A club other than the built-in one (which falls back to its built-in address: lib/marketplace/club-contact.ts).
         await admin.query(`UPDATE tenants SET slug = 'wolves-elsewhere', terms = terms - 'contact_email' WHERE id = 1`);

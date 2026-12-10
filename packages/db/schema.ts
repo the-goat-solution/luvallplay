@@ -2742,6 +2742,7 @@ export const market_trade_ratings = pgTable("market_trade_ratings", {
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
 	index("market_trade_ratings_ratee_idx").using("btree", table.ratee_id.asc().nullsLast(), table.rater_role.asc().nullsLast(), table.published_at.desc().nullsFirst(), table.id.desc().nullsFirst()).where(sql`((state = 'visible'::text) AND (published_at IS NOT NULL))`),
+	index("market_trade_ratings_about_idx").using("btree", table.ratee_id.asc().nullsLast()),
 	index("market_trade_ratings_rater_idx").using("btree", table.rater_id.asc().nullsLast()),
 	index("market_trade_ratings_unpublished_idx").using("btree", table.trade_id.asc().nullsLast()).where(sql`(published_at IS NULL)`),
 	foreignKey({ columns: [table.trade_id], foreignColumns: [market_trades.id], name: "market_trade_ratings_trade_id_fkey" }).onDelete("cascade"),

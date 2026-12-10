@@ -192,6 +192,9 @@ CREATE INDEX market_trade_ratings_ratee_idx ON market_trade_ratings (ratee_id, r
 --> statement-breakpoint
 CREATE INDEX market_trade_ratings_rater_idx ON market_trade_ratings (rater_id);
 --> statement-breakpoint
+-- Every rating about one person, whatever its state: deleting an account deletes them, and the foreign key's own check reads them.
+CREATE INDEX market_trade_ratings_about_idx ON market_trade_ratings (ratee_id);
+--> statement-breakpoint
 -- The daily job publishes one-sided ratings whose window has closed.
 CREATE INDEX market_trade_ratings_unpublished_idx ON market_trade_ratings (trade_id) WHERE published_at IS NULL;
 --> statement-breakpoint

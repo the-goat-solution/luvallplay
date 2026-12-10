@@ -1624,6 +1624,7 @@ CREATE TABLE market_trade_ratings (
   CONSTRAINT market_trade_ratings_pkey PRIMARY KEY (id),
   CONSTRAINT market_trade_ratings_trade_role_key UNIQUE (trade_id, rater_role)
 );
+CREATE INDEX market_trade_ratings_about_idx ON public.market_trade_ratings USING btree (ratee_id);
 CREATE INDEX market_trade_ratings_ratee_idx ON public.market_trade_ratings USING btree (ratee_id, rater_role, published_at DESC, id DESC) WHERE ((state = 'visible'::text) AND (published_at IS NOT NULL));
 CREATE INDEX market_trade_ratings_rater_idx ON public.market_trade_ratings USING btree (rater_id);
 CREATE INDEX market_trade_ratings_unpublished_idx ON public.market_trade_ratings USING btree (trade_id) WHERE (published_at IS NULL);

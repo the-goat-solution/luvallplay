@@ -282,7 +282,7 @@ const onboarding: PartialMessages<OnboardingKey> = {
   f_slug_hint: "{host}：小写字母、数字和连字符。留空则根据名称生成。",
   f_sport: "运动项目",
   f_country: "国家",
-  f_country_hint: "决定货币（{code}）以及俱乐部数据的存放地点。",
+  f_country_hint: "决定货币（{code}）。可选择世界任何国家；俱乐部数据目前存放在悉尼。",
   f_timezone: "时区",
   f_city: "城镇或城市",
   f_contact: "俱乐部联系邮箱",
@@ -300,8 +300,6 @@ const onboarding: PartialMessages<OnboardingKey> = {
   "sport_table-tennis": "乒乓球",
   sport_squash: "壁球",
   sport_volleyball: "排球",
-  country_NZ: "新西兰",
-  country_AU: "澳大利亚",
 
   // 2 Look & play
   look_title: "外观",

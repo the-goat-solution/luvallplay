@@ -23,6 +23,8 @@ import {
   ONBOARDING_COUNTRIES,
   ONBOARDING_SPORTS,
   PRESETS,
+  allTimeZones,
+  DEFAULT_COUNTRY,
   WEEKDAYS,
   chosenModules,
   countryOf,
@@ -70,7 +72,7 @@ export default async function NewClubPage({ params, searchParams }: { params: Pr
         <Tabs items={steps} current={String(step)} label={t("steps_label")} />
       </PageHeader>
       {readOnly && step < 3 && <Notice>{t("read_only")}</Notice>}
-      {step === 1 && <ClubStep o={o} t={t} readOnly={readOnly} />}
+      {step === 1 && <ClubStep o={o} t={t} lang={lang} readOnly={readOnly} />}
       {step === 2 && <LookStep o={o} t={t} lang={lang} readOnly={readOnly} />}
       {step === 3 && <PlayersStep o={o} t={t} lang={lang} />}
       {step === 4 && <LaunchStep o={o} t={t} />}
@@ -110,9 +112,13 @@ function StepButtons({ t, back, readOnly, nextHref }: { t: T; back?: boolean; re
 
 // ── 1 Club ────────────────────────────────────────────────────────────────
 
-function ClubStep({ o, t, readOnly }: { o: Onboarding; t: T; readOnly: boolean }) {
+function ClubStep({ o, t, lang, readOnly }: { o: Onboarding; t: T; lang: Lang; readOnly: boolean }) {
   const c = o.draft.club;
-  const country = countryOf(c.country) ?? ONBOARDING_COUNTRIES[0];
+  const country = countryOf(c.country) ?? DEFAULT_COUNTRY;
+  const names = new Intl.DisplayNames([lang], { type: "region" });
+  const countryOptions = ONBOARDING_COUNTRIES.map((x) => ({ value: x.code, label: names.of(x.code) ?? x.code })).sort((a, b) => a.label.localeCompare(b.label, lang));
+  // The club's own zone first (a saved one the runtime doesn't list stays pickable), then the world's.
+  const zoneOptions = [...new Set([c.timezone, country.timezone, ...allTimeZones()])].map((z) => ({ value: z, label: z.replace(/_/g, " ") }));
   return (
     <form action={saveClubAction}>
       <input type="hidden" name="id" value={o.id} />
@@ -123,8 +129,8 @@ function ClubStep({ o, t, readOnly }: { o: Onboarding; t: T; readOnly: boolean }
             <TextField label={t("f_short")} hint={t("f_short_hint")} name="shortName" defaultValue={c.shortName} maxLength={40} autoComplete="off" />
             <TextField label={t("f_slug")} hint={t("f_slug_hint", { host: clubHost(c.slug || "your-club") })} name="slug" defaultValue={c.slug} maxLength={40} pattern="[a-z0-9]+(-[a-z0-9]+)*" autoComplete="off" />
             <SelectField label={t("f_sport")} name="sport" defaultValue={c.sport} options={ONBOARDING_SPORTS.map((x) => ({ value: x, label: t(`sport_${x}` as OnboardingKey) }))} />
-            <SelectField label={t("f_country")} hint={t("f_country_hint", { code: country.currency })} name="country" defaultValue={c.country} options={ONBOARDING_COUNTRIES.map((x) => ({ value: x.code, label: t(`country_${x.code}` as OnboardingKey) }))} />
-            <SelectField label={t("f_timezone")} name="timezone" defaultValue={c.timezone} options={ONBOARDING_COUNTRIES.flatMap((x) => x.timezones.map((z) => ({ value: z, label: z.replace(/_/g, " ") })))} />
+            <SelectField label={t("f_country")} hint={t("f_country_hint", { code: country.currency })} name="country" defaultValue={c.country} options={countryOptions} />
+            <SelectField label={t("f_timezone")} name="timezone" defaultValue={c.timezone} options={zoneOptions} />
             <TextField label={t("f_city")} name="city" defaultValue={c.city} maxLength={80} />
             <TextField label={t("f_contact")} hint={t("f_contact_hint")} name="contactEmail" type="email" defaultValue={c.contactEmail} maxLength={254} />
             <Field label={t("f_languages")}>

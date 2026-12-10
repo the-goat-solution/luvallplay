@@ -72,6 +72,7 @@ export const zh: PartialMessages<AppKey> = {
   nav_clubs: "俱乐部",
   nav_compete: "挑战",
   nav_player: "球员",
+  nav_stats: "我的统计",
   nav_settings: "设置",
   nav_family: "家庭",
   nav_community: "社区",

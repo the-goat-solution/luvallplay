@@ -96,6 +96,7 @@ export const en = {
   nav_arena: "Arena",
   nav_vision: "{visionName}",
   nav_player: "Player",
+  nav_stats: "My stats",
   nav_leaderboard: "Leaderboard",
   nav_settings: "Settings",
 

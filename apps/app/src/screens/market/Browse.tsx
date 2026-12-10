@@ -1,4 +1,5 @@
-// The Marketplace (/market): listings in the person's Marketplace clubs,
+// The Marketplace (/market), Community's Marketplace tab (screens/community/Hub.tsx
+// draws the title, the person's picture and the tabs): listings in the person's Marketplace clubs,
 // newest first, as a grid of photo tiles (two columns on a phone, more with
 // room). Above it: search, and the sport and category filters as rows of
 // chips that scroll sideways. The filters live in the address, so Back and
@@ -7,6 +8,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
+import { HubHead, HubPanel } from "../community/Hub.tsx";
 import { useBrowse } from "./data.ts";
 import { PageSkeleton } from "../../components/Skeleton.tsx";
 import { MarketGate } from "./Gate.tsx";
@@ -55,8 +57,10 @@ function Browse({ me }: { me: MarketMe }) {
 
   return (
     <section className="screen stack market" data-screen="nav_market" data-state={browse.data || shortOnly ? "ready" : browse.isError ? "error" : "loading"}>
-      <div className="market-head">
-        <h1>{t("title")}</h1>
+      <HubHead tab="marketplace" />
+      <HubPanel tab="marketplace">
+      {/* The tab's own actions. Search, filters and the grid follow; what else the Marketplace gains goes below this row. */}
+      <div className="market-head market-head-tab">
         <div className="actions">
           {joined && <Link to="/market/$id" params={{ id: "mine" }} className="button button-small">{t("my_listings")}</Link>}
           <Link to="/market/$id" params={{ id: "new" }} className="button button-primary button-small">{t("preview_sell")}</Link>
@@ -124,6 +128,7 @@ function Browse({ me }: { me: MarketMe }) {
           </div>
         </>
       )}
+      </HubPanel>
     </section>
   );
 }

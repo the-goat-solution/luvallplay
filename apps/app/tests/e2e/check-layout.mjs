@@ -18,6 +18,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { seedExtra, storePhotos } from "./restructure-seed.mjs";
 
 const APP_DIR = path.resolve(import.meta.dirname, "..", "..");
 const ROOT = path.resolve(APP_DIR, "..", "..");
@@ -147,6 +148,13 @@ try {
     await new Promise((r) => setTimeout(r, 1100));
   }
 
+  // CHECK_SEED=restructure: the app restructure's data too (posts with photos, kudos and comments; listings of every
+  // kind, Mia's own among them: tests/e2e/restructure-seed.mjs), for its screens. A route may then be written
+  // name=path, with {me} and {other} for the two profiles' ids: my-profile=community/people/{me}
+  const ids = process.env.CHECK_SEED === "restructure" ? await seedExtra(db, call, tokens) : null;
+  // CHECK_NAV=v2 (or legacy): the navigation, whatever the build's own.
+  const NAV = process.env.CHECK_NAV ?? "";
+
   // ── Shots ───────────────────────────────────────────────────────────────
   browser = await chromium.launch();
   mkdirSync(DIR, { recursive: true });
@@ -221,14 +229,16 @@ try {
         // Dark is checked in English and Vietnamese only (its colours do not depend on the words).
         if (colorScheme === "dark" && !["en", "vi"].includes(lang)) continue;
         const context = await browser.newContext({ viewport, colorScheme, deviceScaleFactor: 1, serviceWorkers: "block", locale: lang === "vi" ? "vi-VN" : lang === "zh" ? "zh-CN" : "en-NZ", timezoneId: "Pacific/Auckland" });
-        await context.addInitScript(([t, l]) => {
+        await context.addInitScript(([t, l, nav]) => {
           if (!sessionStorage.getItem("e2e-seeded")) {
             localStorage.setItem("lp.token", t);
             localStorage.setItem("lp.lang", l);
+            if (nav) localStorage.setItem("luvallplay.navV2", nav === "v2" ? "1" : "0");
             sessionStorage.setItem("e2e-seeded", "1");
           }
-        }, [tokens.member.token, lang]);
-        await withFeedPhoto(context);
+        }, [tokens.member.token, lang, NAV]);
+        if (ids) await storePhotos(context);
+        else await withFeedPhoto(context);
         const page = await context.newPage();
         let where = "";
         page.on("pageerror", (e) => note(`PAGE ERROR: ${String(e).slice(0, 160)}`, where));
@@ -239,10 +249,11 @@ try {
           note(`CONSOLE ERROR: ${text.slice(0, 160)}`, where);
         });
         page.on("response", (r) => { if (r.status() >= 500) note(`HTTP ${r.status()} ${new URL(r.url()).pathname}`, where); });
-        for (const name of ROUTES) {
+        for (const route of ROUTES) {
+          const [name, address = name] = route.split("=");
           where = `${name} @${device} ${colorScheme} ${lang}`;
           combos++;
-          await page.goto(`${APP}/${name}`);
+          await page.goto(`${APP}/${address.replace("{me}", ids?.me ?? "").replace("{other}", ids?.other ?? "")}`);
           await page.waitForSelector("[data-screen]", { timeout: 15_000 }).catch(() => note("screen never appeared ([data-screen])", where));
           await page.waitForLoadState("networkidle").catch(() => {});
           await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 8_000 }).catch(() => {});

@@ -1749,3 +1749,119 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
 .ann-bar .segmented { flex: 1 1 14rem; width: auto; }
 .row-link { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; padding: 0; background: none; border: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
 .row-link:hover strong { text-decoration: underline; }
+
+/* ── The app restructure (docs/design/app-restructure) ─────────────────────── */
+/* Tabs (components/Tabs.tsx): equal views of one page, under one hairline; the chosen one is underlined. */
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-width: 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 600px) { .tabs { grid-auto-columns: minmax(0, 11rem); justify-content: start; } }
+.tabs [role="tab"] {
+  display: flex; align-items: center; justify-content: center; gap: 0.375rem; min-width: 0; min-height: 2.75rem; padding: 0 0.5rem;
+  margin-bottom: -1px; border-bottom: 2px solid transparent; border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--ink-muted); font-weight: 600; text-decoration: none; -webkit-tap-highlight-color: transparent;
+}
+.tabs [role="tab"][aria-selected="true"] { color: var(--heading); border-bottom-color: var(--primary); }
+@media (hover: hover) { .tabs [role="tab"]:hover { color: var(--heading); background: var(--surface-sunken); } }
+.tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-count { flex: none; min-width: 1.375rem; padding: 0 0.375rem; border-radius: var(--radius-pill); background: var(--surface-sunken); color: var(--ink-muted); font-size: var(--text-xs); line-height: 1.375rem; text-align: center; font-variant-numeric: tabular-nums; }
+.tab-panel { min-width: 0; }
+.tab-panel > .card:first-child, .tab-panel > .screen > .card:first-child { border-top: 0; padding-top: 0.25rem; }
+/* A page hosted in a tab (Community's Posts and Marketplace): the tab's page already is the screen. */
+.tab-panel > .screen { padding: 0; margin: 0; max-width: none; min-height: 0; }
+
+/* Home's status block, compact: the day on one row, one line of standing, one row of actions; the Play calendar
+   opens under it, inside the same block (screens/me/NextUp.tsx). */
+.next-block { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.card.hero.next-up { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.875rem 1rem 0.375rem; }
+.card.hero.next-up:not(:has(.next-up-foot)) { padding-bottom: 0.875rem; }
+.next-up .next-up-main { align-items: center; gap: 0.75rem; }
+.next-up .next-tile { width: 3.25rem; padding: 0.375rem 0 0.3125rem; }
+.next-up .next-tile-day { font-size: 1.5rem; }
+.next-up .next-tile-empty { height: 3.25rem; }
+.next-up .next-up-text { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.0625rem; }
+.next-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; min-width: 0; }
+.next-kicker h2 { margin: 0; }
+.next-up .next-date { margin: 0; font-size: 1.25rem; }
+.next-where { margin: 0; color: var(--on-primary-strong); font-size: var(--text-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.next-more { flex: none; align-self: flex-start; margin: -0.375rem -0.5rem 0 0; }
+.next-more .icon-button { color: var(--on-primary-strong); background: transparent; border-color: transparent; }
+@media (hover: hover) { .next-more .icon-button:hover { background: color-mix(in oklab, var(--on-primary-strong) 14%, transparent); } }
+.next-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.75rem; margin: 0; min-width: 0; color: var(--on-primary-strong); font-size: var(--text-sm); line-height: 1.4; }
+.next-status .icon-line { gap: 0.25rem; font-weight: 600; }
+.next-status .icon-line .icon { color: var(--accent); }
+.next-standing { color: var(--on-primary-strong-muted); }
+.next-club { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.625rem; color: inherit; text-decoration: none; }
+.next-up .next-up-side { gap: 0.5rem; }
+.next-up-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; min-width: 0; border-top: 1px solid color-mix(in oklab, var(--on-primary-strong) 16%, transparent); }
+.next-cal-toggle {
+  display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; min-height: 2.75rem; margin-inline-start: -0.25rem; padding: 0 0.25rem;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--on-primary-strong); font: inherit; font-weight: 600; cursor: pointer;
+}
+.next-cal-toggle > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-cal-toggle .icon { flex: none; }
+.next-cal-chevron { transition: rotate var(--ease); }
+.next-cal-toggle[aria-expanded="true"] .next-cal-chevron { rotate: 180deg; }
+@media (hover: hover) { .next-cal-toggle:hover { background: color-mix(in oklab, var(--on-primary-strong) 12%, transparent); } }
+.hero .button.next-cant { min-height: 2.25rem; background: transparent; border-color: color-mix(in oklab, var(--on-primary-strong) 40%, transparent); color: var(--on-primary-strong); position: relative; }
+/* 44px to tap, whatever the button's height. */
+.next-cant::before { content: ""; position: absolute; inset: -0.25rem 0; }
+.hero .button.next-cant[aria-pressed="true"] { background: var(--on-primary-strong); color: var(--primary-strong); }
+.next-block[data-open] > .next-up { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.next-cal { min-width: 0; padding: 0.875rem 1rem 1rem; border: 1px solid var(--card-border); border-top: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--surface-raised); container-type: inline-size; container-name: screen; }
+.next-cal[hidden] { display: none; }
+.next-cal > .card.cal-embedded { border: 0; padding: 0; }
+.next-cal > .cal-skeleton { min-height: 16rem; }
+.cal-embedded > .card-head { justify-content: flex-end; }
+.cal-embedded > .card-head > .segmented { max-width: 14rem; margin-inline-start: auto; }
+/* Home's highlights. */
+.home-highlights { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.home-highlights > .card:first-child { border-top: 0; }
+.home-highlights .feed-posts { margin-block: -0.25rem; }
+/* With room: all six tiles in one row; wider still, the two highlights side by side (three tiles to a row). */
+@container screen (min-width: 44rem) {
+  .home-highlights .market-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container screen (min-width: 52rem) {
+  .home-highlights:has(> .feed-preview):has(> .market-preview) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 2rem; align-items: start; }
+  .home-highlights:has(> .feed-preview):has(> .market-preview) > .card { border-top: 0; }
+  .home-highlights:has(> .feed-preview):has(> .market-preview) .market-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* A row that is a link (Me's rows, a person's listings): the row's own colours, not a text link's. */
+a.row { color: var(--ink); text-decoration: none; }
+a.row strong { color: var(--heading); }
+a.row > .icon { flex: none; color: var(--ink-muted); }
+@media (hover: hover) { a.row:hover strong { text-decoration: underline; text-underline-offset: 0.2em; } }
+/* Community's title row: the person's own picture at its end, a 44px target on the title's centre line. */
+.hub-title h1 { flex: 1; }
+.hub-me { flex: none; display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; text-decoration: none; }
+.hub-me .social-avatar { width: 2.5rem; height: 2.5rem; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line); }
+@media (hover: hover) { .hub-me:hover .social-avatar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--primary); } }
+.social-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; }
+.social-bar > .social-scope { flex: 1 1 auto; min-width: 0; }
+.social-bar > .icon-button { flex: none; }
+/* Me: the way to My stats under the header, then the tabs. */
+.me-stats-row { flex-wrap: nowrap; border-bottom: 1px solid var(--line); }
+.me-stats-row > .icon:first-child { color: var(--primary-ink); }
+.screen.profile > .tabs { margin-top: -0.5rem; }
+.me-panel { gap: 1.5rem; }
+.club-pages > li:first-child > .row { border-top: 0; }
+.club-pages .row { flex-wrap: nowrap; }
+/* A person's own listings (screens/market/MineList.tsx). */
+.mine-list { gap: 1.5rem; }
+.mine-list-head { align-items: center; }
+.mine-list-head > .section-title { margin: 0; }
+.mine-rows > li:first-child > .row { border-top: 0; }
+.mine-row { flex-wrap: nowrap; align-items: center; }
+.mine-row .market-photo-small { width: 3.5rem; }
+.mine-row .row-text { flex: 1 1 auto; }
+.mine-row-title { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mine-row-waiting { color: var(--primary-ink); font-weight: 600; }
+.mine-row > .status { flex: none; }
+.mine-ended .mine-row .market-photo, .mine-ended .mine-row .market-price { opacity: 0.6; }
+.mine-row-skeleton { list-style: none; min-height: 4.5rem; margin-block: 0.375rem; border-radius: var(--radius-sm); }
+@container screen (max-width: 22rem) {
+  .mine-row { flex-wrap: wrap; }
+  .mine-row > .icon { display: none; }
+}
+
+/* The membership pill is as wide as its words, not as wide as the page. */
+.profile-who > .pill { justify-self: start; }

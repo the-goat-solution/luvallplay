@@ -16,9 +16,11 @@ export type Prefs = {
   homeClub: string | null;
   /** How Home's Play calendar opens on this device: the week strip, or the list of the next play days. (Stored "month", the strip's first name, reads as the week.) */
   calView: "week" | "list";
+  /** Home's Play calendar, inside the status block: open on this device (the person opened it), or put away. */
+  calOpen: boolean;
 };
 
-const DEFAULTS: Prefs = { token: null, club: null, lang: null, theme: "system", needsDetails: false, homeClub: null, calView: "week" };
+const DEFAULTS: Prefs = { token: null, club: null, lang: null, theme: "system", needsDetails: false, homeClub: null, calView: "week", calOpen: false };
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 function read(storage: KeyValue): Prefs {
@@ -34,6 +36,7 @@ function read(storage: KeyValue): Prefs {
     needsDetails: storage.get("needsDetails") === "1",
     homeClub: homeClub && SLUG.test(homeClub) ? homeClub : null,
     calView: storage.get("calView") === "list" ? "list" : "week",
+    calOpen: storage.get("calOpen") === "1",
   };
 }
 

@@ -294,3 +294,26 @@ export function movePhoto<T>(photos: readonly T[], from: number, to: number): T[
   out.splice(to, 0, p as T);
   return out;
 }
+
+/**
+ * Home's Marketplace highlights: of the newest listings (the order they come in), those with a photo first, then the
+ * rest, up to `limit`. A tile without a picture sells nothing on Home, so it only fills a gap.
+ */
+export function highlightListings<C extends Pick<Card, "photoUrl">>(cards: readonly C[], limit = 6): C[] {
+  const withPhoto = cards.filter((c) => safePhoto(c.photoUrl) !== null);
+  const without = cards.filter((c) => safePhoto(c.photoUrl) === null);
+  return [...withPhoto, ...without].slice(0, Math.max(0, limit));
+}
+
+export type MineGroups<L> = { current: L[]; ended: L[] };
+/**
+ * A person's own listings in two groups: what is for sale now (active, and those a buyer has committed to), and
+ * what is over (sold, expired, withdrawn, removed), each in the order they came (newest first).
+ */
+export function groupMine<L extends { own?: { status?: string } | null }>(listings: readonly L[]): MineGroups<L> {
+  const isCurrent = (l: L) => {
+    const status = l.own?.status ?? "active";
+    return status === "active" || status === "committed";
+  };
+  return { current: listings.filter(isCurrent), ended: listings.filter((l) => !isCurrent(l)) };
+}

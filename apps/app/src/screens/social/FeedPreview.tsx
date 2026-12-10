@@ -1,32 +1,26 @@
-// Home's Community card (docs/design/home-makeover.md §3.4, §4, §5), the
-// first block of the club's area, right under the status card: the newest
-// posts from the clubs shown, each as a short entry (who, when, what, a
-// photo's thumbnail, its kudos and comments) opening the post's own page,
-// "Open feed", and a "Write a post" entry that opens the feed with the
-// composer focused. Self-contained, for Home to place:
-// - no Social: nothing at all (as ShopSection with its module off);
+// Home's "Community highlights" (docs/design/app-restructure): the few posts of the person's community that people
+// answered most (kudos and comments; with none answered, the newest), each as a short entry (who, when, what, a
+// photo's thumbnail, its kudos and comments) opening the post's own page, and "Open Community". Writing a post is
+// Community's own job now, so Home carries no composer. Self-contained, for Home to place:
+// - no Social (or suspended): nothing at all (as ShopSection with its module off);
 // - Social, not joined: one sentence and Join;
-// - joined, nothing yet: "No games shared in your club yet", and the entry;
-// - loading: the card's own shape; a failure: LoadError compact.
-// It follows Community's filter on this device: "All" shows what the feed
-// shows (posts shared with everyone from other clubs too, each with its club's
-// name and a globe); "My club" narrows it to `clubs` (slugs: the clubs on
-// Home), or to the person's own clubs when left out.
-// With the new navigation (lib/nav-flag.ts) it is Community's "All" in short,
-// whatever the filter: each entry headed as there (PostHeader.tsx), its text,
-// photo and counts opening the post, and "Share something".
+// - joined, nothing yet: "No posts yet", and the way to Community;
+// - loading: the section's own shape; a failure: LoadError compact.
+// Which posts it chooses from: with the new navigation, Community's "All" (the person's clubs' posts, and those other
+// clubs shared with everyone); with the old one it follows Community's filter on this device, where "My club" narrows
+// it to `clubs` (slugs: the clubs on Home), or to the person's own clubs when left out.
 import { useId } from "react";
 import { Link } from "@tanstack/react-router";
+import { hub } from "@luvallplay/i18n/hub";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
-import { useFeed, useFeedScope, useNow, useSocialMe } from "./data.ts";
-import { ago, bodyLine, isForEveryone, matchLine, personInitials, safePhotoUrl, scoreText, type Post, type SocialT } from "./logic.ts";
-import { Avatar, PostHeader, usePostClub } from "./PostHeader.tsx";
-import { useClubLook } from "../../components/club-look.ts";
+import { Picture } from "../../components/Picture.tsx";
+import { useNs } from "../../lib/ns-words.ts";
 import { navV2Enabled } from "../../lib/nav-flag.ts";
+import { useFeed, useFeedScope, useNow, useSocialMe } from "./data.ts";
+import { ago, bodyLine, highlightPosts, isForEveryone, matchLine, personInitials, safePhotoUrl, scoreText, type Post, type SocialT } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 import "../../styles/social.css";
-import { Picture } from "../../components/Picture.tsx";
 
 /** What a post says, for its entry: a match and its score, a rank reached, or the person's words. */
 function postText(p: Post, t: SocialT, rank: (index: number) => string): string {
@@ -37,12 +31,12 @@ function postText(p: Post, t: SocialT, rank: (index: number) => string): string 
 
 export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: readonly string[] }) {
   const { t, locale, rank } = useSocialT();
+  const w = useNs("hub", hub);
   const titleId = useId();
   const me = useSocialMe();
   const joined = me.state === "on";
-  const v2 = navV2Enabled();
   const [chosen] = useFeedScope();
-  const scope = v2 ? "all" : chosen;
+  const scope = navV2Enabled() ? "all" : chosen;
   // "All": the feed's own list, whatever clubs Home shows. "My club": the clubs on Home.
   const shown = scope === "club" ? clubs : undefined;
   const feed = useFeed({ clubs: shown, scope, enabled: joined });
@@ -56,7 +50,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
 
   const head = (
     <div className="card-head">
-      <h2 id={titleId}>{t("preview_title")}</h2>
+      <h2 id={titleId}>{w("home_community")}</h2>
       {joined && (
         <Link to="/community" className="button button-quiet button-small feed-open">
           {t("preview_open")}
@@ -78,35 +72,10 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
     );
   }
 
-  const name = me.data?.profile?.displayName ?? "";
-  // "Write a post": the feed with its composer focused (Feed.tsx reads #write). Under the new navigation it looks as
-  // Community's own does (ShareBlock.tsx): your picture, the way to your profile, and "Share something".
-  const profile = me.data?.profile;
-  const write = v2 ? (
-    <div className="social-share">
-      {profile && (
-        <Link to="/community/people/$id" params={{ id: profile.publicId }} className="social-share-me" aria-label={t("my_profile")} title={t("my_profile")}>
-          <Avatar name={profile.displayName} src={profile.avatarUrl} />
-        </Link>
-      )}
-      <Link to="/community" hash="write" className="social-share-button">
-        <span>{t("compose_label")}</span>
-        <Icon name="image" size={20} />
-      </Link>
-    </div>
-  ) : (
-    <Link to="/community" hash="write" className="feed-write">
-      <Picture className="social-avatar feed-avatar" src={profile?.avatarUrl} initials={personInitials(name)} />
-      <span className="feed-write-prompt">{t("preview_write_prompt")}</span>
-      <Icon name="image" size={20} />
-    </Link>
-  );
-
   if (!feed.data && shown?.length !== 0) {
     return (
       <section className="card stack feed-preview" aria-labelledby={titleId} aria-busy="true">
         {head}
-        {write}
         <p className="visually-hidden" role="status">{t("loading")}</p>
         <ul className="feed-posts" aria-hidden="true">
           {Array.from({ length: limit }, (_, i) => <li key={i} className="skeleton feed-preview-skeleton" />)}
@@ -115,7 +84,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
     );
   }
 
-  const posts = (feed.data?.pages[0]?.posts ?? []).slice(0, limit);
+  const posts = highlightPosts(feed.data?.pages[0]?.posts ?? [], limit);
   const several = (clubs?.length ?? me.data?.clubs.length ?? 0) > 1;
   // A post from a club that isn't on Home (shared with everyone) is named by its club, as with several clubs.
   const home = new Set(clubs ?? me.data?.clubs.map((c) => c.slug) ?? []);
@@ -123,17 +92,12 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
   return (
     <section className="card stack feed-preview" aria-labelledby={titleId} data-testid="feed-preview">
       {head}
-      {write}
       {posts.length === 0 ? (
         <p className="muted">
-          <strong>{t(v2 ? "feed_empty" : "preview_none")}</strong>
+          <strong>{t("feed_empty")}</strong>
           <br />
-          {t(v2 ? "feed_empty_hint" : "preview_none_hint")}
+          {t("feed_empty_hint")}
         </p>
-      ) : v2 ? (
-        <ul className="feed-posts feed-posts-v2">
-          {posts.map((p) => <Entry key={p.id} post={p} now={now} text={postText(p, t, rank)} />)}
-        </ul>
       ) : (
         <ul className="feed-posts">
           {posts.map((p) => {
@@ -190,39 +154,5 @@ function Thumb({ src, count }: { src: string; count: number }) {
       {img}
       <span className="feed-thumb-more"><Icon name="image" size={12} /><span aria-hidden="true">{count}</span><span className="visually-hidden">{t("carousel_more", { n: count })}</span></span>
     </span>
-  );
-}
-
-/** One post in short, under the new navigation: its head (who, as in Community), then what it says, its photo and counts, opening the post. */
-function Entry({ post, now, text }: { post: Post; now: number; text: string }) {
-  const { t } = useSocialT();
-  const titleId = useId();
-  const photo = safePhotoUrl(post.photoUrl);
-  const look = useClubLook(usePostClub(post, !isForEveryone(post)));
-  return (
-    <li ref={look}>
-      {/* A club's post is named by its club and who posted it (PostHeader.tsx), so two from one club aren't heard alike. */}
-      <article aria-labelledby={`${titleId} ${titleId}-by`}>
-        <PostHeader post={post} now={now} titleId={titleId} />
-        <Link to="/community/posts/$id" params={{ id: String(post.id) }} className="feed-post">
-          <span className="feed-post-text">
-            {text && <span className="feed-post-body">{text}</span>}
-            <span className="feed-post-counts muted small">
-              <span className="icon-line">
-                <Icon name="heart" size={14} />
-                <span aria-hidden="true">{post.kudos}</span>
-                <span className="visually-hidden">{post.kudos === 1 ? t("kudos_count_one") : t("kudos_count", { n: post.kudos })}</span>
-              </span>
-              <span className="icon-line">
-                <Icon name="comment" size={14} />
-                <span aria-hidden="true">{post.comments}</span>
-                <span className="visually-hidden">{post.comments === 1 ? t("comments_one") : t("comments_n", { n: post.comments })}</span>
-              </span>
-            </span>
-          </span>
-          {photo && <Thumb src={photo} count={post.photos?.length ?? 0} />}
-        </Link>
-      </article>
-    </li>
   );
 }

@@ -108,6 +108,8 @@ const home = createRoute({ getParentRoute: () => shell, path: "/home", component
 // Me was the first tab before Home; Settings now lives in My profile. Old links still land. With the new navigation
 // Me is a tab again: your stats, memberships, photos and settings (screens/MeTab.tsx).
 const me = createRoute({ getParentRoute: () => shell, path: "/me", beforeLoad: () => { if (!V2) throw redirect({ to: "/home", replace: true }); }, component: lazyRouteComponent(() => import("./screens/MeTab.tsx")) });
+// My stats: every number in one page, opened from Me (screens/Stats.tsx). With the new navigation off: today's My stats tab.
+const meStats = createRoute({ getParentRoute: () => shell, path: "/me/stats", beforeLoad: onlyV2, component: lazyRouteComponent(() => import("./screens/Stats.tsx")) });
 const profile = createRoute({ getParentRoute: () => shell, path: "/profile", component: moved(lazyRouteComponent(() => import("./screens/Profile.tsx"))) });
 const arena = createRoute({ getParentRoute: () => shell, path: "/arena", component: lazyRouteComponent(() => import("./screens/Arena.tsx")) });
 // The chosen board is in the address (lib/board-search.ts).
@@ -216,7 +218,7 @@ const routeTree = root.addChildren([
   signIn,
   handover,
   shell.addChildren([
-    home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityClub, communityPerson, communityPost, market, marketPage, shop, calendar, day, polls, pollNew, poll, matches, match, ratingsBoard, ratingsPlayer,
+    home, me, meStats, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityClub, communityPerson, communityPost, market, marketPage, shop, calendar, day, polls, pollNew, poll, matches, match, ratingsBoard, ratingsPlayer,
     clubs, clubsFind, compete,
     clubSpace.addChildren([clubIndex, clubPlay, clubDay, clubPolls, clubPollNew, clubPoll, clubMatches, clubMatch, clubRatings, clubRatingsPlayer, clubShop, clubAbout, clubVision, clubVisionTrack, clubVisionLabel, clubFamily, clubHistory, clubPhotos]),
   ]),

@@ -93,6 +93,7 @@ export const vi: Messages<AppKey> = {
   nav_arena: "Đấu trường",
   nav_vision: "{visionName}",
   nav_player: "Người chơi",
+  nav_stats: "Thống kê của tôi",
   nav_leaderboard: "Xếp hạng",
   nav_settings: "Cài đặt",
 

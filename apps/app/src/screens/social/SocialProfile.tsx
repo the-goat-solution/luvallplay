@@ -1,26 +1,36 @@
 // A person's Social page (/community/people/<public id>): their display
 // name and initials (never their real name), followers, a Follow button,
-// the "···" menu (Report, Block) and their posts. Someone the person can't
+// the "···" menu (Report, Block), then what is theirs, as tabs kept in the
+// address (?tab=): Posts, and on one's own page Listings (everything they
+// sell, screens/market/MineList.tsx). Someone the person can't
 // see reads exactly like someone who doesn't exist. Blocked from here, the
 // page says so as its heading (focus goes there) with the way back. On
 // one's own page: Edit profile (name, bio, who sees my posts). On someone else's, when
 // they are in the current club's Arena: "Challenge to a singles game (1v1)" and "Team up"
 // (screens/arena/PersonActions.tsx; the server leaves them out for anyone blocked or suspended).
-import { useRef, useState } from "react";
-import { Link, useParams, useRouter } from "@tanstack/react-router";
+import { lazy, Suspense, useRef, useState } from "react";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { hub } from "@luvallplay/i18n/hub";
+import { TabPanel, Tabs } from "../../components/Tabs.tsx";
+import { useAnyClubWith } from "../../hooks.tsx";
+import { useNs } from "../../lib/ns-words.ts";
+import { tabOf } from "../../lib/tabs.ts";
 import { LoadError } from "../../components/LoadError.tsx";
 import { OverflowMenu } from "../../components/OverflowMenu.tsx";
-import { codeOf, usePerson, usePersonPosts, useSocialActions } from "./data.ts";
+import { codeOf, usePerson, useSocialActions } from "./data.ts";
 import { BlockedNotice, useSocialDialogs } from "./Dialogs.tsx";
 import { ProfileEdit } from "./ProfileEdit.tsx";
-import { PostList } from "./Feed.tsx";
+import { PersonPosts } from "./PersonPosts.tsx";
 import { PageSkeleton } from "../../components/Skeleton.tsx";
 import { Missing, SocialGate } from "./Gate.tsx";
 import { errorKey, type SocialMe } from "./logic.ts";
 import { Avatar } from "./PostHeader.tsx";
 import { useSocialT } from "./words.ts";
-import { goesBack } from "../../lib/back.ts";
 import { PersonActions } from "../arena/PersonActions.tsx";
+
+// The person's own listings: the Marketplace's code, fetched when that tab opens.
+const MineList = lazy(() => import("../market/MineList.tsx"));
+const TABS = "profile";
 
 export default function SocialProfileScreen() {
   const { id = "" } = useParams({ strict: false }) as { id?: string };
@@ -32,11 +42,13 @@ export default function SocialProfileScreen() {
 }
 
 function Profile({ id, me }: { id: string; me: SocialMe }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { t, locale } = useSocialT();
+  const w = useNs("hub", hub);
   const valid = /^[0-9A-Za-z]{12}$/.test(id);
   const person = usePerson(id, valid);
-  const posts = usePersonPosts(id, valid && !!person.data);
+  const market = useAnyClubWith("marketplace");
+  const asked = (useSearch({ strict: false }) as { tab?: unknown }).tab;
   const actions = useSocialActions();
   const [blocked, setBlocked] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -57,6 +69,10 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
     );
   }
   const p = person.data;
+  // What is theirs, as tabs. Listings: on one's own page (market.mine); another member's listings need the
+  // Marketplace to say who sells what, which it does not yet (docs/design/app-restructure), so their page has Posts only.
+  const ids = p.mine && market ? (["posts", "listings"] as const) : (["posts"] as const);
+  const tab = tabOf(ids, asked);
   const joined = new Date(p.joinedAt).toLocaleDateString(locale, { month: "long", year: "numeric" });
   return (
     <section className="screen stack social" data-screen="nav_community" data-state="ready">
@@ -121,22 +137,31 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
         )}
         {!p.mine && <PersonActions who={p.publicId} name={p.displayName} avatarUrl={p.avatarUrl} />}
       </div>
-      <h2 className="section-title">{t("posts_title")}</h2>
-      {!posts.data ? (
-        posts.isError ? <LoadError compact onRetry={() => void posts.refetch()} /> : <div className="card skeleton social-post-skeleton" aria-busy="true" />
+      {/* A public summary of the person's ratings as a seller goes here, above the tabs (docs/design/app-restructure). */}
+      {ids.length > 1 ? (
+        <>
+          <Tabs
+            base={TABS}
+            label={w("profile_tabs_label")}
+            current={tab}
+            tabs={ids.map((x) => ({ id: x, label: x === "posts" ? w("tab_posts") : w("tab_listings"), href: `/community/people/${id}${x === "posts" ? "" : `?tab=${x}`}` }))}
+            onChoose={(x) => void navigate({ to: "/community/people/$id", params: { id }, search: x === "posts" ? {} : { tab: x }, replace: true, resetScroll: false })}
+          />
+          <TabPanel base={TABS} id={tab}>
+            {tab === "posts" ? (
+              <PersonPosts id={id} me={me} mine={!!p.mine} dialogs={dialogs} />
+            ) : (
+              <Suspense fallback={<div className="card skeleton social-post-skeleton" aria-busy="true" />}>
+                <MineList />
+              </Suspense>
+            )}
+          </TabPanel>
+        </>
       ) : (
-        <PostList
-          data={posts.data}
-          me={me}
-          more={posts}
-          dialogs={dialogs}
-          empty={
-            <div className="card stack empty-state">
-              <p>{p.mine ? t("posts_none_mine") : t("posts_none")}</p>
-              <Link to="/community" hash={p.mine ? "write" : undefined} onClick={p.mine ? undefined : goesBack(router, "/community")} className="button button-primary">{p.mine ? t("posts_none_mine_btn") : t("back_to_feed")}</Link>
-            </div>
-          }
-        />
+        <>
+          <h2 className="section-title">{t("posts_title")}</h2>
+          <PersonPosts id={id} me={me} mine={!!p.mine} dialogs={dialogs} />
+        </>
       )}
     </section>
   );

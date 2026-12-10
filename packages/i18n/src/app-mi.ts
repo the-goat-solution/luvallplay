@@ -70,6 +70,7 @@ export const mi: PartialMessages<AppKey> = {
   nav_clubs: "Ngā karapu",
   nav_compete: "Ngā wero",
   nav_player: "Kaitākaro",
+  nav_stats: "Aku tatauranga",
   nav_settings: "Tautuhinga",
   nav_family: "Whānau",
   nav_community: "Hapori",

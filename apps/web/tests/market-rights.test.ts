@@ -301,7 +301,7 @@ describe("deleting an account deletes its Marketplace data; the download include
         assert.equal((await listNotices(db, sam)).length > 0, true);
 
         const done = await forgetMarket(db, sam);
-        assert.deepEqual(done, { listings: 2, questions: 1, commitments: 2, notices: 3, photos: 3, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 0 });
+        assert.deepEqual(done, { listings: 2, questions: 1, commitments: 2, notices: 3, photos: 3, ratingsRemoved: 0, ratingsAnonymised: 0, trades: 0, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 0 });
 
         // Deleted, not marked.
         assert.equal(await count(`market_listings WHERE seller_player_id = $1`, [sam]), 0);
@@ -344,8 +344,8 @@ describe("deleting an account deletes its Marketplace data; the download include
         for (const w of ["Samword", "Sam the Seller", s.publicId]) assert.ok(!text.includes(w), w);
 
         // Again: nothing to do. And someone who never joined.
-        assert.deepEqual(await forgetMarket(db, sam), { listings: 0, questions: 0, commitments: 0, notices: 0, photos: 0, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 0 });
-        assert.deepEqual(await forgetMarket(db, (await person("Never", "Joined")).id), { listings: 0, questions: 0, commitments: 0, notices: 0, photos: 0, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 0 });
+        assert.deepEqual(await forgetMarket(db, sam), { listings: 0, questions: 0, commitments: 0, notices: 0, photos: 0, ratingsRemoved: 0, ratingsAnonymised: 0, trades: 0, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 0 });
+        assert.deepEqual(await forgetMarket(db, (await person("Never", "Joined")).id), { listings: 0, questions: 0, commitments: 0, notices: 0, photos: 0, ratingsRemoved: 0, ratingsAnonymised: 0, trades: 0, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 0 });
         await assert.rejects(() => forgetMarket(db, 0), /account id/);
         await assert.rejects(() => forgetMarket({ query: db.query } as TestDb, sam), /connect\(\)/);
         // forgetSocial, after it, takes the photo never listed.
@@ -413,13 +413,13 @@ describe("deleting an account deletes its Marketplace data; the download include
         assert.equal(await count(`market_commitments WHERE id = $1 AND state = 'requested'`, [mias]), 1);
         assert.ok((await browsed(PETE)).includes(clubListing));
         if (mode === "off") {
-          assert.deepEqual(done, { listings: 0, questions: 0, commitments: 0, notices: 1, photos: 0, clubListingsMoved: 2, clubListingsLeft: [], filesLeft: 0 });
+          assert.deepEqual(done, { listings: 0, questions: 0, commitments: 0, notices: 1, photos: 0, ratingsRemoved: 0, ratingsAnonymised: 0, trades: 0, clubListingsMoved: 2, clubListingsLeft: [], filesLeft: 0 });
           assert.equal(await seller(elsewhere), SIONE);
           assert.equal(await photoOwner(there.id), SIONE);
           assert.deepEqual(lines, []);
         } else {
           // The other club's roles and photos are out of this connection's reach: the listing is left as it is, and said.
-          assert.deepEqual(done, { listings: 0, questions: 0, commitments: 0, notices: 1, photos: 0, clubListingsMoved: 1, clubListingsLeft: [elsewhere], filesLeft: 0 });
+          assert.deepEqual(done, { listings: 0, questions: 0, commitments: 0, notices: 1, photos: 0, ratingsRemoved: 0, ratingsAnonymised: 0, trades: 0, clubListingsMoved: 1, clubListingsLeft: [elsewhere], filesLeft: 0 });
           assert.equal(await seller(elsewhere), ada.id);
           assert.equal(await photoOwner(there.id), ada.id);
           assert.deepEqual(lines, [`[market] account deletion: 1 club listing(s) of another club can't be handed to that club's owner from this deployment and still name the account: market_listings ids ${elsewhere}.`]);
@@ -569,7 +569,7 @@ describe("deleting an account deletes its Marketplace data; the download include
         const s = await samWithEverything();
         const sam = s.sam.id;
         const out = await exportMarket(db, sam);
-        assert.deepEqual(Object.keys(out).sort(), ["answers", "blocked", "commitments", "contacts", "listings", "member", "notices", "questions"]);
+        assert.deepEqual(Object.keys(out).sort(), ["answers", "blocked", "commitments", "contacts", "listings", "member", "notices", "questions", "ratingsGiven", "ratingsReceived", "trades"]);
         assert.deepEqual({ ...out.member, adultConfirmedAt: null, joinedAt: null }, { publicId: s.publicId, displayName: "Sam the Seller", rulesVersion: MARKET_RULES_VERSION, adultConfirmedAt: null, joinedAt: null });
         assert.deepEqual(
           out.listings.map((l) => [l.id, l.title, l.status, l.priceMinor, l.currency, l.city, l.photoUrls.length]),
@@ -655,7 +655,7 @@ describe("deleting an account deletes its Marketplace data; the download include
         // "Download my data" carries it.
         const download = await exporter.collectPlayerData((await players.getPlayerById(sam))!);
         assert.deepEqual(download.marketplace, out);
-        assert.deepEqual(await exportMarket(db, (await person("Never", "Joined")).id), { member: null, listings: [], answers: [], questions: [], commitments: [], contacts: [], notices: [], blocked: [] });
+        assert.deepEqual(await exportMarket(db, (await person("Never", "Joined")).id), { member: null, listings: [], answers: [], questions: [], commitments: [], contacts: [], notices: [], trades: [], ratingsGiven: [], ratingsReceived: [], blocked: [] });
       });
 
       /** A listing photo whose file is somewhere else: another store's host (the store moved), or another folder. */
@@ -693,7 +693,7 @@ describe("deleting an account deletes its Marketplace data; the download include
         const lines = await quietly(async () => {
           done = await forgetMarket(db, lee.id, { alert: async (a) => void alerts.push(a) });
         });
-        assert.deepEqual(done, { listings: 1, questions: 0, commitments: 0, notices: 0, photos: 2, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 1 });
+        assert.deepEqual(done, { listings: 1, questions: 0, commitments: 0, notices: 0, photos: 2, ratingsRemoved: 0, ratingsAnonymised: 0, trades: 0, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 1 });
         assert.equal(await count(`market_listings WHERE id = $1`, [listing]), 0);
         assert.equal(await count(`player_photos WHERE id = ANY($1::int[])`, [[ours.id, moved.id]]), 0);
         assert.ok(!store.objects.has(ours.path), "the store's own file went");

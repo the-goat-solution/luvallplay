@@ -18,7 +18,7 @@
 // page's data names buyers by their marketplace name and public id only.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import type { CommitState } from "@luvallplay/core/marketplace";
+import { shortName, type CommitState, type TradeRole } from "@luvallplay/core/marketplace";
 import { err, ok, type Result } from "../moderation/result.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Env } from "../juniors/switch-rule.ts";
@@ -196,4 +196,57 @@ export function marketAuditRecord(
     ...(result.ok ? {} : { reason: result.code }),
     meta,
   };
+}
+
+/** A trade rating as the club's admins read it: what any member reads on a profile, plus whether a moderator hid it. */
+export type ClubTradeRating = {
+  id: number;
+  stars: number;
+  comment: string | null;
+  /** The role of the person rated. */
+  as: TradeRole;
+  /** The person rated, by their marketplace name. */
+  about: string;
+  /** The writer's first name and initial; null once their account is gone. */
+  by: string | null;
+  state: "visible" | "hidden";
+  at: string;
+};
+
+/**
+ * The published ratings of sales between members whose listing was filed
+ * under this club, newest first (50 at most), for one of the club's owners
+ * or admins now. Read-only: exactly what a member's profile shows (stars,
+ * comment, the writer's first name and initial), and those a moderator hid
+ * (their comment is not repeated). Never an unpublished rating, a buyer who
+ * hasn't been rated, or an email. A rating is hidden through its report
+ * (Moderation), not here. `forbidden` for anyone else.
+ */
+export async function clubTradeRatings(db: Db, actorId: number, clubId: number, { env = process.env }: Options = {}): Promise<Result<ClubTradeRating[], "forbidden">> {
+  if (!(await clubSeller(db, actorId, clubId, env))) return err("forbidden");
+  const { rows } = await db.query(
+    `SELECT r.id, r.stars, r.comment, r.rater_role, r.state, COALESCE(r.published_at, t.rating_closes_at) AS at, em.display_name AS about, wm.display_name AS by_name
+     FROM market_trade_ratings r
+     JOIN market_trades t ON t.id = r.trade_id AND t.club_id = $1 AND t.status = 'completed'
+     JOIN players ep ON ep.id = r.ratee_id AND ep.deleted_at IS NULL
+     JOIN market_members em ON em.player_id = r.ratee_id
+     LEFT JOIN players wp ON wp.id = r.rater_id AND wp.deleted_at IS NULL
+     LEFT JOIN market_members wm ON wm.player_id = wp.id
+     WHERE r.state IN ('visible', 'hidden') AND (r.published_at IS NOT NULL OR t.rating_closes_at <= now())
+     ORDER BY COALESCE(r.published_at, t.rating_closes_at) DESC, r.id DESC
+     LIMIT 50`,
+    [clubId],
+  );
+  return ok(
+    rows.map((r) => ({
+      id: Number(r.id),
+      stars: Number(r.stars),
+      comment: r.state === "visible" && r.comment !== null ? String(r.comment) : null,
+      as: r.rater_role === "buyer" ? ("seller" as const) : ("buyer" as const),
+      about: String(r.about),
+      by: r.by_name === null || r.by_name === undefined ? null : shortName(String(r.by_name)),
+      state: r.state as "visible" | "hidden",
+      at: iso(r.at),
+    })),
+  );
 }

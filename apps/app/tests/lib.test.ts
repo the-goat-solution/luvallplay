@@ -333,14 +333,14 @@ describe("storage and the persistent choices", () => {
   test("choices survive a restart; junk in storage is ignored", () => {
     const storage = memoryStorage();
     const a = createStore(storage);
-    a.set({ token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "harbour-smash", calView: "list" });
-    assert.deepEqual(createStore(storage).get(), { token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "harbour-smash", calView: "list" });
+    a.set({ token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "harbour-smash", calView: "list", calOpen: true });
+    assert.deepEqual(createStore(storage).get(), { token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "harbour-smash", calView: "list", calOpen: true });
     storage.set("lang", "fr");
     storage.set("theme", "neon");
     storage.set("club", "../etc");
     storage.set("homeClub", "<x>");
     storage.set("calView", "week");
-    assert.deepEqual(createStore(storage).get(), { token: "t1", club: null, lang: null, theme: "system", needsDetails: true, homeClub: null, calView: "week" });
+    assert.deepEqual(createStore(storage).get(), { token: "t1", club: null, lang: null, theme: "system", needsDetails: true, homeClub: null, calView: "week", calOpen: true });
     // The calendar's strip was first called the month view: a choice stored then is still the strip.
     storage.set("calView", "month");
     assert.equal(createStore(storage).get().calView, "week");
@@ -353,7 +353,7 @@ describe("storage and the persistent choices", () => {
     const s = createStore(storage);
     s.set({ token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "three-wolves", calView: "list" });
     s.signOut();
-    assert.deepEqual(s.get(), { token: null, club: null, lang: "vi", theme: "dark", needsDetails: false, homeClub: null, calView: "list" });
+    assert.deepEqual(s.get(), { token: null, club: null, lang: "vi", theme: "dark", needsDetails: false, homeClub: null, calView: "list", calOpen: false });
     assert.equal(storage.get("token"), null);
     assert.equal(storage.get("club"), null);
   });

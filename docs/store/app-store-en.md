@@ -72,7 +72,20 @@ badminton,club,sports,booking,membership,leaderboard,match,tracker,court,players
 
 ## What's new in this version (max 4000)
 ```
-Luvallplay 2.1.3
+Luvallplay 3.0.0
+
+HOME AND COMMUNITY
+• Home shows the five latest community posts that involve you, with More to open Community
+• Community holds Posts and Marketplace as tabs; your picture opens your own posts and listings
+
+MARKETPLACE
+• Search by name, price or place
+• Say how it changes hands: delivery, pick-up or a public meet-up
+• Up to 10 photos per listing, full screen with zoom
+• After a trade, rate the seller or buyer; ratings stay hidden until both have rated (or a week has passed), then show publicly
+
+ME
+• All your listings in one place, and your numbers on a Stats page
 
 FROM PLAYERS
 • Buy and sell used sport gear with adults in your club: on Home, under Across Luvallplay, where your club has it
@@ -103,7 +116,7 @@ Privacy URL:   https://luvallplay.com/en/privacy
 
 ## App Review notes (max 4000)
 ```
-Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.1.3: From players, a small marketplace where adult members of the same club buy and sell used sport gear (see MARKETPLACE).
+Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 3.0.0: Marketplace moves into Community as a tab, with search, delivery options, up to 10 photos and public ratings after a trade (see MARKETPLACE).
 
 SIGNING IN
 User name: the review email address. Password: a 6-digit sign-in code for that address only. Enter the email, tap the button to get a code, and type that code (no email is sent). Sign in with Apple makes a new account with no club, so please use the review address.

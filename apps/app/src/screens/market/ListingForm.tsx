@@ -1,8 +1,10 @@
 // Selling something (/market/new), and editing a listing (/market/<id>?edit=1,
-// screens/market/EditListing.tsx): photos first (1 to 6, the first is the
-// cover, each can move earlier or later), then title, price (in the club's
+// screens/market/EditListing.tsx): photos first (1 to 10, the first is the
+// cover; each can move earlier or later, or be made the cover in one press; how many are
+// in and how many are still uploading is said as it happens), then title, price (in the club's
 // currency, typed as the person writes it and read with the club's country
-// pack), category, condition, sport, town and description. "No phone
+// pack), category, condition, sport, town, how the buyer gets it (delivery, pick-up, a public
+// meet-up: any of them, at least one) and description. "No phone
 // numbers, emails or links. Buyers ask questions here." A new listing is
 // kept on this phone, by account, until it is listed (signing out deletes
 // it: lib/offline.ts). Each photo is prepared on the device, uploaded to the
@@ -20,7 +22,8 @@ import { useSession } from "../../hooks.tsx";
 import { codeOf, useListingPhotoUpload, useMarketActions } from "./data.ts";
 import { PageSkeleton } from "../../components/Skeleton.tsx";
 import { MarketGate } from "./Gate.tsx";
-import { draftFromListing, draftIsEmpty, draftKey, editPatch, EMPTY_DRAFT, errorKey, movePhoto, readDraft, safePhoto, sportName, textLength, usablePhotoIds, type Draft, type FormPhoto, type Listing, type MarketMe } from "./logic.ts";
+import { DELIVERY_ICON, deliveryLabel, deliveryWords } from "./Delivery.tsx";
+import { deliveryList, deliveryRemoved, draftFromListing, draftIsEmpty, draftKey, editPatch, EMPTY_DRAFT, errorKey, movePhoto, readDraft, safePhoto, sportName, textLength, toggleDelivery, usablePhotoIds, type Draft, type FormPhoto, type Listing, type MarketMe } from "./logic.ts";
 import { useMarketT } from "./words.ts";
 import { backIfCameFrom } from "../../lib/back.ts";
 
@@ -41,6 +44,7 @@ const FIELD_OF: Record<string, keyof Draft> = {
   price_invalid: "price", category_invalid: "category", condition_invalid: "condition", sport_invalid: "sport",
   city_invalid: "city", description_too_long: "description",
   photos_required: "photos", too_many_photos: "photos", photo_not_found: "photos", photos_wait: "photos",
+  delivery_required: "delivery", delivery_invalid: "delivery",
 };
 
 export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }) {
@@ -55,6 +59,8 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
   const key = editing || playerId === null ? null : draftKey(playerId);
   const [draft, setDraft] = useState<Draft>(() => (editing ? draftFromListing(editing, lang) : key ? readDraft(storage.get(key)) : EMPTY_DRAFT));
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
+  // More photos were chosen than fit: said under the photos until the next choice.
+  const [leftOut, setLeftOut] = useState(0);
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
   // The files being uploaded or that failed (for Try again), and each upload's way to stop, by the photo's key.
@@ -68,6 +74,12 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
   const kept = draft.photos.filter((p) => p.state !== "failed" && p.state !== "rejected").length;
   const photosOn = me.uploadMode === "token" || me.uploadMode === "presigned";
   const busy = create.isPending || update.isPending;
+  // The ways offered: what the server offers (market.me), in its order.
+  const ways = deliveryList(me.deliveryOptions ?? ["delivery", "pickup", "meetup"]);
+  const delivery = deliveryList(draft.delivery).filter((o) => ways.includes(o));
+  // Editing: a way taken away makes new terms (buyers still waiting are asked again); adding one doesn't.
+  const taken = editing ? deliveryRemoved(editing.deliveryOptions, delivery) : [];
+  const going = draft.photos.filter((p) => p.state === "uploading").length;
 
   // Kept on this phone as it is typed (photos only once uploaded: a preview of a file still on its way can't be).
   useEffect(() => {
@@ -104,7 +116,10 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
   const pick = async (input: HTMLInputElement | null) => {
     const list = input?.files;
     if (!list || !club) return;
-    const chosen = Array.from(list).filter((f) => f.type.startsWith("image/")).slice(0, Math.max(0, maxPhotos - kept));
+    const images = Array.from(list).filter((f) => f.type.startsWith("image/"));
+    const chosen = images.slice(0, Math.max(0, maxPhotos - kept));
+    setLeftOut(images.length - chosen.length);
+    if (problem && FIELD_OF[problem.code] === "photos") setProblem(null);
     if (input) input.value = "";
     const stamp = Date.now();
     const jobs = chosen.map((file, i) => ({ file, photo: { key: `${stamp}-${i}`, preview: "", state: "uploading" as const, id: null } satisfies FormPhoto }));
@@ -124,6 +139,7 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
     files.current.clear();
     setDraft(EMPTY_DRAFT);
     setProblem(null);
+    setLeftOut(0);
   };
 
   const submit = (e: FormEvent) => {
@@ -140,10 +156,21 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
       : !draft.condition ? "condition_invalid"
       : textLength(draft.description) > me.limits.description ? "description_too_long"
       : photoIds.length < minPhotos ? "photos_required"
+      : delivery.length === 0 ? "delivery_required"
       : null;
-    if (local) return setProblem({ code: local, text: t(errorKey(local)) });
+    if (local) {
+      setProblem({ code: local, text: t(errorKey(local)) });
+      // The field that is wrong is brought into view and takes the focus (its message is read as an alert).
+      const field = FIELD_OF[local];
+      window.setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(`[data-field="${field}"]`);
+        el?.scrollIntoView({ block: "center" });
+        (el?.matches("input, select, textarea, button") ? el : el?.querySelector<HTMLElement>("input, select, textarea, button"))?.focus({ preventScroll: true });
+      }, 0);
+      return;
+    }
     setProblem(null);
-    const fields = { title: draft.title, description: draft.description, priceMinor: priceMinor as number, category: draft.category, condition: draft.condition, sport, city: draft.city.trim() || null, photoIds };
+    const fields = { title: draft.title, description: draft.description, priceMinor: priceMinor as number, category: draft.category, condition: draft.condition, sport, city: draft.city.trim() || null, photoIds, deliveryOptions: delivery };
     const refused = (err: unknown) => {
       const code = codeOf(err) ?? "";
       setProblem({ code, text: t(errorKey(code)) });
@@ -192,8 +219,8 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
         </p>
         {editing && <p className="muted small" data-testid="form-edit-terms">{t("form_edit_terms")}</p>}
 
-        <fieldset className="stack-tight market-photos-field" aria-describedby={`${id}-photos`} aria-invalid={invalid("photos")}>
-          <legend>{t("form_photos")}</legend>
+        <fieldset className="stack-tight market-photos-field" aria-describedby={`${id}-photos`} aria-invalid={invalid("photos")} data-field="photos">
+          <legend>{t("form_photos_n", { n: kept, max: maxPhotos })}</legend>
           {draft.photos.length > 0 && (
             <ul className="market-form-photos">
               {draft.photos.map((p, i) => (
@@ -202,6 +229,7 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
                     {safePhoto(p.preview) ? <img src={safePhoto(p.preview) as string} alt="" /> : <Icon name="image" size={24} />}
                     {i === 0 && p.id !== null && <span className="market-club-badge">{t("form_photo_cover")}</span>}
                   </span>
+                  {p.state === "uploading" && <span className="market-photo-progress" aria-hidden="true" />}
                   {photoLabel(p) && <span className={`small ${p.state === "failed" || p.state === "rejected" ? "market-over" : "muted"}`} role="status">{photoLabel(p)}</span>}
                   <span className="market-photo-tools">
                     {p.state === "failed" && files.current.has(p.key) && (
@@ -211,6 +239,11 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
                     )}
                     {p.state !== "uploading" && draft.photos.length > 1 && (
                       <>
+                        {i > 0 && p.id !== null && (
+                          <button type="button" className="button button-small market-photo-cover" onClick={() => set({ photos: movePhoto(draft.photos, i, 0) })} aria-label={t("form_photo_make_cover_n", { n: i + 1 })}>
+                            {t("form_photo_make_cover")}
+                          </button>
+                        )}
                         <button type="button" className="icon-button" aria-label={t("form_photo_earlier", { n: i + 1 })} disabled={i === 0} onClick={() => set({ photos: movePhoto(draft.photos, i, i - 1) })}>
                           <Icon name="chevronLeft" size={18} />
                         </button>
@@ -247,6 +280,8 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
           ) : (
             <p className="muted small">{t("form_photos_off")}</p>
           )}
+          {going > 0 && <p className="muted small" role="status" data-testid="form-photos-progress">{going === 1 ? t("form_photos_uploading_one") : t("form_photos_uploading", { n: going })}</p>}
+          {leftOut > 0 && <p className="notice" role="status" data-testid="form-photos-left-out">{t("form_photos_left_out", { n: maxPhotos })}</p>}
           {said("photos", t("form_photos_hint", { n: maxPhotos }))}
         </fieldset>
 
@@ -261,20 +296,20 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
 
         <label className="field">
           <span>{t("field_title")}</span>
-          <input value={draft.title} onChange={(e) => set({ title: e.target.value })} aria-invalid={invalid("title")} aria-describedby={`${id}-title`} autoComplete="off" />
+          <input data-field="title" value={draft.title} onChange={(e) => set({ title: e.target.value })} aria-invalid={invalid("title")} aria-describedby={`${id}-title`} autoComplete="off" />
           {said("title")}
         </label>
 
         <label className="field">
           <span>{t("field_price", { currency: club?.currency ?? "" })}</span>
-          <input value={draft.price} onChange={(e) => set({ price: e.target.value })} inputMode="decimal" aria-invalid={invalid("price")} aria-describedby={`${id}-price`} autoComplete="off" />
+          <input data-field="price" value={draft.price} onChange={(e) => set({ price: e.target.value })} inputMode="decimal" aria-invalid={invalid("price")} aria-describedby={`${id}-price`} autoComplete="off" />
           {said("price", t("form_price_hint", { currency: club?.currency ?? "" }))}
         </label>
 
         <div className="market-form-row">
           <label className="field">
             <span>{t("field_category")}</span>
-            <select value={draft.category} onChange={(e) => set({ category: e.target.value })} aria-invalid={invalid("category")} aria-describedby={`${id}-category`}>
+            <select data-field="category" value={draft.category} onChange={(e) => set({ category: e.target.value })} aria-invalid={invalid("category")} aria-describedby={`${id}-category`}>
               <option value="">{t("form_choose")}</option>
               {me.categories.map((c) => <option key={c} value={c}>{t(`category_${c}` as MarketKey)}</option>)}
             </select>
@@ -282,7 +317,7 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
           </label>
           <label className="field">
             <span>{t("field_condition")}</span>
-            <select value={draft.condition} onChange={(e) => set({ condition: e.target.value })} aria-invalid={invalid("condition")} aria-describedby={`${id}-condition`}>
+            <select data-field="condition" value={draft.condition} onChange={(e) => set({ condition: e.target.value })} aria-invalid={invalid("condition")} aria-describedby={`${id}-condition`}>
               <option value="">{t("form_choose")}</option>
               {me.conditions.map((c) => <option key={c} value={c}>{t(`condition_${c}` as MarketKey)}</option>)}
             </select>
@@ -307,9 +342,34 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
           </label>
         </div>
 
+        <fieldset className="stack-tight market-delivery-field" aria-describedby={`${id}-delivery`} aria-invalid={invalid("delivery")} data-field="delivery">
+          <legend>{t("field_delivery")}</legend>
+          <div className="market-delivery-options">
+            {ways.map((o) => (
+              <label key={o} className="check-row" data-delivery={o}>
+                <input
+                  type="checkbox"
+                  checked={delivery.includes(o)}
+                  onChange={(e) => {
+                    set({ delivery: toggleDelivery(delivery, o, e.target.checked) });
+                    if (problem && FIELD_OF[problem.code] === "delivery") setProblem(null);
+                  }}
+                />
+                <Icon name={DELIVERY_ICON[o]} size={20} />
+                <span className="check-row-text">
+                  <strong>{deliveryLabel(o, t)}</strong>
+                  <span className="muted small">{t(`delivery_${o}_hint` as "delivery_delivery_hint")}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {said("delivery", t("form_delivery_hint"))}
+          {taken.length > 0 && <p className="notice" role="status" data-testid="form-delivery-terms">{t("form_delivery_terms", { ways: deliveryWords(taken, t) })}</p>}
+        </fieldset>
+
         <label className="field">
           <span>{t("field_description")}</span>
-          <textarea rows={5} value={draft.description} onChange={(e) => set({ description: e.target.value })} aria-invalid={invalid("description")} aria-describedby={`${id}-description`} />
+          <textarea data-field="description" rows={5} value={draft.description} onChange={(e) => set({ description: e.target.value })} aria-invalid={invalid("description")} aria-describedby={`${id}-description`} />
           {said("description", textLength(draft.description) > me.limits.description - 200 ? t(textLength(draft.description) > me.limits.description ? "over" : "left", { n: Math.abs(me.limits.description - textLength(draft.description)) }) : null)}
         </label>
 

@@ -675,7 +675,7 @@ const profile: PartialMessages<ProfileKey> = {
   mem_quarterly: "季度",
   mem_friday: "星期五",
   mem_wednesday: "星期三",
-  mem_plan_line: "{plan} · 每{day}",
+  mem_plan_line: "{plan}\u00a0· 每{day}",
   mem_status_active: "有效",
   mem_status_ending: "即将结束",
   mem_status_upcoming: "即将开始",

@@ -1,7 +1,8 @@
 // A photo full screen, shared by the club shop (screens/shop/ShopSection.tsx)
 // and the club feed (screens/social/PostPhoto.tsx; the website's
 // PhotoViewer): swipe or ‹ › between photos, Escape or ✕ to close, pinch or
-// double-tap to zoom (and a zoom button, for those who can't pinch), swipe
+// double-tap to zoom (and a zoom button, for those who can't pinch), the
+// mouse wheel or + / − / 0 on a desktop, drag to move a zoomed photo, swipe
 // down to close. A native modal <dialog> (components/Dialog.tsx), so focus
 // stays in it and returns to the photo that opened it. Loaded when a photo is
 // opened (each screen lazy-loads it), not with the screen that shows the photo.
@@ -15,12 +16,16 @@ type View = { s: number; x: number; y: number };
 const FLAT: View = { s: 1, x: 0, y: 0 };
 const MAX = 5;
 const DOUBLE_TAP = 2.5;
+/** One press of + or − (and the least a wheel turn does). */
+const STEP = 1.5;
+/** What the keys and the zoom button ask of the photo in view. */
+type ZoomAsk = { n: number; kind: "toggle" | "in" | "out" | "reset" };
 /** Pulled this far down (px) and let go: closes. */
 const CLOSE_PULL = 110;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 /** One photo: pinch, double-tap, pan when zoomed, pull down to close when not. */
-function ZoomPane({ src, alt, missing, active, kick, onClose, onZoomed }: { src: string; alt: string; missing: string; active: boolean; kick: number; onClose: () => void; onZoomed: (zoomed: boolean) => void }) {
+function ZoomPane({ src, alt, missing, active, kick, onClose, onZoomed }: { src: string; alt: string; missing: string; active: boolean; kick: ZoomAsk; onClose: () => void; onZoomed: (zoomed: boolean) => void }) {
   const pane = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const [view, setView] = useState<View>(FLAT);
@@ -71,12 +76,37 @@ function ZoomPane({ src, alt, missing, active, kick, onClose, onZoomed }: { src:
   useEffect(() => {
     if (!active && shown.current.s !== 1) put(FLAT);
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The zoom button (and + / −): zoom about the centre.
-  const firstKick = useRef(kick);
+  /** Zoom to `s` keeping the point `at` (from the pane's centre) where it is. */
+  const zoomTo = (s: number, at: { x: number; y: number }) => {
+    const v = shown.current;
+    const next = clamp(s, 1, MAX);
+    put({ s: next, x: at.x - (at.x - v.x) * (next / v.s), y: at.y - (at.y - v.y) * (next / v.s) });
+  };
+  // The zoom button toggles; + and − go a step at a time, 0 back to fit: about the centre.
+  const firstKick = useRef(kick.n);
   useEffect(() => {
-    if (active && kick !== firstKick.current) toggle({ x: 0, y: 0 });
-    firstKick.current = kick;
-  }, [kick]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (active && kick.n !== firstKick.current) {
+      const s = shown.current.s;
+      if (kick.kind === "toggle") toggle({ x: 0, y: 0 });
+      else if (kick.kind === "reset") put(FLAT);
+      else zoomTo(kick.kind === "in" ? s * STEP : s / STEP, { x: 0, y: 0 });
+    }
+    firstKick.current = kick.n;
+  }, [kick.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The mouse wheel (and a trackpad's pinch, which arrives as a wheel with Ctrl) zooms about the pointer. A
+  // sideways swipe on a trackpad stays the strip's (the next photo). Not passive: the page must not scroll or zoom.
+  useEffect(() => {
+    const p = pane.current;
+    if (!p) return;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && shown.current.s <= 1) return;
+      e.preventDefault();
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      zoomTo(shown.current.s * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.002)), rel(e.clientX, e.clientY));
+    };
+    p.addEventListener("wheel", wheel, { passive: false });
+    return () => p.removeEventListener("wheel", wheel);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const down = (e: ReactPointerEvent) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -181,7 +211,8 @@ function ZoomPane({ src, alt, missing, active, kick, onClose, onZoomed }: { src:
 export function PhotoViewer({ images, start, alt, onClose, t }: { images: string[]; start: number; alt: (i: number) => string; onClose: () => void; t: (k: Key) => string }) {
   const [i, setI] = useState(start);
   const [zoomed, setZoomed] = useState(false);
-  const [kick, setKick] = useState(0);
+  const [kick, setKick] = useState<ZoomAsk>({ n: 0, kind: "toggle" });
+  const ask = (kind: ZoomAsk["kind"]) => setKick((k) => ({ n: k.n + 1, kind }));
   const strip = useRef<HTMLDivElement>(null);
   const many = images.length > 1;
   const go = (n: number) => {
@@ -197,10 +228,21 @@ export function PhotoViewer({ images, start, alt, onClose, t }: { images: string
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      // Tab goes round the viewer's own buttons, never out to the browser's bars and back.
+      if (e.key === "Tab") {
+        const box = strip.current?.closest("dialog");
+        const stops = [...(box?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? [])];
+        const at = stops.indexOf(document.activeElement as HTMLElement);
+        if (!stops.length) return;
+        if (!e.shiftKey && (at === stops.length - 1 || at < 0)) { e.preventDefault(); stops[0].focus(); }
+        else if (e.shiftKey && at <= 0) { e.preventDefault(); stops[stops.length - 1].focus(); }
+        return;
+      }
       if (many && e.key === "ArrowRight") { e.preventDefault(); go(i + 1); }
       else if (many && e.key === "ArrowLeft") { e.preventDefault(); go(i - 1); }
-      else if ((e.key === "+" || e.key === "=") && !zoomed) setKick((k) => k + 1);
-      else if ((e.key === "-" || e.key === "0") && zoomed) setKick((k) => k + 1);
+      else if (e.key === "+" || e.key === "=") ask("in");
+      else if (e.key === "-" && zoomed) ask("out");
+      else if (e.key === "0" && zoomed) ask("reset");
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -223,7 +265,7 @@ export function PhotoViewer({ images, start, alt, onClose, t }: { images: string
       <button type="button" className="icon-button viewer-close" onClick={onClose} aria-label={t("close")}>
         <Icon name="close" size={22} />
       </button>
-      <button type="button" className="icon-button viewer-zoom" onClick={() => setKick((k) => k + 1)} aria-label={t(zoomed ? "shop_zoom_out" : "shop_zoom_in")}>
+      <button type="button" className="icon-button viewer-zoom" onClick={() => ask("toggle")} aria-label={t(zoomed ? "shop_zoom_out" : "shop_zoom_in")}>
         <Icon name={zoomed ? "zoomOut" : "zoomIn"} size={22} />
       </button>
       {many && (
@@ -234,7 +276,7 @@ export function PhotoViewer({ images, start, alt, onClose, t }: { images: string
           <button type="button" className="icon-button viewer-nav viewer-next" onClick={() => go(i + 1)} aria-label={t("shop_next_photo")}>
             <Icon name="chevronRight" size={24} />
           </button>
-          <p className="viewer-count" aria-live="polite">{i + 1} / {images.length}</p>
+          <p className="viewer-count" aria-live="polite" data-testid="viewer-count">{i + 1} / {images.length}</p>
         </>
       )}
     </Dialog>

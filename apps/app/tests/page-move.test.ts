@@ -194,7 +194,10 @@ test("under the new navigation its own pages move, and its tabs don't", async ()
   assert.equal(move("BACK", "/community/clubs/three-wolves", "/community"), "back");
   assert.equal(move("BACK", "/settings", "/me"), "back");
   assert.equal(move("BACK", "/clubs/find", "/home"), "back");
-  assert.equal(move("BACK", "/market", "/home"), "back");
+  assert.equal(move("BACK", "/market/mine", "/market"), "back");
+  assert.equal(move("PUSH", "/home", "/market"), null, "the Marketplace is a tab of Community");
+  assert.equal(move("PUSH", "/me", "/me/stats"), "forward", "My stats opens from Me");
+  assert.equal(move("BACK", "/me/stats", "/me"), "back");
   assert.equal(move("PUSH", "/home", "/community"), null, "Community is a tab here, not a page");
   assert.equal(move("BACK", "/community", "/home"), null);
   assert.equal(move("REPLACE", "/c/three-wolves/play", "/c/three-wolves/shop"), null, "another section of the club");

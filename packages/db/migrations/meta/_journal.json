@@ -463,6 +463,13 @@
       "when": 1796484000000,
       "tag": "0068_rating_global_boards",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796487600000,
+      "tag": "0069_market_v2",
+      "breakpoints": true
     }
   ]
 }

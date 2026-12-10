@@ -27,9 +27,10 @@ export const COMMUNITY_TARGET_TYPES = ["tag", "club_cover"] as const;
  * What a report can be about. `listing`, `question` and `answer` are the
  * Marketplace's; an `answer` is named by its question's id, and its author
  * is the seller who wrote it (migration 0033). Then CLUB_TARGET_TYPES and
- * COMMUNITY_TARGET_TYPES.
+ * COMMUNITY_TARGET_TYPES. `trade_rating` is a rating one member gave another
+ * after a sale (migration 0069): about the member who wrote it.
  */
-export const TARGET_TYPES = ["profile", "post", "comment", "listing", "question", "answer", ...CLUB_TARGET_TYPES, ...COMMUNITY_TARGET_TYPES] as const;
+export const TARGET_TYPES = ["profile", "post", "comment", "listing", "question", "answer", ...CLUB_TARGET_TYPES, ...COMMUNITY_TARGET_TYPES, "trade_rating"] as const;
 export type TargetType = (typeof TARGET_TYPES)[number];
 
 export function isClubTargetType(value: unknown): value is ClubTargetType {

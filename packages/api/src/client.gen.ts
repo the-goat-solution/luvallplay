@@ -204,6 +204,10 @@ export type Api = {
     listing: (params: ParamsOf<"market.listing">, options?: Options) => Promise<ResponseOf<"market.listing">>;
     /** GET /market/me (signed in) */
     me: (options?: Options) => Promise<ResponseOf<"market.me">>;
+    /** GET /market/members/{publicId} (signed in) */
+    member: (params: ParamsOf<"market.member">, options?: Options) => Promise<ResponseOf<"market.member">>;
+    /** GET /market/members/{publicId}/ratings (signed in) */
+    memberRatings: (params: ParamsOf<"market.memberRatings">, query: QueryOf<"market.memberRatings">, options?: Options) => Promise<ResponseOf<"market.memberRatings">>;
     /** GET /market/mine (signed in) */
     mine: (options?: Options) => Promise<ResponseOf<"market.mine">>;
     /** PUT /market/notices/{id}/read (signed in) */
@@ -214,6 +218,8 @@ export type Api = {
     photoAdd: (params: ParamsOf<"market.photoAdd">, body: BodyOf<"market.photoAdd">, options?: Options) => Promise<ResponseOf<"market.photoAdd">>;
     /** POST /market/clubs/{clubId}/photos/upload (signed in) */
     photoUpload: (params: ParamsOf<"market.photoUpload">, body: BodyOf<"market.photoUpload">, options?: Options) => Promise<ResponseOf<"market.photoUpload">>;
+    /** GET /market/profile (signed in) */
+    profile: (options?: Options) => Promise<ResponseOf<"market.profile">>;
     /** GET /market/listings/{id}/questions (signed in) */
     questions: (params: ParamsOf<"market.questions">, options?: Options) => Promise<ResponseOf<"market.questions">>;
     /** POST /market/listings/{id}/release (signed in) */
@@ -224,6 +230,18 @@ export type Api = {
     renew: (params: ParamsOf<"market.renew">, options?: Options) => Promise<ResponseOf<"market.renew">>;
     /** POST /market/listings/{id}/sold (signed in) */
     sold: (params: ParamsOf<"market.sold">, options?: Options) => Promise<ResponseOf<"market.sold">>;
+    /** GET /market/trades/{id} (signed in) */
+    trade: (params: ParamsOf<"market.trade">, options?: Options) => Promise<ResponseOf<"market.trade">>;
+    /** POST /market/trades/{id}/confirm (signed in) */
+    tradeConfirm: (params: ParamsOf<"market.tradeConfirm">, options?: Options) => Promise<ResponseOf<"market.tradeConfirm">>;
+    /** POST /market/trades/{id}/dispute (signed in) */
+    tradeDispute: (params: ParamsOf<"market.tradeDispute">, options?: Options) => Promise<ResponseOf<"market.tradeDispute">>;
+    /** POST /market/trades/{id}/rating (signed in) */
+    tradeRate: (params: ParamsOf<"market.tradeRate">, body: BodyOf<"market.tradeRate">, options?: Options) => Promise<ResponseOf<"market.tradeRate">>;
+    /** PATCH /market/trades/{id}/rating (signed in) */
+    tradeRateEdit: (params: ParamsOf<"market.tradeRateEdit">, body: BodyOf<"market.tradeRateEdit">, options?: Options) => Promise<ResponseOf<"market.tradeRateEdit">>;
+    /** GET /market/trades (signed in) */
+    trades: (options?: Options) => Promise<ResponseOf<"market.trades">>;
     /** PATCH /market/listings/{id} (signed in) */
     update: (params: ParamsOf<"market.update">, body: BodyOf<"market.update">, options?: Options) => Promise<ResponseOf<"market.update">>;
     /** DELETE /market/commitments/{id} (signed in) */

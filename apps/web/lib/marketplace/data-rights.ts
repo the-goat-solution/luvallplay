@@ -42,6 +42,18 @@
 //   for Social). A child_safety report's evidence about a listing is its
 //   title and description, sealed, not its photos, so no listing photo is
 //   kept for it.
+// Trades and trade ratings (Marketplace v2, 0069; decided in
+// docs/design/marketplace-v2-backend/ratings-design.md):
+//   - ratings ABOUT them are deleted: they describe a person who asked to be
+//     forgotten, and a reputation nobody can look up any more.
+//   - ratings they WROTE keep their stars, with no name and no words
+//     (rater_id NULL, the comment deleted): the other person earned that
+//     reputation in a real sale, and taking it away would let anyone wipe a
+//     bad (or good) rating they gave by deleting their account. What is left
+//     is a number with nobody behind it ("a former member").
+//   - their trades no longer name them (seller_id or buyer_id NULL). One not
+//     yet complete is cancelled: nobody is left to confirm it or to rate. A
+//     trade nothing is left of (no rating) is deleted.
 // A CLUB's listing they created (as an owner or admin, in Admin) is the
 // club's, not theirs: it stays, and moves to the club's first owner
 // (earliest granted, then lowest id; an admin when no other owner is left;
@@ -89,7 +101,7 @@
 // handover; not built (Social's Task 6 release check (1)).
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import { listingAfterCommitEvent, type ListingStatus } from "@luvallplay/core/marketplace";
+import { TRADE_LIMITS, listingAfterCommitEvent, type ListingStatus } from "@luvallplay/core/marketplace";
 import { sendFilesLeftAlert, type FilesLeftAlert } from "../moderation/alerts.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
 import { removePhotoFiles, type DeleteOptions } from "../social/photos.ts";
@@ -119,6 +131,12 @@ export type MarketForgotten = {
   notices: number;
   /** Listing photos removed (rows, in every club; their files after the COMMIT). */
   photos: number;
+  /** Trade ratings about them: deleted. */
+  ratingsRemoved: number;
+  /** Trade ratings they wrote: the stars stay, with no name and no words. */
+  ratingsAnonymised: number;
+  /** Trades that named them: no longer do (deleted when nothing was left of them). */
+  trades: number;
   /** Club listings they created, handed to the club's first owner. */
   clubListingsMoved: number;
   /** Club listings of another club that this connection can't hand over (TENANT_SCOPE=enforce), while that club has someone to run them: left as they are. */
@@ -229,6 +247,29 @@ async function forgetOnce(db: RightsDb, playerId: number): Promise<{ forgotten: 
       if (next !== null && next !== l.status) await client.query(`UPDATE market_listings SET status = $2, updated_at = now() WHERE id = $1`, [Number(l.id), next]);
     }
 
+    // Their trades, locked in id order (a rating or a confirm sent at this moment waits, or loses a deadlock and is tried again).
+    const trades = ids((await client.query(`SELECT id FROM market_trades WHERE seller_id = $1 OR buyer_id = $1 ORDER BY id FOR UPDATE`, [playerId])).rows);
+    const ratingsRemoved = (await client.query(`DELETE FROM market_trade_ratings WHERE ratee_id = $1 RETURNING id`, [playerId])).rows.length;
+    const ratingsAnonymised = (
+      await client.query(`UPDATE market_trade_ratings SET rater_id = NULL, comment = NULL, updated_at = now() WHERE rater_id = $1 RETURNING id`, [playerId])
+    ).rows.length;
+    if (trades.length > 0) {
+      // Complete by itself already (its confirm-by date passed): written down as that; anything else unfinished is cancelled.
+      await client.query(
+        `UPDATE market_trades SET status = 'completed', completed_at = confirm_by, completed_by = 'auto',
+                rating_closes_at = confirm_by + make_interval(days => ${TRADE_LIMITS.ratingDays}), updated_at = now()
+         WHERE id = ANY($1::bigint[]) AND status = 'awaiting_buyer' AND confirm_by <= now()`,
+        [trades],
+      );
+      await client.query(`UPDATE market_trades SET status = 'cancelled', updated_at = now() WHERE id = ANY($1::bigint[]) AND status IN ('awaiting_buyer', 'disputed')`, [trades]);
+      await client.query(
+        `UPDATE market_trades SET seller_id = CASE WHEN seller_id = $2 THEN NULL ELSE seller_id END, buyer_id = CASE WHEN buyer_id = $2 THEN NULL ELSE buyer_id END, updated_at = now()
+         WHERE id = ANY($1::bigint[])`,
+        [trades, playerId],
+      );
+      await client.query(`DELETE FROM market_trades t WHERE t.id = ANY($1::bigint[]) AND NOT EXISTS (SELECT 1 FROM market_trade_ratings r WHERE r.trade_id = t.id)`, [trades]);
+    }
+
     // The photos of the listings that go, rows in every club (0034); their files after the COMMIT.
     const files =
       own.length === 0
@@ -244,7 +285,7 @@ async function forgetOnce(db: RightsDb, playerId: number): Promise<{ forgotten: 
     await client.query(`DELETE FROM market_members WHERE player_id = $1`, [playerId]);
     const committed = await client.query("COMMIT");
     if (committed?.command !== "COMMIT") throw new Error("forgetMarket: nothing was deleted. The transaction didn't commit.");
-    return { forgotten: { listings, questions, commitments, notices, photos, clubListingsMoved, clubListingsLeft }, files };
+    return { forgotten: { listings, questions, commitments, notices, photos, ratingsRemoved, ratingsAnonymised, trades: trades.length, clubListingsMoved, clubListingsLeft }, files };
   } catch (e) {
     await client.query("ROLLBACK").catch((rollbackError: unknown) => {
       broken = rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));
@@ -275,6 +316,8 @@ export type MarketExport = {
     city: string | null;
     renewals: number;
     termsVersion: number;
+    /** How the item gets to its buyer: delivery, pickup, meetup. */
+    deliveryOptions: string[];
     hiddenByModerator: boolean;
     removedByModerator: boolean;
     photoUrls: string[];
@@ -295,6 +338,26 @@ export type MarketExport = {
    */
   contacts: { listingId: number; direction: "you_were_given" | "yours_was_given"; other: MarketPerson; createdAt: string }[];
   notices: { kind: string; listingId: number; createdAt: string; readAt: string | null }[];
+  /** Their sales and purchases that became a trade, by listing id; the other person by marketplace id. */
+  trades: {
+    id: number;
+    listingId: number | null;
+    role: "seller" | "buyer";
+    other: MarketPerson;
+    status: string;
+    soldAt: string;
+    confirmBy: string;
+    completedAt: string | null;
+    completedBy: string | null;
+    disputedAt: string | null;
+  }[];
+  /** The ratings they gave, words included. */
+  ratingsGiven: { id: number; tradeId: number; stars: number; comment: string | null; state: string; publishedAt: string | null; editedAt: string | null; createdAt: string }[];
+  /**
+   * The ratings they got, once published (before that the other person's rating isn't shown to them either):
+   * the stars and the words, never who wrote them beyond the trade's id.
+   */
+  ratingsReceived: { id: number; tradeId: number; as: "seller" | "buyer"; stars: number; comment: string | null; publishedAt: string }[];
   /**
    * People they blocked by a Marketplace id, by that id (and the name while
    * in sight). Blocks made by a Social id are in Social's part, by the
@@ -345,6 +408,20 @@ export async function exportMarket(db: Db, playerId: number): Promise<MarketExpo
      ORDER BY r.created_at, r.id`,
   );
   const notices = await q(`SELECT kind, listing_id, created_at, read_at FROM market_notices WHERE player_id = $1 ORDER BY created_at, id`);
+  const trades = await q(
+    `SELECT t.id, t.listing_id, t.seller_id, t.status, t.sold_at, t.confirm_by, t.completed_at, t.completed_by, t.disputed_at, mm.public_id,
+            CASE WHEN o.deleted_at IS NULL AND ${notSuspendedSql("o.id", "market")} THEN mm.display_name END AS display_name
+     FROM market_trades t
+     LEFT JOIN players o ON o.id = CASE WHEN t.seller_id = $1 THEN t.buyer_id ELSE t.seller_id END
+     LEFT JOIN market_members mm ON mm.player_id = o.id
+     WHERE t.seller_id = $1 OR t.buyer_id = $1 ORDER BY t.sold_at, t.id`,
+  );
+  const ratingsGiven = await q(`SELECT id, trade_id, stars, comment, state, published_at, edited_at, created_at FROM market_trade_ratings WHERE rater_id = $1 ORDER BY created_at, id`);
+  // A hidden or removed rating counts nowhere and is shown to nobody but its writer: not theirs to be handed.
+  const ratingsReceived = await q(
+    `SELECT id, trade_id, rater_role, stars, comment, published_at FROM market_trade_ratings
+     WHERE ratee_id = $1 AND state = 'visible' AND published_at IS NOT NULL ORDER BY published_at, id`,
+  );
   const blocked = await q(
     `SELECT mm.public_id, b.created_at,
             CASE WHEN o.deleted_at IS NULL AND ${notSuspendedSql("o.id", "market")} THEN mm.display_name END AS display_name
@@ -372,6 +449,7 @@ export async function exportMarket(db: Db, playerId: number): Promise<MarketExpo
       city: typeof r.city === "string" ? r.city : null,
       renewals: Number(r.renewals),
       termsVersion: Number(r.terms_version),
+      deliveryOptions: (Array.isArray(r.delivery_options) ? r.delivery_options : []).map(String),
       hiddenByModerator: r.hidden_at !== null,
       removedByModerator: r.removed_by_moderation === true,
       photoUrls: (Array.isArray(r.photo_urls) ? r.photo_urls : []).map(String),
@@ -400,6 +478,36 @@ export async function exportMarket(db: Db, playerId: number): Promise<MarketExpo
       createdAt: iso(r.created_at),
     })),
     notices: notices.map((r) => ({ kind: String(r.kind), listingId: Number(r.listing_id), createdAt: iso(r.created_at), readAt: isoOrNull(r.read_at) })),
+    trades: trades.map((r) => ({
+      id: Number(r.id),
+      listingId: r.listing_id === null || r.listing_id === undefined ? null : Number(r.listing_id),
+      role: Number(r.seller_id) === playerId ? ("seller" as const) : ("buyer" as const),
+      other: { publicId: typeof r.public_id === "string" ? r.public_id : null, displayName: typeof r.display_name === "string" ? r.display_name : null },
+      status: String(r.status),
+      soldAt: iso(r.sold_at),
+      confirmBy: iso(r.confirm_by),
+      completedAt: isoOrNull(r.completed_at),
+      completedBy: typeof r.completed_by === "string" ? r.completed_by : null,
+      disputedAt: isoOrNull(r.disputed_at),
+    })),
+    ratingsGiven: ratingsGiven.map((r) => ({
+      id: Number(r.id),
+      tradeId: Number(r.trade_id),
+      stars: Number(r.stars),
+      comment: typeof r.comment === "string" ? r.comment : null,
+      state: String(r.state),
+      publishedAt: isoOrNull(r.published_at),
+      editedAt: isoOrNull(r.edited_at),
+      createdAt: iso(r.created_at),
+    })),
+    ratingsReceived: ratingsReceived.map((r) => ({
+      id: Number(r.id),
+      tradeId: Number(r.trade_id),
+      as: r.rater_role === "buyer" ? ("seller" as const) : ("buyer" as const),
+      stars: Number(r.stars),
+      comment: typeof r.comment === "string" ? r.comment : null,
+      publishedAt: iso(r.published_at),
+    })),
     blocked: blocked.map((r) => ({ publicId: String(r.public_id), displayName: typeof r.display_name === "string" ? r.display_name : null, createdAt: iso(r.created_at) })),
   };
 }

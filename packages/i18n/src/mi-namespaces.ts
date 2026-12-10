@@ -9,6 +9,7 @@
 // as English (a test checks it). Do not translate brand names (Luvallplay, Wolf Vision, Wolf Points).
 import type { PartialMessages } from "./format.ts";
 import type { CompeteKey } from "./compete.ts";
+import type { HubKey } from "./hub.ts";
 import type { OpenMatchesKey } from "./open-matches.ts";
 import type { RatingsKey } from "./ratings.ts";
 import type { RotationKey } from "./rotation.ts";
@@ -108,5 +109,12 @@ const signinPhone: PartialMessages<SigninPhoneKey> = {
   signin_phone: "Nama waea pūkoro",
 };
 
+// The app restructure's words (./hub.ts): only the ones we are sure of; the rest read in English.
+const hub: PartialMessages<HubKey> = {
+  tabs_label: "Hapori",
+  tab_market: "Mākete",
+  me_tabs_label: "Ahau",
+};
+
 /** Keyed by the name the screen asks for (apps/app/src/lib/ns-words.ts). */
-export const miNs = { compete, ratings, openMatches, rotation, signinPhone };
+export const miNs = { compete, ratings, openMatches, rotation, signinPhone, hub };

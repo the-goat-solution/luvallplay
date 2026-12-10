@@ -96,6 +96,7 @@ export const en = {
   nav_arena: "Arena",
   nav_vision: "{visionName}",
   nav_player: "Player",
+  nav_stats: "My stats",
   nav_leaderboard: "Leaderboard",
   nav_settings: "Settings",
 
@@ -137,7 +138,7 @@ export const en = {
   me_retry_load: "We couldn't load this. Pull down or try again.",
 
   mem_title: "Membership",
-  mem_plan_line: "{plan} · {day}",
+  mem_plan_line: "{plan}\u00a0· {day}",
   mem_monthly: "Monthly",
   mem_quarterly: "Quarterly",
   mem_status_active: "Active",

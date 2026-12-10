@@ -2,7 +2,9 @@
 // accepted, an answer, a change that took a request back), then the person's
 // own listings, newest first, each with where it stands and what to do:
 // accept or turn down a buyer, contact the accepted one or let them go,
-// renew, mark sold, remove. Reached from Browse and My profile.
+// renew, mark sold, remove; a sold one says where its sale stands (the buyer to confirm, a rating to give).
+// Above them the person's own ratings as a seller and as a buyer; below, what they bought from members.
+// Reached from Browse and My profile.
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Dialog } from "../../components/Dialog.tsx";
@@ -12,6 +14,8 @@ import { Bones } from "../../components/Skeleton.tsx";
 import { dayLabel } from "../../lib/format.ts";
 import { MARKET_LIMITS } from "@luvallplay/core/marketplace";
 import { codeOf, useMarketActions, useMine, useNotices } from "./data.ts";
+import { useMarketDialogs } from "./Dialogs.tsx";
+import { Bought, MyRatings, TradeNote } from "./Trades.tsx";
 import { PageSkeleton } from "../../components/Skeleton.tsx";
 import { MarketGate } from "./Gate.tsx";
 import { safePhoto } from "./ListingCard.tsx";
@@ -37,6 +41,7 @@ function Mine() {
   const [ask, setAsk] = useState<Ask | null>(null);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const say = (ok: boolean, text: string) => setSaid({ ok, text });
+  const { dialogs, element } = useMarketDialogs();
 
   return (
     <section className="screen stack market" data-screen="nav_market" data-state={mine.data ? "ready" : mine.isError ? "error" : "loading"}>
@@ -54,7 +59,9 @@ function Mine() {
       <div aria-live="polite" className="toast-area">
         {said && <p className={said.ok ? "notice" : "notice notice-error"} role={said.ok ? "status" : "alert"}>{said.text}</p>}
       </div>
+      {element}
       <Notices notices={notices.data ?? []} t={t} />
+      <MyRatings dialogs={dialogs} />
       {mine.isError && !mine.data ? (
         <LoadError onRetry={() => void mine.refetch()} />
       ) : !mine.data ? (
@@ -76,6 +83,7 @@ function Mine() {
           ))}
         </ul>
       )}
+      <Bought />
       <p className="small">
         <Link to="/market/$id" params={{ id: "rules" }} data-testid="market-rules-link">{t("rules_link")}</Link>
       </p>
@@ -139,6 +147,7 @@ function MineCard({ listing: l, t, locale, ask, say }: { listing: MineListing; t
       {own?.hidden && <p className="notice notice-error">{t("hidden")}</p>}
       {own?.photoCheck === "waiting" && <p className="notice">{t("photo_waiting")}</p>}
       {own?.photoCheck === "refused" && <p className="notice notice-error">{t("photo_refused")}</p>}
+      {l.trade && <TradeNote trade={l.trade} listingId={l.id} t={t} />}
       {l.unanswered > 0 && (
         <Link to="/market/$id" params={{ id: String(l.id) }} className="small">{t("mine_unanswered", { n: l.unanswered })}</Link>
       )}
@@ -202,7 +211,11 @@ function MineCard({ listing: l, t, locale, ask, say }: { listing: MineListing; t
           <button type="button" className="button button-small" disabled={actions.renew.isPending} onClick={() => actions.renew.mutate(l.id, done(t("done_renew")))}>{t("act_renew")}</button>
         )}
         {live && !own?.hidden && (
-          <button type="button" className="button button-small" onClick={() => ask({ text: t("act_sold_confirm"), confirm: t("act_sold"), run: () => actions.sold.mutate(l.id, done(t("done_sold"))) })}>{t("act_sold")}</button>
+          <button type="button" className="button button-small" onClick={() => {
+            // Sold to the buyer they accepted: the buyer is asked to confirm, then the two rate each other. Sold with nobody accepted: no rating.
+            const buyer = l.commitments.find((c) => c.state === "confirmed")?.buyer.displayName;
+            ask({ text: buyer ? t("act_sold_confirm_buyer", { name: buyer }) : t("act_sold_confirm_nobody"), confirm: t("act_sold"), run: () => actions.sold.mutate(l.id, done(t(buyer ? "done_sold_buyer" : "done_sold"))) });
+          }}>{t("act_sold")}</button>
         )}
         {status !== "removed" && (
           <button type="button" className="button button-quiet button-small" onClick={() => ask({ text: t("act_remove_confirm"), confirm: t("act_remove"), danger: true, run: () => actions.remove.mutate(l.id, done(t("done_remove"))) })}>{t("act_remove")}</button>

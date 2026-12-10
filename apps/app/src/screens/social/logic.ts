@@ -292,3 +292,18 @@ export function applyPick(text: string, caret: number, mention: Mention, name: s
   const insert = `@${name} `;
   return { text: text.slice(0, mention.start) + insert + text.slice(caret), caret: mention.start + insert.length };
 }
+
+/** Whether a post involves the person: they wrote it, or tagged them in it. */
+export function involvesMe(post: Pick<Post, "author" | "tags">, publicId: string): boolean {
+  return post.author.publicId === publicId || (post.tags ?? []).some((g) => g.publicId === publicId);
+}
+
+/**
+ * Home's Community highlights: the newest posts that involve the person (their own, and those that tag them), from
+ * the lists given (the feed, their own posts), each post once, the newest first.
+ */
+export function highlightPosts<P extends Pick<Post, "id" | "author" | "tags" | "createdAt">>(lists: readonly (readonly P[])[], publicId: string, limit = 5): P[] {
+  const seen = new Map<number, P>();
+  for (const list of lists) for (const p of list) if (involvesMe(p, publicId) && !seen.has(p.id)) seen.set(p.id, p);
+  return [...seen.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, Math.max(0, limit));
+}

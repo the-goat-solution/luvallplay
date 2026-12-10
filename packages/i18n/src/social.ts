@@ -29,7 +29,7 @@ const en = {
 
   // The Home card.
   preview_title: "Community",
-  preview_open: "Open Community",
+  preview_open: "More",
   preview_none: "No games shared in your club yet",
   preview_none_hint: "Confirmed Arena games show up here.",
   preview_write: "Write the first post",
@@ -353,7 +353,7 @@ const vi: Messages<keyof typeof en> = {
   feed_empty_button: "Viết bài đầu tiên",
 
   preview_title: "Cộng đồng",
-  preview_open: "Mở Cộng đồng",
+  preview_open: "Thêm",
   preview_none: "Câu lạc bộ của bạn chưa chia sẻ trận nào",
   preview_none_hint: "Các trận Arena đã xác nhận sẽ hiện ở đây.",
   preview_write: "Viết bài đầu tiên",

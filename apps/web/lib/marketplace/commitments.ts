@@ -161,6 +161,15 @@ async function apply(tx: Db, { listing, commitment: c }: Locked, event: CommitEv
   const next = { confirm: "confirmed", decline: "declined", withdraw: "withdrawn", release: "released" }[event];
   await tx.query(`UPDATE market_commitments SET state = $2, updated_at = now() WHERE id = $1`, [c.id, next]);
   if (status !== listing.status) await tx.query(`UPDATE market_listings SET status = $2, updated_at = now() WHERE id = $1`, [listing.id, status]);
+  // A confirmed buyer let go, or gone, after the item was marked sold: the sale's trade ends with them, unless it is
+  // complete already (trades.ts). Then nobody is asked to confirm or rate anything.
+  if (from === "confirmed" && (event === "withdraw" || event === "release")) {
+    await tx.query(
+      `UPDATE market_trades SET status = 'cancelled', updated_at = now()
+       WHERE listing_id = $1 AND buyer_id = $2 AND (status = 'disputed' OR (status = 'awaiting_buyer' AND confirm_by > now()))`,
+      [listing.id, c.buyer_id],
+    );
+  }
   return true;
 }
 

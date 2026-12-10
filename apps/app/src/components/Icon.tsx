@@ -78,6 +78,8 @@ const ICONS = {
   // A box with an arrow out of it (the system's share).
   share: ["M12 3.5v11", "m7.5 8 4.5-4.5L16.5 8", "M8 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H16"],
   download: ["M12 4v11", "m7 10 5 5 5-5", "M5 20h14"],
+  // A delivery van (a Marketplace listing the seller sends or brings).
+  truck: ["M2.5 6.5h11v10h-11Z", "M13.5 10h4l3 3v3.5h-7", "c 7 17.5 1.75", "c 17 17.5 1.75"],
   bolt: ["M13 3 5 13.5h6L10 21l8-10.5h-6Z"],
   // Three dots in a row (a menu of more actions).
   more: ["c 5.5 12 1", "c 12 12 1", "c 18.5 12 1"],

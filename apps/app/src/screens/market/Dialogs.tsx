@@ -6,11 +6,11 @@ import { useRef, useState, type ReactNode } from "react";
 import { Dialog } from "../../components/Dialog.tsx";
 import { ReportSheet } from "../../components/ReportSheet.tsx";
 import { codeOf, useMarketActions } from "./data.ts";
-import { errorKey, MARKET_REPORT_REASONS } from "./logic.ts";
+import { errorKey, MARKET_REPORT_REASONS, RATING_REPORT_REASONS } from "./logic.ts";
 import { useMarketT } from "./words.ts";
 
 type Who = { publicId: string; displayName: string };
-type ReportAsk = { type: "listing" | "question" | "answer"; id: number; title: string; author: Who | null };
+type ReportAsk = { type: "listing" | "question" | "answer" | "trade_rating"; id: number; title: string; author: Who | null };
 
 export type MarketDialogs = {
   report: (ask: ReportAsk) => void;
@@ -52,7 +52,7 @@ export function useMarketDialogs(opts: { onBlocked?: (who: Who, seller: boolean)
       {report && (
         <ReportSheet
           title={report.title}
-          reasons={MARKET_REPORT_REASONS}
+          reasons={report.type === "trade_rating" ? RATING_REPORT_REASONS : MARKET_REPORT_REASONS}
           onClose={() => setReport(null)}
           send={(reason, details) => actions.report.mutateAsync({ targetType: report.type, targetId: report.id, reason, details })}
           block={report.author ? { name: report.author.displayName, run: () => setBlock({ who: report.author as Who, seller: report.type !== "question" }) } : undefined}

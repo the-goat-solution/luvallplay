@@ -4,15 +4,18 @@
 // and Home's card follows it). Empty, it says what is true (nothing shared
 // yet; confirmed Arena games show up here) and offers the one thing that
 // helps: writing the first post. Pull down (or Refresh) for new posts; older
-// ones load as the end comes into view. Reached from Home's card.
-// With the new navigation (lib/nav-flag.ts) it is a tab: Refresh is an icon
-// beside the title, and writing starts from "Share something" (ShareBlock.tsx).
+// ones load as the end comes into view. It is Community's Posts tab
+// (screens/community/Hub.tsx: the title, the person's picture, the tabs);
+// Refresh is an icon beside the filter. With the new navigation
+// (lib/nav-flag.ts) writing starts from "Share something" (ShareBlock.tsx).
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, Navigate, useLocation } from "@tanstack/react-router";
+import { useAnyClubWith } from "../../hooks.tsx";
+import { HubHead, HubPanel } from "../community/Hub.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Composer } from "./Composer.tsx";
-import { useFeed, useFeedScope, useNow } from "./data.ts";
+import { useFeed, useFeedScope, useNow, useSocialMe } from "./data.ts";
 import { useSocialDialogs } from "./Dialogs.tsx";
 import { Bones, PageSkeleton } from "../../components/Skeleton.tsx";
 import { SocialGate } from "./Gate.tsx";
@@ -24,6 +27,10 @@ import { useSocialT } from "./words.ts";
 
 
 export default function FeedScreen() {
+  // Community without Social but with the Marketplace (a club has only that): its other tab is the page.
+  const social = useSocialMe();
+  const market = useAnyClubWith("marketplace");
+  if (social.state === "off" && market) return <Navigate to="/market" replace />;
   return (
     <SocialGate need="joined" skeleton={<PageSkeleton />}>
       {(me) => <Feed me={me} />}
@@ -115,32 +122,17 @@ function Feed({ me }: { me: SocialMe }) {
   const refreshing = feed.isRefetching && !feed.isFetchingNextPage;
   return (
     <section className="screen stack social" data-screen="nav_community" data-state={feed.data ? "ready" : feed.isError ? "error" : "loading"}>
-      {v2 ? (
-        <div className="social-title">
-          <h1 tabIndex={-1}>{t("title")}</h1>
-          <button type="button" className="icon-button social-refresh" aria-label={t("refresh")} title={t("refresh")} aria-busy={refreshing || undefined} disabled={feed.isFetching} onClick={() => void feed.refetch()}>
-            <Icon name="refresh" size={22} />
-          </button>
-        </div>
-      ) : (
-        <div className="card-head social-head">
-          <h1 tabIndex={-1}>{t("title")}</h1>
-          <div className="actions">
-            {me.profile && (
-              <Link to="/community/people/$id" params={{ id: me.profile.publicId }} className="button button-small">
-                {t("my_profile")}
-              </Link>
-            )}
-            <button type="button" className="button button-quiet button-small" disabled={feed.isFetching} onClick={() => void feed.refetch()}>
-              {t("refresh")}
-            </button>
-          </div>
-        </div>
-      )}
+      <HubHead tab="posts" />
+      <HubPanel tab="posts">
       <p className="muted small social-pull" role="status">{refreshing ? t("refreshing") : ""}</p>
       {element}
-      {v2 ? <ShareBlock me={me} inputRef={write} open={writing} onOpen={setWriting} /> : <Composer me={me} inputRef={write} />}
-      <ScopeFilter me={me} />
+      {v2 ? <ShareBlock me={me} inputRef={write} open={writing} onOpen={setWriting} picture={false} /> : <Composer me={me} inputRef={write} />}
+      <div className="social-bar">
+        <ScopeFilter me={me} />
+        <button type="button" className="icon-button social-refresh" aria-label={t("refresh")} title={t("refresh")} aria-busy={refreshing || undefined} disabled={feed.isFetching} onClick={() => void feed.refetch()}>
+          <Icon name="refresh" size={22} />
+        </button>
+      </div>
       {!feed.data ? (
         feed.isError ? (
           <LoadError onRetry={() => void feed.refetch()} />
@@ -168,6 +160,7 @@ function Feed({ me }: { me: SocialMe }) {
       <p className="small">
         <Link to="/community/rules">{t("rules_link")}</Link>
       </p>
+      </HubPanel>
     </section>
   );
 }

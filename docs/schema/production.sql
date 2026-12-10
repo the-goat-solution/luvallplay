@@ -726,7 +726,7 @@ CREATE TABLE content_reports (
   CONSTRAINT content_reports_serious_is_platform_check CHECK (((severity <> 'serious'::text) OR (queue = 'platform'::text))),
   CONSTRAINT content_reports_severity_check CHECK ((severity = ANY (ARRAY['normal'::text, 'serious'::text]))),
   CONSTRAINT content_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'actioned'::text, 'dismissed'::text]))),
-  CONSTRAINT content_reports_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text]))),
+  CONSTRAINT content_reports_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text, 'trade_rating'::text]))),
   CONSTRAINT content_reports_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
   CONSTRAINT content_reports_reporter_id_fkey FOREIGN KEY (reporter_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT content_reports_created_at_not_null NOT NULL created_at,
@@ -1442,7 +1442,7 @@ CREATE TABLE market_listing_photos (
   listing_id bigint NOT NULL,
   position smallint NOT NULL,
   photo_id integer NOT NULL,
-  CONSTRAINT market_listing_photos_position_check CHECK ((("position" >= 1) AND ("position" <= 6))),
+  CONSTRAINT market_listing_photos_position_check CHECK ((("position" >= 1) AND ("position" <= 10))),
   CONSTRAINT market_listing_photos_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES market_listings(id) ON DELETE CASCADE,
   CONSTRAINT market_listing_photos_photo_id_fkey FOREIGN KEY (photo_id) REFERENCES player_photos(id) ON DELETE RESTRICT,
   CONSTRAINT market_listing_photos_listing_id_not_null NOT NULL listing_id,
@@ -1475,10 +1475,12 @@ CREATE TABLE market_listings (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
   terms_changed_at timestamp with time zone,
+  delivery_options text[] DEFAULT ARRAY['pickup'::text, 'meetup'::text] NOT NULL,
   CONSTRAINT market_listings_category_check CHECK ((category = ANY (ARRAY['racquets'::text, 'shoes'::text, 'clothing'::text, 'bags'::text, 'balls_shuttles'::text, 'strings_grips'::text, 'training'::text, 'other'::text]))),
   CONSTRAINT market_listings_city_check CHECK ((((char_length(city) >= 2) AND (char_length(city) <= 40)) AND (city !~ '[0-9]'::text))),
   CONSTRAINT market_listings_condition_check CHECK ((condition = ANY (ARRAY['new'::text, 'like_new'::text, 'good'::text, 'fair'::text]))),
   CONSTRAINT market_listings_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+  CONSTRAINT market_listings_delivery_options_check CHECK ((((cardinality(delivery_options) >= 1) AND (cardinality(delivery_options) <= 3)) AND (delivery_options <@ ARRAY['delivery'::text, 'pickup'::text, 'meetup'::text]) AND (((((((delivery_options = ARRAY['delivery'::text]) OR (delivery_options = ARRAY['pickup'::text])) OR (delivery_options = ARRAY['meetup'::text])) OR (delivery_options = ARRAY['delivery'::text, 'pickup'::text])) OR (delivery_options = ARRAY['delivery'::text, 'meetup'::text])) OR (delivery_options = ARRAY['pickup'::text, 'meetup'::text])) OR (delivery_options = ARRAY['delivery'::text, 'pickup'::text, 'meetup'::text])))),
   CONSTRAINT market_listings_description_check CHECK ((char_length(description) <= 2000)),
   CONSTRAINT market_listings_price_minor_check CHECK (((price_minor >= 0) AND (price_minor <= 10000000))),
   CONSTRAINT market_listings_removed_by_moderation_check CHECK (((NOT removed_by_moderation) OR (status = 'removed'::text))),
@@ -1497,6 +1499,7 @@ CREATE TABLE market_listings (
   CONSTRAINT market_listings_condition_not_null NOT NULL condition,
   CONSTRAINT market_listings_created_at_not_null NOT NULL created_at,
   CONSTRAINT market_listings_currency_not_null NOT NULL currency,
+  CONSTRAINT market_listings_delivery_options_not_null NOT NULL delivery_options,
   CONSTRAINT market_listings_description_not_null NOT NULL description,
   CONSTRAINT market_listings_expires_at_not_null NOT NULL expires_at,
   CONSTRAINT market_listings_id_not_null NOT NULL id,
@@ -1587,6 +1590,86 @@ CREATE TABLE market_questions (
 );
 CREATE INDEX market_questions_asker_idx ON public.market_questions USING btree (asker_id, created_at);
 CREATE INDEX market_questions_listing_idx ON public.market_questions USING btree (listing_id, created_at, id);
+
+CREATE TABLE market_trade_ratings (
+  id bigint DEFAULT nextval('market_trade_ratings_id_seq'::regclass) NOT NULL,
+  trade_id bigint NOT NULL,
+  rater_role text NOT NULL,
+  rater_id integer,
+  ratee_id integer NOT NULL,
+  stars smallint NOT NULL,
+  comment text,
+  state text DEFAULT 'visible'::text NOT NULL,
+  published_at timestamp with time zone,
+  told_at timestamp with time zone,
+  edited_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT market_trade_ratings_comment_check CHECK (((char_length(comment) >= 1) AND (char_length(comment) <= 300))),
+  CONSTRAINT market_trade_ratings_rater_role_check CHECK ((rater_role = ANY (ARRAY['seller'::text, 'buyer'::text]))),
+  CONSTRAINT market_trade_ratings_self_check CHECK (((rater_id IS NULL) OR (rater_id <> ratee_id))),
+  CONSTRAINT market_trade_ratings_stars_check CHECK (((stars >= 1) AND (stars <= 5))),
+  CONSTRAINT market_trade_ratings_state_check CHECK ((state = ANY (ARRAY['visible'::text, 'hidden'::text, 'removed'::text]))),
+  CONSTRAINT market_trade_ratings_ratee_id_fkey FOREIGN KEY (ratee_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT market_trade_ratings_rater_id_fkey FOREIGN KEY (rater_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT market_trade_ratings_trade_id_fkey FOREIGN KEY (trade_id) REFERENCES market_trades(id) ON DELETE CASCADE,
+  CONSTRAINT market_trade_ratings_created_at_not_null NOT NULL created_at,
+  CONSTRAINT market_trade_ratings_id_not_null NOT NULL id,
+  CONSTRAINT market_trade_ratings_ratee_id_not_null NOT NULL ratee_id,
+  CONSTRAINT market_trade_ratings_rater_role_not_null NOT NULL rater_role,
+  CONSTRAINT market_trade_ratings_stars_not_null NOT NULL stars,
+  CONSTRAINT market_trade_ratings_state_not_null NOT NULL state,
+  CONSTRAINT market_trade_ratings_trade_id_not_null NOT NULL trade_id,
+  CONSTRAINT market_trade_ratings_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT market_trade_ratings_pkey PRIMARY KEY (id),
+  CONSTRAINT market_trade_ratings_trade_role_key UNIQUE (trade_id, rater_role)
+);
+CREATE INDEX market_trade_ratings_about_idx ON public.market_trade_ratings USING btree (ratee_id);
+CREATE INDEX market_trade_ratings_ratee_idx ON public.market_trade_ratings USING btree (ratee_id, rater_role, published_at DESC, id DESC) WHERE ((state = 'visible'::text) AND (published_at IS NOT NULL));
+CREATE INDEX market_trade_ratings_rater_idx ON public.market_trade_ratings USING btree (rater_id);
+CREATE INDEX market_trade_ratings_unpublished_idx ON public.market_trade_ratings USING btree (trade_id) WHERE (published_at IS NULL);
+
+CREATE TABLE market_trades (
+  id bigint DEFAULT nextval('market_trades_id_seq'::regclass) NOT NULL,
+  listing_id bigint,
+  seller_id integer,
+  buyer_id integer,
+  club_id integer NOT NULL,
+  status text DEFAULT 'awaiting_buyer'::text NOT NULL,
+  sold_at timestamp with time zone DEFAULT now() NOT NULL,
+  confirm_by timestamp with time zone NOT NULL,
+  completed_at timestamp with time zone,
+  completed_by text,
+  rating_closes_at timestamp with time zone,
+  disputed_at timestamp with time zone,
+  confirm_asked_at timestamp with time zone,
+  rate_asked_at timestamp with time zone,
+  dispute_told_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT market_trades_completed_by_check CHECK ((completed_by = ANY (ARRAY['buyer'::text, 'auto'::text]))),
+  CONSTRAINT market_trades_completed_check CHECK ((((status = 'completed'::text) = (completed_at IS NOT NULL)) AND ((completed_at IS NULL) = (completed_by IS NULL)) AND ((completed_at IS NULL) = (rating_closes_at IS NULL)))),
+  CONSTRAINT market_trades_confirm_by_check CHECK ((confirm_by > sold_at)),
+  CONSTRAINT market_trades_parties_check CHECK (((seller_id IS NULL) OR (buyer_id IS NULL) OR (seller_id <> buyer_id))),
+  CONSTRAINT market_trades_status_check CHECK ((status = ANY (ARRAY['awaiting_buyer'::text, 'completed'::text, 'disputed'::text, 'cancelled'::text]))),
+  CONSTRAINT market_trades_buyer_id_fkey FOREIGN KEY (buyer_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT market_trades_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT market_trades_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES market_listings(id) ON DELETE SET NULL,
+  CONSTRAINT market_trades_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT market_trades_club_id_not_null NOT NULL club_id,
+  CONSTRAINT market_trades_confirm_by_not_null NOT NULL confirm_by,
+  CONSTRAINT market_trades_created_at_not_null NOT NULL created_at,
+  CONSTRAINT market_trades_id_not_null NOT NULL id,
+  CONSTRAINT market_trades_sold_at_not_null NOT NULL sold_at,
+  CONSTRAINT market_trades_status_not_null NOT NULL status,
+  CONSTRAINT market_trades_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT market_trades_pkey PRIMARY KEY (id),
+  CONSTRAINT market_trades_listing_id_key UNIQUE (listing_id)
+);
+CREATE INDEX market_trades_buyer_idx ON public.market_trades USING btree (buyer_id, sold_at DESC, id DESC);
+CREATE INDEX market_trades_club_idx ON public.market_trades USING btree (club_id);
+CREATE INDEX market_trades_confirm_by_idx ON public.market_trades USING btree (confirm_by) WHERE (status = 'awaiting_buyer'::text);
+CREATE INDEX market_trades_seller_idx ON public.market_trades USING btree (seller_id, sold_at DESC, id DESC);
 
 CREATE TABLE match_result_players (
   tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
@@ -1870,7 +1953,7 @@ CREATE TABLE moderation_actions (
   club_id integer,
   CONSTRAINT moderation_actions_action_check CHECK ((action = ANY (ARRAY['hide'::text, 'restore'::text, 'remove'::text, 'suspend'::text, 'unsuspend'::text, 'club_ban'::text, 'club_unban'::text, 'dismiss'::text]))),
   CONSTRAINT moderation_actions_reason_check CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 200))),
-  CONSTRAINT moderation_actions_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text]))),
+  CONSTRAINT moderation_actions_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text, 'trade_rating'::text]))),
   CONSTRAINT moderation_actions_report_id_fkey FOREIGN KEY (report_id) REFERENCES content_reports(id) ON DELETE RESTRICT,
   CONSTRAINT moderation_actions_action_not_null NOT NULL action,
   CONSTRAINT moderation_actions_created_at_not_null NOT NULL created_at,
@@ -3773,6 +3856,8 @@ CREATE SEQUENCE market_contact_reveals_id_seq AS bigint OWNED BY market_contact_
 CREATE SEQUENCE market_listings_id_seq AS bigint OWNED BY market_listings.id;
 CREATE SEQUENCE market_notices_id_seq AS bigint OWNED BY market_notices.id;
 CREATE SEQUENCE market_questions_id_seq AS bigint OWNED BY market_questions.id;
+CREATE SEQUENCE market_trade_ratings_id_seq AS bigint OWNED BY market_trade_ratings.id;
+CREATE SEQUENCE market_trades_id_seq AS bigint OWNED BY market_trades.id;
 CREATE SEQUENCE match_results_id_seq AS integer OWNED BY match_results.id;
 CREATE SEQUENCE membership_cash_requests_id_seq AS integer OWNED BY membership_cash_requests.id;
 CREATE SEQUENCE memberships_id_seq AS integer OWNED BY memberships.id;
@@ -3929,6 +4014,36 @@ BEGIN
   WHERE f.u IS NOT NULL
   ORDER BY 1, 2;
 END
+$function$;
+CREATE OR REPLACE FUNCTION public.market_photo_files(p_listing_ids bigint[], p_viewer_id integer)
+ RETURNS TABLE(listing_id bigint, "position" smallint, url text, width integer, height integer, state text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  WITH shown AS (
+    SELECT l.id, l.seller_player_id, l.club_id,
+           ((l.seller_club_id IS NULL AND l.seller_player_id = p_viewer_id)
+             OR (l.seller_club_id IS NOT NULL AND p_viewer_id IN (SELECT market_club_admins(l.seller_club_id)))) AS seller
+    FROM market_listings l
+    WHERE l.id = ANY(p_listing_ids) AND NOT l.removed_by_moderation
+  )
+  SELECT lp.listing_id, lp.position,
+         CASE WHEN ph.status = 'approved' OR (s.seller AND ph.status IN ('needs_review', 'pending')) THEN ph.display_url END,
+         CASE WHEN ph.status = 'approved' OR (s.seller AND ph.status IN ('needs_review', 'pending')) THEN ph.width END,
+         CASE WHEN ph.status = 'approved' OR (s.seller AND ph.status IN ('needs_review', 'pending')) THEN ph.height END,
+         CASE WHEN ph.status = 'approved' THEN 'approved' WHEN ph.status IN ('needs_review', 'pending') THEN 'waiting' ELSE 'gone' END
+  FROM shown s
+  JOIN market_listings l ON l.id = s.id
+  JOIN market_listing_photos lp ON lp.listing_id = s.id
+  LEFT JOIN player_photos ph ON ph.id = lp.photo_id AND ph.player_id = s.seller_player_id AND ph.tenant_id = s.club_id
+    AND ph.purpose = 'market' AND ph.deleted_at IS NULL
+  WHERE s.seller
+     OR (l.hidden_at IS NULL
+         AND l.club_id IN (SELECT market_clubs_of(p_viewer_id))
+         AND (l.status IN ('active', 'committed')
+              OR (l.status = 'sold' AND EXISTS (SELECT 1 FROM market_commitments c WHERE c.listing_id = l.id AND c.buyer_id = p_viewer_id AND c.state = 'confirmed'))))
+  ORDER BY lp.listing_id, lp.position
 $function$;
 CREATE OR REPLACE FUNCTION public.market_photo_states(p_listing_ids bigint[], p_viewer_id integer)
  RETURNS TABLE(listing_id bigint, "position" smallint, url text, state text)

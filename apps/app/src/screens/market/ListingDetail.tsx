@@ -1,6 +1,9 @@
-// One listing (/market/<id>): its photos, price, title and condition; who
-// sells it (a club's "Club" badge, or the seller's Marketplace name and the
-// trade-at-your-own-risk notice); then one primary action that changes with
+// One listing (/market/<id>): its photos (a gallery of up to ten, full screen on a tap: Gallery.tsx), price,
+// title and condition; how the buyer gets it (delivery, pick-up, a public meet-up); who
+// sells it (a club's "Club" badge, or the seller's Marketplace name, their rating as a seller and as a buyer,
+// the way to all they sell, and the
+// trade-at-your-own-risk notice); for the two people of a sale, the sale itself (TradePanel.tsx: "Did you get
+// it?", then rating each other); then one primary action that changes with
 // the state ("I want to buy" → "Waiting for the seller" → "Contact seller");
 // the description; and the public questions and answers. Report and block
 // are in the "···" menu. Anything the person can't see (another club's,
@@ -17,8 +20,12 @@ import { codeOf, useListing, useMarketActions, useQuestions } from "./data.ts";
 import { useMarketDialogs } from "./Dialogs.tsx";
 import { PageSkeleton } from "../../components/Skeleton.tsx";
 import { MarketGate, Missing } from "./Gate.tsx";
-import { safePhoto } from "./ListingCard.tsx";
-import { buyerAction, errorKey, priceText, sportName, statusClass, textLength, type Listing, type MarketMe, type Question } from "./logic.ts";
+import { DeliveryChips } from "./Delivery.tsx";
+import { Gallery } from "./Gallery.tsx";
+import { buyerAction, errorKey, priceText, sportName, statusClass, textLength, tradeNeedsMe, type Listing, type MarketMe, type Question } from "./logic.ts";
+import { RatingsSummary } from "./Ratings.tsx";
+import { RatingLine } from "./Stars.tsx";
+import { TradePanel } from "./TradePanel.tsx";
 import { useMarketT, type MarketT } from "./words.ts";
 import type { MarketKey } from "@luvallplay/i18n/market";
 import { goesBack } from "../../lib/back.ts";
@@ -40,6 +47,15 @@ function OneListing({ id, me }: { id: string; me: MarketMe }) {
   const listing = useListing(listingId ?? 0, valid);
   const [blocked, setBlocked] = useState<string | null>(null);
   const { dialogs, element } = useMarketDialogs({ onBlocked: (who, seller) => seller && setBlocked(who.displayName) });
+  // A notification about a sale opens this page: the sale's block is brought into view, once, when it waits on the reader.
+  const tradeBox = useRef<HTMLDivElement>(null);
+  const waits = tradeNeedsMe(listing.data?.trade);
+  const shownTrade = useRef(false);
+  useEffect(() => {
+    if (!waits || shownTrade.current) return;
+    shownTrade.current = true;
+    tradeBox.current?.scrollIntoView({ block: "nearest" });
+  }, [waits]);
 
   if (blocked) return <BlockedNotice name={blocked} />;
   if (!valid || (listing.error as { status?: number } | null)?.status === 404) return <Missing text={t("listing_missing")} />;
@@ -71,8 +87,10 @@ function OneListing({ id, me }: { id: string; me: MarketMe }) {
         </Link>
       )}
       {element}
+      {/* The sale, for its two people: first when it waits on the reader (the notification's reason for opening this page). */}
+      {l.trade && waits && <div ref={tradeBox}><TradePanel trade={l.trade} me={me} dialogs={dialogs} /></div>}
       <div className="market-detail-grid">
-        <Photos listing={l} t={t} />
+        <Gallery listing={l} t={t} />
         <div className="stack market-detail-side">
           <div className="market-detail-head">
             <div className="stack-tight">
@@ -85,7 +103,12 @@ function OneListing({ id, me }: { id: string; me: MarketMe }) {
             </div>
             <OverflowMenu label={t("menu_label")} items={menu} />
           </div>
-          <Seller listing={l} t={t} />
+          {l.trade && !waits && <TradePanel trade={l.trade} me={me} dialogs={dialogs} />}
+          <div className="stack-tight" data-testid="market-delivery">
+            <h2 className="section-title">{t(l.mine ? "field_delivery" : "detail_delivery")}</h2>
+            <DeliveryChips options={l.deliveryOptions} t={t} label={t(l.mine ? "field_delivery" : "detail_delivery")} />
+          </div>
+          <Seller listing={l} t={t} lang={lang} />
           {l.mine ? <OwnPanel listing={l} t={t} /> : <BuyerPanel listing={l} joined={joined} t={t} />}
           {l.description && (
             <div className="market-description">
@@ -110,29 +133,12 @@ function OneListing({ id, me }: { id: string; me: MarketMe }) {
   );
 }
 
-/** The photos, one after another, sideways (one fills the width; swipe or scroll for the next). */
-function Photos({ listing, t }: { listing: Listing; t: MarketT }) {
-  const photos = listing.photos.filter((p) => safePhoto(p.url));
-  if (photos.length === 0) {
-    return (
-      <div className="market-photos market-photos-none" aria-hidden="true">
-        <Icon name="image" size={40} />
-      </div>
-    );
-  }
-  return (
-    <ul className="market-photos" tabIndex={0} aria-label={t("photos_label")}>
-      {photos.map((p, i) => (
-        <li key={p.position} className={p.state === "approved" ? undefined : "market-photo-waiting"}>
-          <img src={safePhoto(p.url) as string} alt={t("photo_of", { n: i + 1, total: photos.length })} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Who sells it: the club (with the badge, and that the club takes payment itself), or the player and the notice. */
-function Seller({ listing, t }: { listing: Listing; t: MarketT }) {
+/**
+ * Who sells it: the club (with the badge, and that the club takes payment itself), or the player: their name (the
+ * way to all they sell and what people said about them), their rating as a seller, as a seller and as a buyer in
+ * full when they have any, and the notice.
+ */
+function Seller({ listing, t, lang }: { listing: Listing; t: MarketT; lang: "en" | "vi" }) {
   if (listing.club) {
     return (
       <div className="stack-tight">
@@ -146,11 +152,28 @@ function Seller({ listing, t }: { listing: Listing; t: MarketT }) {
   }
   return (
     <div className="stack-tight">
-      {listing.seller && <p className="market-seller">{t("sold_by", { name: listing.seller.displayName })}</p>}
+      {listing.seller && (
+        <div className="stack-tight market-seller-block" data-testid="market-seller">
+          <p className="market-seller">
+            <span>{t("sold_by", { name: listing.seller.displayName })}</span>
+            {/* One or the other: the short line while nobody has rated them, the two-sided summary once someone has. */}
+            {!(listing.seller.ratings && listing.seller.ratings.overall.count > 0) && <RatingLine rating={listing.seller.rating} t={t} lang={lang} />}
+          </p>
+          {listing.seller.ratings && listing.seller.ratings.overall.count > 0 && <RatingsSummary ratings={listing.seller.ratings} t={t} lang={lang} />}
+          {!listing.mine && (
+            <div>
+              <Link to="/market" search={{ seller: listing.seller.publicId } as never} className="button button-quiet button-small market-seller-link" data-testid="market-seller-link">
+                {t("seller_open", { name: listing.seller.displayName })}
+                <Icon name="chevronRight" size={18} />
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
       {listing.unverified && (
         <p className="notice market-unverified" data-testid="market-unverified">
           <Icon name="shield" size={18} />
-          <span>{t("unverified")}</span>
+          <span>{t("unverified")}{(listing.deliveryOptions ?? []).includes("delivery") ? ` ${t("unverified_delivery")}` : ""}</span>
         </p>
       )}
     </div>
@@ -238,12 +261,16 @@ function BuyerPanel({ listing, joined, t }: { listing: Listing; joined: boolean;
     case "contact":
       body = (
         <div className="stack-tight">
-          <ContactCard listingId={listing.id} label={listing.club ? t("act_contact_club") : t("act_contact_seller")} t={t} />
-          <div>
-            <button type="button" className="button button-quiet button-small" disabled={actions.withdraw.isPending} onClick={() => setTakingBack(action.commitmentId)}>
-              {t("act_withdraw_confirmed")}
-            </button>
-          </div>
+          {/* Contact stays while the sale is open: the seller has to mark it sold (to this buyer) before it is. Then the sale's own block takes over. */}
+          {!listing.trade && <ContactCard listingId={listing.id} label={listing.club ? t("act_contact_club") : t("act_contact_seller")} t={t} />}
+          {/* Once it is marked sold to this buyer there is nothing to take back here: the sale's own block is where they answer. */}
+          {!listing.trade && (
+            <div>
+              <button type="button" className="button button-quiet button-small" disabled={actions.withdraw.isPending} onClick={() => setTakingBack(action.commitmentId)}>
+                {t("act_withdraw_confirmed")}
+              </button>
+            </div>
+          )}
         </div>
       );
       break;

@@ -13,6 +13,10 @@
 .kit-strip {
   flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none;
   gap: 0.25rem; padding: 0.25rem; margin: -0.25rem; scroll-padding-inline: 0.25rem;
+  /* More to the side is shown by the row fading out at its end; the last item scrolls clear of the fade. */
+  padding-inline-end: 1.75rem;
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);
 }
 .kit-strip::-webkit-scrollbar { display: none; }
 .kit-strip li { flex: none; scroll-snap-align: start; }

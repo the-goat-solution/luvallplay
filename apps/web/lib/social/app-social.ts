@@ -40,6 +40,9 @@ import { getProfile, joinSocial, updateProfile } from "./profiles.ts";
 // Registers listings and questions as report targets (Marketplace plan, Task 3).
 import "../marketplace/visible.ts";
 import "../marketplace/questions.ts";
+// Registers trade ratings as a report target (Marketplace v2).
+import "../marketplace/trades.ts";
+import { marketPublicIdOfSocial } from "../marketplace/profile.ts";
 // Registers tags and club covers as report targets (build sheet item C7).
 import "./tag-reports.ts";
 import "../moderation/cover-reports.ts";
@@ -136,7 +139,10 @@ export async function socialUpdate(player: Player, body: { displayName?: string;
 
 export async function socialPerson(player: Player, publicId: string) {
   const r = await getProfile(sql, player.id, publicId);
-  return r.ok ? { profile: r.value } : fail(404, "not_found");
+  if (!r.ok) return fail(404, "not_found");
+  // Their Marketplace public id, when the viewer has the Marketplace and may see them there (lib/marketplace/profile.ts):
+  // so the profile can link to their listings. Null otherwise; it never says why.
+  return { profile: { ...r.value, marketPublicId: await marketPublicIdOfSocial(sql, player.id, publicId) } };
 }
 
 /** Tells the person an action concerns, after the answer is sent (nobody waits for it). Not for a preview's test tables. */

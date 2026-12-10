@@ -9,9 +9,10 @@
 .photo-viewer > .stack { height: 100%; gap: 0; }
 .viewer-strip { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior: contain; }
 /* Pinch, double-tap and the pull down to close are the pane's own (PhotoViewer.tsx); a swipe sideways is the strip's. */
-.viewer-slide { flex: none; width: 100%; height: 100%; display: grid; place-items: center; scroll-snap-align: center; scroll-snap-stop: always; overflow: hidden; touch-action: pan-x; user-select: none; padding: max(3.5rem, env(safe-area-inset-top)) 1rem max(3.5rem, env(safe-area-inset-bottom)); }
+/* One cell as large as the pane, so a photo's 100% is the pane's (a picture with no size of its own would otherwise take the full width and run off the bottom). */
+.viewer-slide { flex: none; width: 100%; height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; scroll-snap-align: center; scroll-snap-stop: always; overflow: hidden; touch-action: pan-x; user-select: none; padding: max(3.5rem, env(safe-area-inset-top)) 1rem max(3.5rem, env(safe-area-inset-bottom)); }
 .viewer-slide[data-zoomed] { touch-action: none; }
-.viewer-slide img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer-slide img { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
 @media (prefers-reduced-motion: no-preference) { .viewer-slide:not([data-live]) img { transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1), opacity 0.22s; } }
 /* A dark disc, not a pale one: over a bright photo a white arrow on a 16% white disc all but disappears. */
 .photo-viewer .icon-button { position: absolute; color: white; background: color-mix(in srgb, black 60%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, white 28%, transparent); }
@@ -23,5 +24,7 @@
 .viewer-nav { top: 50%; transform: translateY(-50%); font-size: var(--title-md); }
 .viewer-prev { left: max(0.5rem, var(--dialog-left)); }
 .viewer-next { right: max(0.5rem, var(--dialog-right)); }
-.viewer-count { position: absolute; bottom: max(1rem, var(--dialog-bottom)); left: var(--dialog-left); right: var(--dialog-right); margin: 0; text-align: center; font-size: var(--text-sm); pointer-events: none; }
+.viewer-count { position: absolute; bottom: max(1rem, var(--dialog-bottom)); left: var(--dialog-left); right: var(--dialog-right); margin: 0; text-align: center; font-size: var(--text-sm); pointer-events: none; text-shadow: 0 0 0.25rem black, 0 0 0.125rem black; }
 .viewer-missing { margin: 0; padding: 1rem; text-align: center; color: color-mix(in srgb, white 70%, transparent); }
+/* A mouse says what it will do: a press zooms in (double), and a zoomed photo is dragged. */
+@media (hover: hover) { .viewer-slide img { cursor: zoom-in; } .viewer-slide[data-zoomed] img { cursor: grab; } .viewer-slide[data-zoomed][data-live] img { cursor: grabbing; } }

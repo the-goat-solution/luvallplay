@@ -27,7 +27,10 @@ import {
   noticeText,
   priceText,
   readDraft,
+  readSearch,
   searchHasWords,
+  searchHighlights,
+  SEARCH_DEBOUNCE_MS,
   sportName,
   statusClass,
   usablePhotoIds,
@@ -85,6 +88,24 @@ describe("addresses", () => {
     assert.equal(searchHasWords("áo"), false);
     assert.equal(searchHasWords("size 42"), true);
     assert.equal(searchHasWords(undefined), false);
+    // A price alone is a search too (Marketplace v2: one field for name, town and price).
+    for (const q of ["50", "$50", "50-100", "under 100", "<100"]) assert.equal(searchHasWords(q), true, q);
+  });
+  test("the one search field: read on the device as the server reads it; the seller filter is a Marketplace id only", () => {
+    assert.deepEqual(marketSearch({ q: "yonex", seller: "Ab3dEf6hIj9k" }), { q: "yonex", seller: "Ab3dEf6hIj9k" });
+    for (const seller of ["short", "Ab3dEf6hIj9k1", "../../etc/pwd", 12, "Ab3dEf6hIj9!"]) assert.deepEqual(marketSearch({ seller }), {}, String(seller));
+    assert.equal(marketSearch({ q: "x".repeat(300) }).q?.length, 100);
+    assert.equal(readSearch(undefined), null);
+    assert.equal(readSearch("   "), null);
+    const read = readSearch("Vợt Yonex Đà Nẵng under 100");
+    assert.deepEqual([read?.words, read?.price?.max, read?.price?.min, read?.nothing], [["vot", "yonex", "da", "nang"].filter((w) => w.length >= 3), 100, null, false]);
+    assert.deepEqual(readSearch("50-100")?.price, { min: 50, max: 100, exact: false });
+    // Marking what matched: accents and case don't matter; nothing searched, nothing marked.
+    assert.deepEqual(searchHighlights("Vợt YONEX Astrox", { words: ["yonex"] }), [[4, 9]]);
+    assert.deepEqual(searchHighlights("Vợt YONEX Astrox", { words: ["vot"] }), [[0, 3]]);
+    assert.deepEqual(searchHighlights("Astrox", null), []);
+    assert.deepEqual(searchHighlights("Astrox", { words: [] }), []);
+    assert.ok(SEARCH_DEBOUNCE_MS >= 200 && SEARCH_DEBOUNCE_MS <= 500);
   });
 });
 
@@ -123,7 +144,7 @@ describe("words", () => {
       }
       for (const [k, v] of Object.entries(market[lang])) assert.doesNotMatch(v, /\p{Extended_Pictographic}/u, `${lang}.${k}`);
     }
-    assert.equal(MARKET_RULES_VERSION, "2026-12");
+    assert.equal(MARKET_RULES_VERSION, "2026-12-10");
   });
   test("report reasons are ones the server takes, a banned item first", () => {
     assert.equal(MARKET_REPORT_REASONS[0], "prohibited_item");
@@ -182,7 +203,7 @@ describe("editing a listing (Task 7a follow-ups)", () => {
   });
 
   test("only what changed is sent; new terms for the title, words, price, condition or photos (their order too), not for the town or category", () => {
-    const same = { title: "Astrox 88D", description: "Restrung.", priceMinor: 12050, category: "racquets", condition: "good", sport: "badminton", city: "Wellington", photoIds: [31, 32, 33] };
+    const same = { title: "Astrox 88D", description: "Restrung.", priceMinor: 12050, category: "racquets", condition: "good", sport: "badminton", city: "Wellington", photoIds: [31, 32, 33], deliveryOptions: ["pickup", "meetup"] as ("delivery" | "pickup" | "meetup")[] };
     assert.deepEqual(editPatch(listing, same), {});
     assert.deepEqual(editPatch(listing, { ...same, city: "Lower Hutt", category: "other" }), { city: "Lower Hutt", category: "other" });
     assert.equal(editChangesTerms(editPatch(listing, { ...same, city: null })), false);

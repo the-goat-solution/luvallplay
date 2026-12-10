@@ -7,7 +7,39 @@
 // docs/i18n/zh-glossary.md: ladder 天梯 (the pairs ladder 双人天梯), pair 组合, partner 搭档, pair up 组队,
 // challenge 挑战 / 发起挑战, ladder points 天梯积分, forfeit 不战而胜 / 弃权. Keep every {placeholder} as in English.
 import type { PartialMessages } from "./format.ts";
+import type { HubKey } from "./hub.ts";
 import type { LadderKey } from "./ladder.ts";
+
+// The app restructure's words (./hub.ts): Home's highlights, Community's and a profile's tabs, Me, a person's listings.
+const hub: PartialMessages<HubKey> = {
+  home_community: "社区精选",
+  home_market: "市场精选",
+  home_market_strip: "精选物品",
+  next_more: "路线和日历",
+  cal_toggle: "打球日历",
+  tabs_label: "社区",
+  tab_posts: "帖子",
+  tab_market: "市场",
+  profile_tabs_label: "主页",
+  me_tabs_label: "我的",
+  tab_overview: "概览",
+  tab_listings: "物品",
+  stats_sub: "打球日、排名、记录和段位",
+  club_links: "俱乐部页面",
+  posts_join: "加入社区后就能发帖，你的帖子会显示在这里。",
+  listings_join: "加入市场，出售你不再使用的装备。",
+  listings_current: "在售",
+  listings_current_n: "在售（{n}）",
+  listings_ended: "已售出和已结束",
+  listings_ended_n: "已售出和已结束（{n}）",
+  listings_none: "目前没有在售物品",
+  listings_none_body: "球拍、球鞋、球包：你不再使用的装备，可以交给用得上的球员。",
+  listings_manage: "管理我的物品",
+  listings_buyers_one: "1 位买家在等待",
+  listings_buyers: "{n} 位买家在等待",
+  listings_questions_one: "1 个问题待回答",
+  listings_questions: "{n} 个问题待回答",
+};
 
 const ladder: PartialMessages<LadderKey> = {
   // The screen.
@@ -208,4 +240,4 @@ const ladder: PartialMessages<LadderKey> = {
   err_season_word: "请准确输入确认词以结束赛季。",
 };
 
-export const zhNsE = { ladder };
+export const zhNsE = { ladder, hub };

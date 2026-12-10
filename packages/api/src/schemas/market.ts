@@ -48,9 +48,21 @@ export const marketMeResponse = z.object({
     days: z.number().int(),
     renewals: z.number().int(),
     displayName: z.number().int(),
+    /** A rating's comment, in characters. Left out by older servers, as the next three are. */
+    ratingComment: z.number().int().optional(),
+    /** Days the buyer has to confirm or dispute a sale before it counts as received. */
+    tradeConfirmDays: z.number().int().optional(),
+    /** Days after a trade is complete during which the two may rate each other. */
+    tradeRatingDays: z.number().int().optional(),
+    /** Hours a rating's writer may still change it (while the other hasn't rated). */
+    ratingEditHours: z.number().int().optional(),
+    /** The longest search text read (market.browse `text`). */
+    search: z.number().int().optional(),
   }),
   categories: z.array(z.string()),
   conditions: z.array(z.string()),
+  /** How an item can get to its buyer: delivery, pickup, meetup. Left out by older servers. */
+  deliveryOptions: z.array(z.string()).optional(),
   /**
    * How the app uploads a listing photo to the photo store (market.photoUpload): with a client token
    * or a presigned URL, as the store is set up; null when no store is connected (no new photos).
@@ -78,6 +90,27 @@ export const marketJoinRequest = z.object({
 });
 export const marketJoinResponse = z.object({ member: marketMember });
 
+/** How many ratings and their average (one decimal; null with none), with how many of each star (index 0: one star). */
+export const marketRatingSummary = z.object({ count: z.number().int(), average: z.number().nullable(), distribution: z.array(z.number().int()) });
+/** A member's public trade reputation: as a seller, as a buyer, and both together. Published, visible ratings only. */
+export const marketMemberRatings = z.object({ asSeller: marketRatingSummary, asBuyer: marketRatingSummary, overall: marketRatingSummary });
+
+/**
+ * Who sells a player's listing: the marketplace name and public id (open market.member with it), and their
+ * reputation AS A SELLER in short. On market.listing also the whole summary (`ratings`) and when they joined.
+ */
+export const marketSeller = z.object({
+  publicId: z.string(),
+  displayName: z.string(),
+  /** Left out by older servers. */
+  rating: z.object({ average: z.number().nullable(), count: z.number().int() }).optional(),
+  ratings: marketMemberRatings.optional(),
+  joinedAt: z.string().optional(),
+});
+
+/** A photo file with its size in pixels (null when unknown). */
+const marketCover = z.object({ url: z.string(), width: z.number().int().nullable(), height: z.number().int().nullable() });
+
 /** A listing in a list: price first, then title, then town. `club` is the "Club" badge of a club's own listing. */
 export const marketListingCard = z.object({
   id: z.number().int(),
@@ -92,11 +125,80 @@ export const marketListingCard = z.object({
   /** new, like_new, good, fair. */
   condition: z.string(),
   photoUrl: z.string().nullable(),
+  /** The cover (the first photo) with its size: the same file as `photoUrl`. Left out by older servers, as the next four are. */
+  cover: marketCover.nullable().optional(),
+  /** How many photos this person can see on it (1 to 10). */
+  photoCount: z.number().int().optional(),
+  /** How the item gets to its buyer, in this order: delivery, pickup, meetup. Never empty. */
+  deliveryOptions: z.array(z.enum(["delivery", "pickup", "meetup"])).optional(),
+  /** A player's listing: who sells it. Null for a club's listing (`club` names the club). */
+  seller: marketSeller.nullable().optional(),
+  /** Only in a search (market.browse with `text`): what this listing matched on, for highlighting. */
+  matched: z.array(z.enum(["title", "description", "city", "price"])).optional(),
   club: z.object({ name: z.string() }).nullable(),
   createdAt: z.string(),
 });
 
 const commitState = z.enum(["requested", "confirmed", "declined", "withdrawn", "released"]);
+
+/** The person's own rating of the other person in a trade. */
+export const marketMyRating = z.object({
+  id: z.number().int(),
+  stars: z.number().int(),
+  comment: z.string().nullable(),
+  createdAt: z.string(),
+  editedAt: z.string().nullable(),
+  /** Until when market.tradeRateEdit still works; null once it doesn't (published, taken down, or the time is up). */
+  editableUntil: z.string().nullable(),
+  /** Whether the other person, and everyone, can see it yet (both rated, or the window shut). */
+  published: z.boolean(),
+  /** "hidden": a moderator took it down. */
+  state: z.enum(["visible", "hidden"]),
+});
+
+/**
+ * A sale between two members, as one of them sees it. It starts when the seller marks a listing sold to the buyer
+ * they confirmed, and is `completed` when the buyer says they received it, or by itself at `confirmBy`.
+ * Only a completed trade can be rated, until `ratingClosesAt`, by each of the two once.
+ */
+export const marketTrade = z.object({
+  id: z.number().int(),
+  /** Null once the listing is gone or a moderator took it down. */
+  listing: z.object({ id: z.number().int(), title: z.string(), priceMinor: z.number().int(), currency: z.string(), cover: marketCover.nullable() }).nullable(),
+  /** The person's own side. */
+  role: z.enum(["seller", "buyer"]),
+  /** The other person; null when their account is gone or the two are in a block. */
+  other: z.object({ publicId: z.string(), displayName: z.string() }).nullable(),
+  status: z.enum(["awaiting_buyer", "completed", "disputed", "cancelled"]),
+  soldAt: z.string(),
+  confirmBy: z.string(),
+  completedAt: z.string().nullable(),
+  /** "buyer": they said they received it; "auto": nobody said anything for the confirm days. */
+  completedBy: z.enum(["buyer", "auto"]).nullable(),
+  disputedAt: z.string().nullable(),
+  ratingClosesAt: z.string().nullable(),
+  /** What the person can do now: market.tradeConfirm, market.tradeDispute (the buyer), market.tradeRate (either). */
+  canConfirm: z.boolean(),
+  canDispute: z.boolean(),
+  canRate: z.boolean(),
+  myRating: marketMyRating.nullable(),
+  /** The other person has rated; what they said stays unseen until both have rated or the window shuts. */
+  theirRated: z.boolean(),
+  theirRating: z.object({ id: z.number().int(), stars: z.number().int(), comment: z.string().nullable(), createdAt: z.string() }).nullable(),
+});
+export const marketTradeResponse = z.object({ trade: marketTrade });
+/** The person's trades, newest sale first (at most 50); cancelled ones are left out. */
+export const marketTradesResponse = z.object({ trades: z.array(marketTrade) });
+/** market.sold: `trade` is the trade the sale opened (a confirmed buyer on a player's listing), else null. Left out by older servers. */
+export const marketSoldResponse = z.object({ ok: z.literal(true), trade: marketTrade.nullable().optional() });
+
+/**
+ * A rating of the other person: 1 to 5 whole stars and an optional comment (at most 300 characters; no phone
+ * number, email, link or handle). Refusals: 400 stars_invalid, too_long, not_allowed; 403 not_member; 404
+ * not_found; 409 not_open (not complete yet, the window shut, or the listing was taken down), already_rated
+ * (market.tradeRate), not_editable (market.tradeRateEdit).
+ */
+export const marketRatingRequest = z.object({ stars: z.number(), comment: z.string().max(3000).nullable().optional() });
 
 /** One listing, as this person sees it. */
 export const marketListing = marketListingCard.extend({
@@ -105,12 +207,25 @@ export const marketListing = marketListingCard.extend({
    * Only the seller ever sees a photo that isn't "approved" ("Waiting for a photo check"). `id`: the photo's
    * id, given to the seller of a player's own listing only (send it back in market.update's photoIds to keep it).
    */
-  photos: z.array(z.object({ id: z.number().int().optional(), position: z.number().int(), url: z.string().nullable(), state: z.enum(["approved", "waiting", "gone"]) })),
+  photos: z.array(
+    z.object({
+      id: z.number().int().optional(),
+      position: z.number().int(),
+      /** The full-size file (at most 1600 px on its long side). */
+      url: z.string().nullable(),
+      /** Its size in pixels, for laying out and zooming before it loads. Left out by older servers; null when unknown. */
+      width: z.number().int().nullable().optional(),
+      height: z.number().int().nullable().optional(),
+      state: z.enum(["approved", "waiting", "gone"]),
+    }),
+  ),
   /** What a buyer commits to: send it back with market.commit. */
   termsVersion: z.number().int(),
   expiresAt: z.string(),
-  /** A player's listing: who sells it. Null for a club's listing (`club` names the club). */
-  seller: z.object({ publicId: z.string(), displayName: z.string() }).nullable(),
+  /** A player's listing: who sells it, here with the whole reputation. Null for a club's listing (`club` names the club). */
+  seller: marketSeller.nullable(),
+  /** The person's own trade on this listing (they sold it, or it was sold to them); null otherwise. Left out by older servers. */
+  trade: marketTrade.nullable().optional(),
   /** A player's listing: show "Luvallplay doesn't check sellers or items…". */
   unverified: z.boolean(),
   mine: z.boolean(),
@@ -136,15 +251,28 @@ export const marketListingResponse = z.object({ listing: marketListing });
 export const marketBrowseQuery = z.object({
   sport: z.string().max(40).optional(),
   category: z.string().max(40).optional(),
-  /** Words in the title or description (accents or not; words under 3 letters are left out). */
+  /**
+   * The one search field: words (in the title, the description or the town; accents or not; words under 3
+   * letters are left out) and a price in the listing's own currency: "50" or "$50" (50.00 to 50.99), "50-100",
+   * "under 100", "<100", "over 20", ">20". Only the first 100 characters are read.
+   */
   text: z.string().max(400).optional(),
   city: z.string().max(100).optional(),
+  /** Only this member's listings (their marketplace public id). Someone the person can't see gives an empty page. */
+  seller: z.string().max(40).optional(),
   before: z.string().max(40).optional(),
   beforeId: z.coerce.number<number>().int().positive().max(MAX_ROW_ID).optional(),
 });
+const marketCursor = z.object({ before: z.string(), beforeId: z.number().int() });
 export const marketBrowseResponse = z.object({
   listings: z.array(marketListingCard),
-  next: z.object({ before: z.string(), beforeId: z.number().int() }).nullable(),
+  next: marketCursor.nullable(),
+  /**
+   * How `text` was read: the words searched, and the price asked in major units of each listing's own currency
+   * (min and max, either may be null). Null when no text was sent or nothing in it could be searched. Left out by
+   * older servers.
+   */
+  search: z.object({ words: z.array(z.string()), price: z.object({ min: z.number().nullable(), max: z.number().nullable() }).nullable() }).nullable().optional(),
 });
 
 /**
@@ -153,8 +281,8 @@ export const marketBrowseResponse = z.object({
  * was typed with the club's country pack. Photos are registered first with
  * market.photoAdd. Refusals: 400 title_required, title_too_long,
  * description_too_long, price_invalid, category_invalid, condition_invalid,
- * sport_invalid, photos_required, too_many_photos, banned_item, not_allowed,
- * city_invalid, invalid; 403 not_member (not joined under the current rules,
+ * sport_invalid, photos_required, too_many_photos (10), delivery_required,
+ * delivery_invalid, banned_item, not_allowed, city_invalid, invalid; 403 not_member (not joined under the current rules,
  * or not a club of theirs); 404 photo_not_found; 409 too_many_active (20).
  */
 export const marketCreateRequest = z.object({
@@ -167,7 +295,13 @@ export const marketCreateRequest = z.object({
   sport: z.string().max(40),
   /** A town or city, never an address. */
   city: z.string().max(100).nullable().optional(),
+  /** 1 to 10, in the order shown: the first is the cover. */
   photoIds: z.array(z.number().int().positive().max(MAX_INT)).max(12),
+  /**
+   * How the item gets to its buyer: any of "delivery", "pickup", "meetup", at least one. Left out (an older
+   * app): pickup and meetup.
+   */
+  deliveryOptions: z.array(z.string().max(20)).max(6).optional(),
 });
 
 /**
@@ -187,6 +321,8 @@ export const marketUpdateRequest = z
     sport: z.string().max(40),
     city: z.string().max(100).nullable(),
     photoIds: z.array(z.number().int().positive().max(MAX_INT)).max(12),
+    /** Taking an option away makes new terms (waiting buyers are withdrawn); adding one doesn't. */
+    deliveryOptions: z.array(z.string().max(20)).max(6),
   })
   .partial()
   .strict();
@@ -273,3 +409,55 @@ export const marketPhotoAddRequest = z.object({
 });
 /** "needs_review": a listing with it waits out of browse until an admin looks; "rejected": it can't be used. */
 export const marketPhotoAddResponse = z.object({ id: z.number().int(), status: z.enum(["approved", "needs_review", "rejected"]) });
+
+/** A member's marketplace public id in the path: 12 letters and digits. */
+export const marketMemberParams = z.object({ publicId: z.string().regex(/^[0-9A-Za-z]{12}$/) });
+
+/**
+ * A member's public Marketplace profile: someone in one of the person's Marketplace clubs (or themselves). 404
+ * not_found for anyone else: no such member, suspended, deleted, or in a block with the person either way.
+ */
+export const marketMemberResponse = z.object({
+  member: marketMember,
+  /** The person's own profile. */
+  mine: z.boolean(),
+  ratings: marketMemberRatings,
+  /** Trades that are complete, as a seller and as a buyer. */
+  completedTrades: z.object({ asSeller: z.number().int(), asBuyer: z.number().int() }),
+  /** Their listings in browse, newest first: the first page. More: market.browse with `seller` and `next`. */
+  listings: z.array(marketListingCard),
+  next: marketCursor.nullable(),
+});
+
+/** One published rating of a member. Never the listing, the price or the writer's public id. */
+export const marketPublicRating = z.object({
+  id: z.number().int(),
+  stars: z.number().int(),
+  comment: z.string().nullable(),
+  /** The side the member was on: rated as a seller (by their buyer) or as a buyer (by their seller). */
+  as: z.enum(["seller", "buyer"]),
+  /** The writer's first name and initial ("Linh T."); null for a former member or one this person isn't shown. */
+  by: z.string().nullable(),
+  /** When it was published. */
+  at: z.string(),
+});
+/** `as`: only ratings they got as a seller, or as a buyer. Paged as browse is. */
+export const marketMemberRatingsQuery = z.object({
+  as: z.enum(["seller", "buyer"]).optional(),
+  before: z.string().max(40).optional(),
+  beforeId: z.coerce.number<number>().int().positive().max(MAX_ROW_ID).optional(),
+});
+export const marketMemberRatingsResponse = z.object({ ratings: z.array(marketPublicRating), next: marketCursor.nullable() });
+
+const marketMyListing = marketListing.extend({ commitments: z.array(marketSellerCommitment), unanswered: z.number().int() });
+/**
+ * "My profile": the person's own listings by where they stand (each newest first; a sold one carries its
+ * `trade`), with their own reputation. `member` is null until they join.
+ */
+export const marketProfileResponse = z.object({
+  member: marketMember.nullable(),
+  ratings: marketMemberRatings,
+  completedTrades: z.object({ asSeller: z.number().int(), asBuyer: z.number().int() }),
+  listings: z.object({ active: z.array(marketMyListing), committed: z.array(marketMyListing), sold: z.array(marketMyListing), expired: z.array(marketMyListing) }),
+  counts: z.object({ active: z.number().int(), committed: z.number().int(), sold: z.number().int(), expired: z.number().int() }),
+});

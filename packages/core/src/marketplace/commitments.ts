@@ -55,8 +55,14 @@ export function listingAfterCommitEvent(listing: ListingStatus, commitment: Comm
 
 // ── The terms version ───────────────────────────────────────────────────────
 
-/** What a buyer commits to. A change to any of these makes a new terms version. */
-export const TERM_FIELDS = ["title", "description", "priceMinor", "condition", "photoIds"] as const;
+/**
+ * What a buyer commits to. A change to any of these makes a new terms version.
+ * `deliveryOptions` counts only when an option is TAKEN AWAY: a buyer who
+ * committed because the seller delivers must not be confirmed on pick-up
+ * only. Adding a way to get the item takes nothing from anyone, so it
+ * withdraws nobody.
+ */
+export const TERM_FIELDS = ["title", "description", "priceMinor", "condition", "photoIds", "deliveryOptions"] as const;
 
 export type ListingTerms = {
   title: string;
@@ -64,6 +70,8 @@ export type ListingTerms = {
   priceMinor: number;
   condition: string;
   photoIds: readonly number[];
+  /** Left out by callers from before the choice existed: then it is never a change. */
+  deliveryOptions?: readonly string[];
 };
 
 /** A title as `checkListing` saves it; a value that isn't a title is compared as it is. */
@@ -77,7 +85,8 @@ function cleanTitle(raw: unknown): unknown {
  * True when the patch changes the terms: a different title, description,
  * price, condition, or photo list (a new order counts: the first photo is
  * the one buyers see). Fields the patch leaves out, or sets to what they
- * were, don't count; nor do the category, sport or town. The title and
+ * were, don't count; nor do the category, sport or town. Delivery options
+ * count when one the buyers could rely on is taken away (see TERM_FIELDS). The title and
  * description are compared as `checkListing` saves them (trimmed, spaces
  * collapsed, blank lines made one), so trailing blank lines are no change.
  */
@@ -88,6 +97,11 @@ export function termsChanged(before: ListingTerms, patch: Partial<ListingTerms> 
     if (field === "photoIds") {
       const was = before.photoIds;
       return !Array.isArray(next) || next.length !== was.length || next.some((id, i) => id !== was[i]);
+    }
+    if (field === "deliveryOptions") {
+      const was = before.deliveryOptions;
+      if (was === undefined) return false;
+      return !Array.isArray(next) || was.some((option) => !next.includes(option));
     }
     if (field === "title") return cleanTitle(next) !== cleanTitle(before.title);
     if (field === "description") return cleanDescription(next) !== cleanDescription(before.description);

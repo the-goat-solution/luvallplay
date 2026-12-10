@@ -15,8 +15,16 @@
 //   counted and written behind withPlayerLock, so parallel requests can't
 //   pass the cap. Live means `active` with its date still to come, or
 //   `committed`.
+// - Delivery options (0069): how the item gets to its buyer, any of delivery,
+//   pick-up and a public meet-up, at least one. A request that doesn't send
+//   them (an app from before the choice) lists with pick-up and meet-up.
+// - Marking a listing sold while a buyer is confirmed (`committed`) opens a
+//   TRADE with that buyer, in the same statement (market_trades, 0069): what
+//   the two later rate each other on (lib/marketplace/trades.ts). Sold with
+//   no confirmed buyer, and a club's own listing, open none.
 // - Terms can't change under a buyer. A change to the title, description,
-//   price, condition or photos (their order too) makes a new terms_version
+//   price, condition or photos (their order too), or taking a delivery
+//   option away, makes a new terms_version
 //   and withdraws every buyer still waiting (`requested`), with a notice
 //   to each (lib/marketplace/notices.ts). While a buyer is
 //   confirmed (the listing `committed`) nothing can be edited: `committed`
@@ -44,6 +52,7 @@
 // another withPlayerLock.
 import {
   MARKET_LIMITS,
+  TRADE_LIMITS,
   checkListing,
   cleanCity,
   nextTermsVersion,
@@ -75,7 +84,7 @@ const isId = (v: unknown): v is number => typeof v === "number" && Number.isSafe
 const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k) && (o as Record<string, unknown>)[k] !== undefined;
 
 /** The fields a seller may change. Anything else in a patch is refused whole (`invalid`). */
-export const LISTING_PATCH_FIELDS = ["title", "description", "priceMinor", "category", "condition", "sport", "city", "photoIds"] as const;
+export const LISTING_PATCH_FIELDS = ["title", "description", "priceMinor", "category", "condition", "sport", "city", "photoIds", "deliveryOptions"] as const;
 
 const LIVE = `(status = 'committed' OR (status = 'active' AND expires_at > now()))`;
 const DAYS = `make_interval(days => ${MARKET_LIMITS.days})`;
@@ -136,9 +145,9 @@ async function insertListing(db: LockDb, input: NewListing): Promise<Result<numb
       if (Number((await tx.query(countSql, [lockId])).rows[0]?.n ?? 0) >= MARKET_LIMITS.activePerSeller) return "too_many_active" as const;
       if (!(await photosUsable(tx, value.photoIds, [ownerId], clubId, null))) return "photo_not_found" as const;
       const { rows } = await tx.query(
-        `INSERT INTO market_listings (seller_player_id, club_id, seller_club_id, sport, category, condition, title, description, search_text, price_minor, currency, city, expires_at)
-         VALUES ($1, $2, CASE WHEN $3 THEN $2::int END, $4, $5, $6, $7, $8, $9, $10, $11, $12, now() + ${DAYS}) RETURNING id`,
-        [ownerId, clubId, clubListing, value.sport, value.category, value.condition, value.title, value.description, value.searchText, value.priceMinor, value.currency, city],
+        `INSERT INTO market_listings (seller_player_id, club_id, seller_club_id, sport, category, condition, title, description, search_text, price_minor, currency, city, delivery_options, expires_at)
+         VALUES ($1, $2, CASE WHEN $3 THEN $2::int END, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::text[], now() + ${DAYS}) RETURNING id`,
+        [ownerId, clubId, clubListing, value.sport, value.category, value.condition, value.title, value.description, value.searchText, value.priceMinor, value.currency, city, value.deliveryOptions],
       );
       const id = Number(rows[0].id);
       await writePhotos(tx, id, value.photoIds);
@@ -171,7 +180,7 @@ export type CreateError = ListingError | "not_member" | "city_invalid" | "too_ma
 export async function createListing(
   db: LockDb,
   sellerId: number,
-  input: ListingInput & { clubId: unknown; photoIds: unknown; city?: unknown },
+  input: ListingInput & { clubId: unknown; photoIds: unknown; city?: unknown; deliveryOptions?: unknown },
   { env = process.env }: Options = {},
 ): Promise<Result<Listing, CreateError>> {
   const access = await marketAccess(db, sellerId, env);
@@ -320,6 +329,7 @@ async function edit(db: LockDb, h: Holder, listingId: number, patch: Record<stri
       const photoIds = (await tx.query(`SELECT photo_id FROM market_listing_photos WHERE listing_id = $1 ORDER BY position`, [listingId])).rows.map((r) => Number(r.photo_id));
       const club = await clubTerms(tx, Number(row.club_id));
       if (!club) return "not_found";
+      const deliveryWas = Array.isArray(row.delivery_options) ? row.delivery_options.map(String) : [];
       const pick = (field: string, current: unknown) => (has(patch, field) ? patch[field] : current);
       const checked = checkListing(
         {
@@ -330,6 +340,7 @@ async function edit(db: LockDb, h: Holder, listingId: number, patch: Record<stri
           condition: pick("condition", row.condition),
           sport: pick("sport", row.sport),
           photoIds: pick("photoIds", photoIds),
+          deliveryOptions: pick("deliveryOptions", deliveryWas),
         },
         club,
       );
@@ -337,7 +348,7 @@ async function edit(db: LockDb, h: Holder, listingId: number, patch: Record<stri
       const city = has(patch, "city") ? town(patch.city) : ((row.city as string | null) ?? null);
       if (city === false) return "city_invalid";
       const value = checked.value;
-      const before = { title: String(row.title), description: String(row.description), priceMinor: Number(row.price_minor), condition: String(row.condition), photoIds };
+      const before = { title: String(row.title), description: String(row.description), priceMinor: Number(row.price_minor), condition: String(row.condition), photoIds, deliveryOptions: deliveryWas };
       const photosMoved = value.photoIds.length !== photoIds.length || value.photoIds.some((p, i) => p !== photoIds[i]);
       // The listing's photos are its holder's rows. A club's admin may keep those already on it and bring their
       // own, which then join them; never the holder's other photos (the holder's spare ones are the holder's to use).
@@ -358,14 +369,15 @@ async function edit(db: LockDb, h: Holder, listingId: number, patch: Record<stri
         priceMinor: value.priceMinor,
         condition: value.condition,
         photoIds: value.photoIds,
+        deliveryOptions: value.deliveryOptions,
       });
       await tx.query(
         `UPDATE market_listings SET title = $2, description = $3, search_text = $4, price_minor = $5, category = $6, condition = $7, sport = $8, city = $9,
-           terms_version = $10, updated_at = now(),
+           terms_version = $10, delivery_options = $11::text[], updated_at = now(),
            -- When the terms last changed: after a moderator's restore, the reporters they overruled count again (visible.ts).
            terms_changed_at = CASE WHEN $10 <> terms_version THEN now() ELSE terms_changed_at END
          WHERE id = $1`,
-        [listingId, value.title, value.description, value.searchText, value.priceMinor, value.category, value.condition, value.sport, city, nextTermsVersion(Number(row.terms_version), changed)],
+        [listingId, value.title, value.description, value.searchText, value.priceMinor, value.category, value.condition, value.sport, city, nextTermsVersion(Number(row.terms_version), changed), value.deliveryOptions],
       );
       if (photosMoved) {
         if (joining) await tx.query(`UPDATE player_photos SET player_id = $1 WHERE id = ANY($2::int[]) AND player_id <> $1`, [holderId, value.photoIds]);
@@ -469,15 +481,26 @@ export async function renewClubListing(
   return renew(db, { kind: "club", actorId, clubId }, id);
 }
 
-/** Ends a listing (`sold` or `removed`) and declines every buyer still waiting: one statement. */
+/**
+ * Ends a listing (`sold` or `removed`) and declines every buyer still
+ * waiting: one statement. Sold while a buyer is confirmed, a player's listing
+ * also opens its trade with that buyer (market_trades; one per listing, ever),
+ * to be confirmed by the buyer within TRADE_LIMITS.confirmDays.
+ */
 async function end(db: Db, h: Holder, id: number, to: "sold" | "removed", from: string[]): Promise<Result<null, "not_found">> {
   const { rows } = await db.query(
     `WITH ended AS (
        UPDATE market_listings SET status = $3, updated_at = now()
        WHERE id = $1 AND ${heldSql(h)} AND hidden_at IS NULL AND NOT removed_by_moderation AND status = ANY($5::text[])
-       RETURNING id
+       RETURNING id, seller_player_id, seller_club_id, club_id
      ), declined AS (
        UPDATE market_commitments SET state = 'declined', updated_at = now() WHERE listing_id IN (SELECT id FROM ended) AND state = 'requested'
+     ), trade AS (
+       INSERT INTO market_trades (listing_id, seller_id, buyer_id, club_id, confirm_by)
+       SELECT e.id, e.seller_player_id, c.buyer_id, e.club_id, now() + make_interval(days => ${TRADE_LIMITS.confirmDays})
+       FROM ended e JOIN market_commitments c ON c.listing_id = e.id AND c.state = 'confirmed'
+       WHERE $3 = 'sold' AND e.seller_club_id IS NULL AND c.buyer_id <> e.seller_player_id
+       ON CONFLICT (listing_id) DO NOTHING
      )
      SELECT id FROM ended`,
     [id, h.kind === "player" ? h.sellerId : h.clubId, to, h.kind === "player" ? h.clubIds : null, from],

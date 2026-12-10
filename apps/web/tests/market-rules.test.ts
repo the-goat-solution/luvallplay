@@ -56,7 +56,7 @@ test("the limits, lists and rules version are the plan's", () => {
   assert.deepEqual(MARKET_LIMITS, {
     title: [3, 80],
     description: 2000,
-    photos: [1, 6],
+    photos: [1, 10],
     priceMax: 10_000_000,
     activePerSeller: 20,
     question: 300,
@@ -65,7 +65,7 @@ test("the limits, lists and rules version are the plan's", () => {
     days: 30,
     renewals: 3,
   });
-  assert.equal(MARKET_RULES_VERSION, "2026-12");
+  assert.equal(MARKET_RULES_VERSION, "2026-12-10");
   assert.deepEqual(CATEGORIES, ["racquets", "shoes", "clothing", "bags", "balls_shuttles", "strings_grips", "training", "other"]);
   assert.deepEqual(CONDITIONS, ["new", "like_new", "good", "fair"]);
   assert.deepEqual(COMMIT_STATES, ["requested", "confirmed", "declined", "withdrawn", "released"]);
@@ -169,7 +169,7 @@ test("photos_required and too_many_photos", () => {
   assert.deepEqual(errorsOf(listing({ photoIds: undefined })), ["photos_required"]);
   assert.deepEqual(errorsOf(listing({ photoIds: [1, "2"] })), ["photos_required"]);
   assert.deepEqual(errorsOf(listing({ photoIds: [1, 0] })), ["photos_required"]);
-  assert.deepEqual(errorsOf(listing({ photoIds: [1, 2, 3, 4, 5, 6, 7] })), ["too_many_photos"]);
+  assert.deepEqual(errorsOf(listing({ photoIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] })), ["too_many_photos"]);
   assert.deepEqual(errorsOf(listing({ photoIds: [1, 2, 3, 4, 5, 6] })), []);
   // A photo given twice counts once.
   const twice = checkListing(listing({ photoIds: [5, 5, 6] }), ctx);

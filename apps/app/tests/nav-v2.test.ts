@@ -58,6 +58,9 @@ describe("tabs", () => {
   test("several clubs: a tab shows when any club has its module", () => {
     assert.deepEqual(ids([["shop"], ["arena"]]), ["home", "clubs", "compete", "me"]);
     assert.deepEqual(ids([["social"], []]), ["home", "community", "clubs", "me"]);
+    // Community holds the Marketplace too (its second tab): a club with only that still gets the tab.
+    assert.deepEqual(ids([["marketplace"]]), ["home", "community", "clubs", "me"]);
+    assert.deepEqual(ids([["shop"], ["marketplace", "arena"]]), ["home", "community", "clubs", "compete", "me"]);
     assert.deepEqual(ids([["social"], ["arena"]]), ["home", "community", "clubs", "compete", "me"]);
   });
   test("a club still loading counts as off, so a tab never flashes up and goes", () => {
@@ -119,7 +122,7 @@ describe("old addresses (deep links, push and email links, store links)", () => 
     assert.equal(go("/profile"), "/me");
     assert.equal(go("/profile", {}, "blocked-people"), "/me#blocked-people");
     assert.equal(go("/settings"), "/me#settings");
-    assert.equal(go("/player"), "/me#stats");
+    assert.equal(go("/player"), "/me/stats", "My stats is a page of its own, opened from Me");
     assert.equal(go("/membership", { card: "updated" }), "/c/three-wolves/about?card=updated");
     assert.equal(go("/calendar"), "/c/three-wolves/play");
     assert.equal(go("/polls"), "/c/three-wolves/polls");
@@ -204,11 +207,16 @@ describe("the club page", () => {
     assert.deepEqual(backTargetV2("/c/tw/polls/3"), { to: "/c/tw/polls", parent: "polls_title" });
     assert.deepEqual(backTargetV2("/c/tw/vision/track"), { to: "/c/tw/vision", parent: "club_vision" });
     assert.deepEqual(backTargetV2("/c/tw/family"), { to: "/me", parent: "nav_me" });
-    assert.deepEqual(backTargetV2("/c/tw/history"), { to: "/me", parent: "nav_me" });
+    assert.deepEqual(backTargetV2("/c/tw/history"), { to: "/me/stats", parent: "nav_stats" }, "the history opens from My stats");
     assert.deepEqual(backTargetV2("/c/tw/photos"), { to: "/me", parent: "nav_me" });
     assert.deepEqual(backTargetV2("/clubs/find"), { to: "/clubs", parent: "nav_clubs" });
     assert.deepEqual(backTargetV2("/inbox/4"), { to: "/inbox", parent: "ann_title" });
     assert.deepEqual(backTargetV2("/settings"), { to: "/me", parent: "nav_me" });
+    assert.deepEqual(backTargetV2("/me/stats"), { to: "/me", parent: "nav_me" });
+    // The Marketplace is Community's second tab: no Back on it; its pages lead back to it.
+    assert.equal(backTargetV2("/market"), null);
+    assert.deepEqual(backTargetV2("/market/mine"), { to: "/market", parent: "nav_market" });
+    assert.deepEqual(backTargetV2("/market/12"), { to: "/market", parent: "nav_market" });
     assert.deepEqual(backTargetV2("/community/posts/4"), { to: "/community", parent: "nav_community" });
   });
   test("every screen that isn't a tab has a way back that ends at a tab", () => {

@@ -58,6 +58,25 @@ Changes that only touch `apps/app` never need the bump.
 the workflow only runs on `main`, so revert the bad change on `main` first (a revert PR), then publish. The app takes any
 bundle `latest.json` names that it isn't already running, older or newer.
 
+## The first bundles after 3.0 (checklist)
+
+3.0.0 is a new shell series (`3.0`): bundles of the 2.1 series never run on it, and a 3.0 bundle never runs on a 2.1 app.
+Publishing a production 3.0 bundle therefore stops 2.1 apps taking bundles until they update through the store. So:
+
+1. **Wait until the 3.0.0 store apps are live** (iOS approved and released by hand, Android's staged rollout started) and
+   people have them. Check App Store Connect / Play Console; `OTA publish` itself doesn't know.
+2. **Preview first:** the Luvallplay Preview app is also built from `apps/native` (now 3.0.0). Run **iOS release** with
+   variant `preview` and upload on if there is no 3.0 preview build in TestFlight yet, install it, then **OTA publish → preview**
+   from `main`, and look at the change on the phone.
+3. **OTA publish → production** from `main`. The first one carries what merged after the store build was cut (these changes:
+   Home's highlight empty state, My profile → Marketplace in the old navigation, the shop and polls Back label).
+4. Raise `latest` for iOS and Android in `apps/web/lib/app-version-policy.ts` to `3.0.0` (a small PR) once the stores have it,
+   so 2.1 apps get the "A new version is out" notice. Leave `minimum` null unless 2.1 must stop working.
+5. Check Sentry for the next hour. To put the old bundle back, see "Doing a small fix".
+
+What may go over the air stays as above: anything in `apps/app` and the packages it uses. A change that needs the shell
+(a plugin, a permission, Swift or Kotlin, `capacitor.config.ts`) bumps the version again and goes through the stores.
+
 ## One-time setup (owner)
 
 You need the **public** Blob store the club photos already use (it's public; receipts' store is private and must not be

@@ -24,7 +24,7 @@ export const MARKET_LIMITS = {
 } as const;
 
 /** The marketplace rules a person accepted (with the 18+ confirmation). A new version asks everyone again. */
-export const MARKET_RULES_VERSION = "2026-12";
+export const MARKET_RULES_VERSION = "2026-12-10";
 
 export const CATEGORIES = ["racquets", "shoes", "clothing", "bags", "balls_shuttles", "strings_grips", "training", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];

@@ -30,7 +30,7 @@ const social: PartialMessages<SocialKey> = {
   feed_empty_button: "发第一篇帖子",
 
   preview_title: "社区",
-  preview_open: "打开社区",
+  preview_open: "更多",
   preview_none: "你的俱乐部还没有分享的比赛",
   preview_none_hint: "已确认的竞技场比赛会显示在这里。",
   preview_write: "发第一篇帖子",
@@ -757,6 +757,8 @@ const market: PartialMessages<MarketKey> = {
   rule_5: "已接受的请求要兑现，否则请释放买家。请在公共场所见面，付款前先检查物品。",
   rule_6_title: "举报不当内容",
   rule_6: "对违反这些规则的商品、提问或人，请举报。审核员会争取在 24 小时内查看（周末和公共假日可能需要更长时间），并可以隐藏商品或暂停其使用权限。",
+  rule_7_title: "公平评价",
+  rule_7: "交易完成后，买家和卖家可以互相打 1 到 5 星，也可以留下简短评语。评价会公开显示在你的市场资料页上，在双方都评价或 30 天后才会显示。请如实评价，不要写联系方式、侮辱性语言或个人信息。",
   suspended_title: "你的市场权限已暂停",
   suspended_body: "审核员已暂时暂停你使用市场。",
   err_photos_wait: "请等照片上传完成。",

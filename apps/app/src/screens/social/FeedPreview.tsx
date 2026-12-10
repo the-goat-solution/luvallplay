@@ -1,6 +1,6 @@
-// Home's "Community highlights" (docs/design/app-restructure): the few posts of the person's community that people
-// answered most (kudos and comments; with none answered, the newest), each as a short entry (who, when, what, a
-// photo's thumbnail, its kudos and comments) opening the post's own page, and "Open Community". Writing a post is
+// Home's "Community highlights" (docs/design/app-restructure): the five newest posts that involve the person (they
+// wrote them, or someone tagged them in them), newest first, each as a short entry (who, when, what, a photo's
+// thumbnail, its kudos and comments) opening the post's own page, and "More" (Community). Writing a post is
 // Community's own job now, so Home carries no composer. Self-contained, for Home to place:
 // - no Social (or suspended): nothing at all (as ShopSection with its module off);
 // - Social, not joined: one sentence and Join;
@@ -17,7 +17,7 @@ import { LoadError } from "../../components/LoadError.tsx";
 import { Picture } from "../../components/Picture.tsx";
 import { useNs } from "../../lib/ns-words.ts";
 import { navV2Enabled } from "../../lib/nav-flag.ts";
-import { useFeed, useFeedScope, useNow, useSocialMe } from "./data.ts";
+import { useFeed, useFeedScope, useNow, usePersonPosts, useSocialMe } from "./data.ts";
 import { ago, bodyLine, highlightPosts, isForEveryone, matchLine, personInitials, safePhotoUrl, scoreText, type Post, type SocialT } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 import "../../styles/social.css";
@@ -29,7 +29,7 @@ function postText(p: Post, t: SocialT, rank: (index: number) => string): string 
   return bodyLine(p);
 }
 
-export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: readonly string[] }) {
+export function FeedPreview({ limit = 5, clubs }: { limit?: number; clubs?: readonly string[] }) {
   const { t, locale, rank } = useSocialT();
   const w = useNs("hub", hub);
   const titleId = useId();
@@ -40,6 +40,8 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
   // "All": the feed's own list, whatever clubs Home shows. "My club": the clubs on Home.
   const shown = scope === "club" ? clubs : undefined;
   const feed = useFeed({ clubs: shown, scope, enabled: joined });
+  const mineId = me.data?.profile?.publicId ?? "";
+  const mine = usePersonPosts(mineId, joined && mineId !== "");
   const now = useNow();
 
   if (me.state === "off" || me.state === "suspended") return null;
@@ -54,6 +56,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
       {joined && (
         <Link to="/community" className="button button-quiet button-small feed-open">
           {t("preview_open")}
+          <span className="visually-hidden"> {w("home_community")}</span>
           <Icon name="chevronRight" size={18} />
         </Link>
       )}
@@ -72,7 +75,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
     );
   }
 
-  if (!feed.data && shown?.length !== 0) {
+  if ((!feed.data || (mineId !== "" && !mine.data && !mine.isError)) && shown?.length !== 0) {
     return (
       <section className="card stack feed-preview" aria-labelledby={titleId} aria-busy="true">
         {head}
@@ -84,7 +87,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
     );
   }
 
-  const posts = highlightPosts(feed.data?.pages[0]?.posts ?? [], limit);
+  const posts = highlightPosts([feed.data?.pages[0]?.posts ?? [], mine.data?.pages[0]?.posts ?? []], mineId, limit);
   const several = (clubs?.length ?? me.data?.clubs.length ?? 0) > 1;
   // A post from a club that isn't on Home (shared with everyone) is named by its club, as with several clubs.
   const home = new Set(clubs ?? me.data?.clubs.map((c) => c.slug) ?? []);

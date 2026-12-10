@@ -65,7 +65,7 @@ test("the limits, lists and rules version are the plan's", () => {
     days: 30,
     renewals: 3,
   });
-  assert.equal(MARKET_RULES_VERSION, "2026-12");
+  assert.equal(MARKET_RULES_VERSION, "2026-12-10");
   assert.deepEqual(CATEGORIES, ["racquets", "shoes", "clothing", "bags", "balls_shuttles", "strings_grips", "training", "other"]);
   assert.deepEqual(CONDITIONS, ["new", "like_new", "good", "fair"]);
   assert.deepEqual(COMMIT_STATES, ["requested", "confirmed", "declined", "withdrawn", "released"]);

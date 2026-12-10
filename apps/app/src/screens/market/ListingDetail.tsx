@@ -261,7 +261,8 @@ function BuyerPanel({ listing, joined, t }: { listing: Listing; joined: boolean;
     case "contact":
       body = (
         <div className="stack-tight">
-          <ContactCard listingId={listing.id} label={listing.club ? t("act_contact_club") : t("act_contact_seller")} t={t} />
+          {/* Contact stays while the sale is open: the seller has to mark it sold (to this buyer) before it is. Then the sale's own block takes over. */}
+          {!listing.trade && <ContactCard listingId={listing.id} label={listing.club ? t("act_contact_club") : t("act_contact_seller")} t={t} />}
           {/* Once it is marked sold to this buyer there is nothing to take back here: the sale's own block is where they answer. */}
           {!listing.trade && (
             <div>

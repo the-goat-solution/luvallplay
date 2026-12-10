@@ -89,19 +89,21 @@ describe("where they sit in the new navigation", () => {
 });
 
 describe("Home's highlights", () => {
-  const post = (id: number, kudos: number, comments: number, createdAt: string) => ({ id, kudos, comments, createdAt });
-  test("posts: the most answered first (kudos and comments together), the newest first among equals", () => {
-    const posts = [post(1, 0, 0, "2026-12-10T10:00:00Z"), post(2, 3, 2, "2026-12-08T10:00:00Z"), post(3, 1, 0, "2026-12-09T10:00:00Z"), post(4, 0, 1, "2026-12-09T12:00:00Z"), post(5, 2, 3, "2026-12-07T10:00:00Z")];
-    assert.deepEqual(highlightPosts(posts).map((p) => p.id), [2, 5, 4]);
-    assert.deepEqual(highlightPosts(posts, 2).map((p) => p.id), [2, 5]);
+  const post = (id: number, author: string, createdAt: string, tags: string[] = []) => ({ id, createdAt, author: { publicId: author }, tags: tags.map((publicId) => ({ publicId })) }) as never as Parameters<typeof highlightPosts>[0][number][number];
+  test("posts: only those that involve me (mine, or tagging me), each once, the newest first, five at most", () => {
+    const feed = [post(1, "x", "2026-12-10T10:00:00Z"), post(2, "me", "2026-12-08T10:00:00Z"), post(3, "y", "2026-12-09T10:00:00Z", ["me"]), post(4, "y", "2026-12-09T12:00:00Z", ["z"])];
+    const mine = [post(2, "me", "2026-12-08T10:00:00Z"), post(5, "me", "2026-12-01T10:00:00Z")];
+    assert.deepEqual(highlightPosts([feed, mine], "me").map((p) => p.id), [3, 2, 5]);
+    const many = Array.from({ length: 9 }, (_, i) => post(i + 1, "me", `2026-12-0${i + 1}T10:00:00Z`));
+    assert.deepEqual(highlightPosts([many], "me").map((p) => p.id), [9, 8, 7, 6, 5]);
+    assert.deepEqual(highlightPosts([many], "me", 2).map((p) => p.id), [9, 8]);
   });
-  test("posts: nothing answered yet is simply the newest; fewer than the limit is all of them; the list given is left as it was", () => {
-    const quiet = [post(1, 0, 0, "2026-12-08T10:00:00Z"), post(2, 0, 0, "2026-12-10T10:00:00Z"), post(3, 0, 0, "2026-12-09T10:00:00Z")];
-    assert.deepEqual(highlightPosts(quiet, 2).map((p) => p.id), [2, 3]);
-    assert.deepEqual(quiet.map((p) => p.id), [1, 2, 3]);
-    assert.deepEqual(highlightPosts([post(7, 0, 0, "2026-12-08T10:00:00Z")]).map((p) => p.id), [7]);
-    assert.deepEqual(highlightPosts([]), []);
-    assert.deepEqual(highlightPosts(quiet, 0), []);
+  test("posts: nothing involving me is empty; the lists given are left as they were", () => {
+    const feed = [post(1, "x", "2026-12-08T10:00:00Z"), post(2, "y", "2026-12-10T10:00:00Z")];
+    assert.deepEqual(highlightPosts([feed], "me"), []);
+    assert.deepEqual(highlightPosts([], "me"), []);
+    assert.deepEqual(highlightPosts([feed], "x", 0), []);
+    assert.deepEqual(feed.map((p) => p.id), [1, 2]);
   });
   const card = (id: number, photoUrl: string | null) => ({ id, photoUrl });
   test("listings: those with a photo first, each group in the order it came (newest first), six at most", () => {

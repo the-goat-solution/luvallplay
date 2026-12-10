@@ -1,7 +1,7 @@
 // The Marketplace's words (Marketplace plan): Admin's page of a club's own
 // listings (/admin/marketplace, Task 6), and the players' app's screens and
 // Home card (Task 7), with the Marketplace rules (MARKET_RULES_VERSION,
-// rule_1 … rule_6, each with a title: the owner and counsel should read them). Its own namespace, owned by lane S. The menu
+// rule_1 … rule_7, each with a title: the owner and counsel should read them). Its own namespace, owned by lane S. The menu
 // label is in the admin namespace (admin.ts), as every module's is.
 // English is the source; Vietnamese must have every key (the type says so),
 // and {var} placeholders are filled by format() in ./format.ts.
@@ -294,6 +294,8 @@ const en = {
   rule_5: "Honour a request you accepted, or release the buyer. Meet in a public place and check the item before you pay.",
   rule_6_title: "Report what's wrong",
   rule_6: "Report a listing, question or person that breaks these rules. Moderators aim to look within 24 hours (it can take longer at weekends and on public holidays) and can hide listings or pause access.",
+  rule_7_title: "Rate fairly",
+  rule_7: "After a sale, the buyer and the seller can each rate the other from 1 to 5 stars, with a short comment if they like. Ratings show on your Marketplace profile for everyone to read. They stay hidden until you have both rated or 30 days have passed. Rate what happened, with no contact details, insults or personal data.",
   suspended_title: "Your Marketplace access is paused",
   suspended_body: "A moderator paused your use of the Marketplace for now.",
   err_photos_wait: "Wait until the photos have uploaded.",
@@ -765,6 +767,8 @@ const vi: Messages<keyof typeof en> = {
   rule_5: "Giữ lời với yêu cầu bạn đã đồng ý, hoặc hủy giao dịch. Gặp nhau ở nơi công cộng và kiểm tra món đồ trước khi trả tiền.",
   rule_6_title: "Báo cáo điều sai",
   rule_6: "Báo cáo tin rao, câu hỏi hay người vi phạm các quy định này. Người kiểm duyệt cố gắng xem xét trong vòng 24 giờ (vào cuối tuần và ngày lễ có thể lâu hơn) và có thể ẩn tin rao hoặc tạm dừng quyền dùng Chợ.",
+  rule_7_title: "Đánh giá công bằng",
+  rule_7: "Sau mỗi giao dịch, người mua và người bán có thể đánh giá nhau từ 1 đến 5 sao, kèm nhận xét ngắn nếu muốn. Đánh giá hiển thị công khai trên hồ sơ Chợ của bạn. Đánh giá được ẩn cho đến khi cả hai đã đánh giá hoặc sau 30 ngày. Hãy đánh giá đúng những gì đã xảy ra, không ghi thông tin liên hệ, lời xúc phạm hay dữ liệu cá nhân.",
   suspended_title: "Quyền dùng Chợ của bạn đang bị tạm dừng",
   suspended_body: "Người kiểm duyệt đã tạm dừng quyền dùng Chợ của bạn.",
   err_photos_wait: "Hãy chờ ảnh tải lên xong.",
@@ -950,8 +954,8 @@ const vi: Messages<keyof typeof en> = {
   err_rating_not_allowed: "Đừng ghi số điện thoại, email, đường link hay tên ứng dụng chat trong nhận xét.",
 };
 
-/** How many Marketplace rules there are: rule_1 … rule_6, each with a title (rule_N_title). */
-export const MARKET_RULE_COUNT = 6;
+/** How many Marketplace rules there are: rule_1 … rule_7, each with a title (rule_N_title). */
+export const MARKET_RULE_COUNT = 7;
 
 export type MarketKey = keyof typeof en;
 export const market = { en, vi };

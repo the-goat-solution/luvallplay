@@ -142,12 +142,12 @@ const en = {
   donate_freq_once_d: "A single gift, right now",
   donate_freq_monthly: "Monthly",
   donate_freq_monthly_d: "Ongoing support, cancel anytime",
-  donate_amt_lbl: "Donation Amount (NZD)",
+  donate_amt_lbl: "Donation Amount ({currency})",
   donate_amt_ph: "25",
   donate_amt_hint:
     "Every contribution helps keep {clubName} running. Thank you!",
-  donate_amt_error: "Enter an amount between $2 and $5,000 NZD",
-  donate_pay_btn_pre: "Donate NZD $",
+  donate_amt_error: "Enter an amount between {min} and {max} {currency}",
+  donate_pay_btn_pre: "Donate {currency} {symbol}",
   donate_per_month_suffix: " / month",
   confirm_donate: "Thank You!",
   confirm_donate_body_once:
@@ -423,12 +423,12 @@ const vi: Messages<SiteKey> = {
   donate_freq_once_d: "Một khoản đóng góp, ngay bây giờ",
   donate_freq_monthly: "Hàng Tháng",
   donate_freq_monthly_d: "Ủng hộ liên tục, hủy bất cứ lúc nào",
-  donate_amt_lbl: "Số Tiền Ủng Hộ (NZD)",
+  donate_amt_lbl: "Số Tiền Ủng Hộ ({currency})",
   donate_amt_ph: "25",
   donate_amt_hint:
     "Mọi đóng góp đều giúp {clubName} duy trì hoạt động. Cảm ơn bạn!",
-  donate_amt_error: "Nhập số tiền từ $2 đến $5,000 NZD",
-  donate_pay_btn_pre: "Ủng Hộ NZD $",
+  donate_amt_error: "Nhập số tiền từ {min} đến {max} {currency}",
+  donate_pay_btn_pre: "Ủng Hộ {currency} {symbol}",
   donate_per_month_suffix: " / tháng",
   confirm_donate: "Cảm Ơn Bạn!",
   confirm_donate_body_once:

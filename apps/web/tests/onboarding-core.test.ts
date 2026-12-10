@@ -32,6 +32,8 @@ import {
   stepProblems,
   toSheet,
   type Draft,
+  ONBOARDING_COUNTRIES,
+  isTimeZone,
 } from "@luvallplay/core/onboarding";
 import { DEFAULT_CLUB_CONFIG } from "../lib/club-config.ts";
 
@@ -316,5 +318,30 @@ describe("CSV and the AI's sample", () => {
     assert.equal(sample.rows.length, 5);
     const sent = JSON.stringify(sample);
     assert.ok(!/club\.example|Smith|Person|555/.test(sent), sent);
+  });
+});
+
+describe("worldwide clubs", () => {
+  test("any country and any real time zone is kept; a made-up zone falls back to the country's", () => {
+    const vn = readDraft({ club: { country: "VN", timezone: "Asia/Ho_Chi_Minh", city: "Quận 3" } });
+    assert.equal(vn.club.country, "VN");
+    assert.equal(vn.club.timezone, "Asia/Ho_Chi_Minh");
+    assert.deepEqual(vn.club.languages, ["vi"]);
+    const us = readDraft({ club: { country: "US", timezone: "Pacific/Honolulu" } });
+    assert.equal(us.club.timezone, "Pacific/Honolulu", "a zone from another part of the world is allowed");
+    assert.equal(readDraft({ club: { country: "US", timezone: "Mars/Base" } }).club.timezone, "America/New_York");
+  });
+
+  test("every country has a code, a currency, a calling code and a zone the runtime knows", () => {
+    assert.ok(ONBOARDING_COUNTRIES.length >= 240);
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    for (const c of ONBOARDING_COUNTRIES) {
+      assert.match(c.code, /^[A-Z]{2}$/);
+      assert.match(c.currency, /^[A-Z]{3}$/, c.code);
+      assert.match(c.callingCode, /^\d{1,3}$/, c.code);
+      assert.ok(isTimeZone(c.timezone), `${c.code} ${c.timezone}`);
+      assert.notEqual(names.of(c.code), c.code, `${c.code} has a name`);
+    }
+    assert.equal(new Set(ONBOARDING_COUNTRIES.map((c) => c.code)).size, ONBOARDING_COUNTRIES.length);
   });
 });

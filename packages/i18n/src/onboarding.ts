@@ -51,7 +51,7 @@ const en = {
   f_slug_hint: "{host} — lower-case letters, numbers and dashes. Empty: made from the name.",
   f_sport: "Sport",
   f_country: "Country",
-  f_country_hint: "Sets the currency ({code}) and where the club's data is kept.",
+  f_country_hint: "Sets the currency ({code}). Any country in the world; club data is kept in Sydney for now.",
   f_timezone: "Time zone",
   f_city: "Town or city",
   f_contact: "Club's contact email",
@@ -69,8 +69,6 @@ const en = {
   "sport_table-tennis": "Table tennis",
   sport_squash: "Squash",
   sport_volleyball: "Volleyball",
-  country_NZ: "New Zealand",
-  country_AU: "Australia",
 
   // 2 Look & play
   look_title: "Look",
@@ -305,7 +303,7 @@ const vi: Messages<keyof typeof en> = {
   f_slug_hint: "{host} — chữ thường, số và dấu gạch ngang. Để trống: tạo từ tên.",
   f_sport: "Môn thể thao",
   f_country: "Quốc gia",
-  f_country_hint: "Quyết định đơn vị tiền ({code}) và nơi lưu dữ liệu của câu lạc bộ.",
+  f_country_hint: "Quyết định đơn vị tiền ({code}). Chọn được mọi quốc gia; dữ liệu câu lạc bộ hiện lưu ở Sydney.",
   f_timezone: "Múi giờ",
   f_city: "Thị trấn hoặc thành phố",
   f_contact: "Email liên hệ của câu lạc bộ",
@@ -323,8 +321,6 @@ const vi: Messages<keyof typeof en> = {
   "sport_table-tennis": "Bóng bàn",
   sport_squash: "Bóng quần",
   sport_volleyball: "Bóng chuyền",
-  country_NZ: "New Zealand",
-  country_AU: "Úc",
 
   look_title: "Giao diện",
   f_logo: "Logo",

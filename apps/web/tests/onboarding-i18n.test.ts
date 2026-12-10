@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { onboarding, ot, isOnboardingKey } from "@luvallplay/i18n/onboarding";
-import { IMPORT_FIELDS, ONBOARDING_COUNTRIES, ONBOARDING_SPORTS, PRESETS, WEEKDAYS, draftProblems, normaliseRows, cleanMapping, readDraft } from "@luvallplay/core/onboarding";
+import { IMPORT_FIELDS, ONBOARDING_SPORTS, PRESETS, WEEKDAYS, draftProblems, normaliseRows, cleanMapping, readDraft } from "@luvallplay/core/onboarding";
 import { at } from "@luvallplay/i18n/admin";
 import { COLOR_SCHEMES } from "@luvallplay/ui";
 import { auditLabel } from "../lib/admin-audit-labels.ts";
@@ -25,7 +25,6 @@ test("every key the screens build from a value exists", () => {
     ...PRESETS.flatMap((p) => [`preset_${p}`, `preset_${p}_d`]),
     ...WEEKDAYS.map((d) => `day_${d}`),
     ...ONBOARDING_SPORTS.map((s) => `sport_${s}`),
-    ...ONBOARDING_COUNTRIES.map((c) => `country_${c.code}`),
     ...["empty", "too_big", "unpacks_too_big", "too_many_rows", "too_many_columns", "old_excel", "unreadable", "wrong_type", "missing", "rate_limited"].map((e) => `file_${e}`),
     ...["dmy", "mdy", "ymd"].map((o) => `order_${o}`),
     ...COLOR_SCHEMES.map((s) => `scheme_${s.id}`),

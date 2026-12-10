@@ -6,7 +6,7 @@
 // built here are the same columns the seeds write (scripts/db/
 // seed-five-foxes.mjs writeClub), with every setting parseClubConfig asks
 // for, so a new club's settings load with no "problems".
-import { WEEKDAYS, countryOf, ONBOARDING_COUNTRIES, ONBOARDING_SPORTS, type Weekday } from "./countries.ts";
+import { WEEKDAYS, countryOf, DEFAULT_COUNTRY, isTimeZone, ONBOARDING_SPORTS, type Weekday } from "./countries.ts";
 
 export const PRESETS = ["free-social", "social", "competitive", "academy"] as const;
 export type Preset = (typeof PRESETS)[number];
@@ -52,7 +52,7 @@ export type Draft = {
 };
 
 export const EMPTY_DRAFT: Draft = {
-  club: { name: "", shortName: "", slug: "", sport: "badminton", country: ONBOARDING_COUNTRIES[0].code, city: "", timezone: ONBOARDING_COUNTRIES[0].timezone, contactEmail: "", languages: ["en"] },
+  club: { name: "", shortName: "", slug: "", sport: "badminton", country: DEFAULT_COUNTRY.code, city: "", timezone: DEFAULT_COUNTRY.timezone, contactEmail: "", languages: ["en"] },
   owner: { name: "", email: "" },
   look: { scheme: "court-green", primary: "", accent: "", logoUrl: null, font: null },
   setup: { preset: "social", paymentMode: "free", playDays: [], memberships: false },
@@ -88,8 +88,8 @@ export function readDraft(raw: unknown): Draft {
   const owner = isObj(d.owner) ? d.owner : {};
   const look = isObj(d.look) ? d.look : {};
   const setup = isObj(d.setup) ? d.setup : {};
-  const country = countryOf(str(club.country, 2)) ?? countryOf(EMPTY_DRAFT.club.country)!;
-  const timezone = country.timezones.includes(str(club.timezone, 60)) ? str(club.timezone, 60) : country.timezone;
+  const country = countryOf(str(club.country, 2)) ?? DEFAULT_COUNTRY;
+  const timezone = isTimeZone(str(club.timezone, 60)) ? str(club.timezone, 60) : country.timezone;
   const languages = (Array.isArray(club.languages) ? club.languages : []).filter((l): l is "en" | "vi" => l === "en" || l === "vi");
   const font = isObj(look.font) && str(look.font.family, 60) && str(look.font.src, 500) ? { family: str(look.font.family, 60), src: str(look.font.src, 500) } : null;
   const playDays = (Array.isArray(setup.playDays) ? setup.playDays : []).slice(0, 7).flatMap((p): PlayDay[] => {

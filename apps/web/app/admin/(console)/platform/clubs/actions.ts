@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
   cleanMapping,
+  countryOf,
   draftProblems,
   headerSignature,
   SLUG_RE,
@@ -76,6 +77,10 @@ export async function saveClubAction(fd: FormData): Promise<void> {
   const o = await loadOr404(id);
   if (o.status !== "draft") redirect(stepUrl(id, 2));
   const name = str(fd, "name");
+  // A new country with the old country's usual zone left as it was: the new country's usual zone (any zone can still be picked).
+  const pickedCountry = str(fd, "country");
+  const pickedZone = str(fd, "timezone");
+  const timezone = pickedCountry !== o.draft.club.country && pickedZone === o.draft.club.timezone ? (countryOf(pickedCountry)?.timezone ?? pickedZone) : pickedZone;
   // A typed address must be a well-formed one; a bad one isn't saved (the last good one stays).
   const typedSlug = str(fd, "slug").toLowerCase();
   const slugOk = !typedSlug || (SLUG_RE.test(typedSlug) && typedSlug.length <= 40);
@@ -88,7 +93,7 @@ export async function saveClubAction(fd: FormData): Promise<void> {
       slug: slugOk ? typedSlug || slugify(str(fd, "shortName") || name) : o.draft.club.slug,
       sport: str(fd, "sport"),
       country: str(fd, "country"),
-      timezone: str(fd, "timezone"),
+      timezone,
       city: str(fd, "city"),
       contactEmail: str(fd, "contactEmail"),
       languages: fd.getAll("languages").map(String),

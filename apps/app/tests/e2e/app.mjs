@@ -5343,7 +5343,7 @@ describe("APP · the club feed (Social)", () => {
     }
   });
 
-  test("APP66 · Social off for the club: no Club feed card on Home, only the safety contact in Settings, no Social after a game, none of its code downloaded, no Social request, and its addresses land on Home", async () => {
+  test("APP66 · Social off for the club: no Community highlights on Home, only the safety contact in Settings, no Social after a game, none of its code downloaded, no Social request, and its addresses land on Home", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
     await joinAs(token, "Smash Queen");
     await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'social'`);
@@ -5360,10 +5360,12 @@ describe("APP · the club feed (Social)", () => {
       });
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      // Home places the Club feed card in "Your club" (APP67 shows it with Social on): here it isn't there at all.
-      await page.locator(".home-area").first().waitFor();
-      assert.equal(await page.getByTestId("feed-preview").count(), 0, "no Club feed card");
-      assert.equal(await page.getByRole("heading", { name: "Community" }).count(), 0, "not even its heading");
+      // Home's highlights hold Community's (APP67 shows them with Social on): here they aren't there at all. Social off
+      // is known from the club's config, so once Home is drawn (its Next up block) the highlights have decided.
+      await page.locator(".home-lead").waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.locator("section.feed-preview").count(), 0, "no Community highlights");
+      assert.equal(await page.getByRole("heading", { name: "Community highlights" }).count(), 0, "not even their heading");
       assert.equal(await page.locator('a[href^="/community"]').count(), 0, "no way into the club feed on Home");
       await page.goto(`${APP}/profile`);
       await page.waitForSelector("text=Signed in as");
@@ -5389,14 +5391,15 @@ describe("APP · the club feed (Social)", () => {
     }
   });
 
-  test("APP68 · one post on its own page: Home's card opens it with its comments; out of sight it reads as missing. Editing your profile: problems said under their field, then saved", async () => {
+  test("APP68 · one post on its own page: Home's Community highlights (a post that tags me) open it with its comments; out of sight it reads as missing. Editing your profile: problems said under their field, then saved", async () => {
     const mia = await signedIn(PEOPLE.member.email);
     const pete = await signedIn(PEOPLE.player.email);
     try {
       const profile = await joinAs(mia.token, "Smash Queen");
       await joinAs(pete.token, "Pete the Smash");
       const words = `Net drills on Thursday ${Date.now()}`;
-      const post = await postAs(pete.token, words);
+      // Home highlights the posts that involve the person: Pete's tags Mia.
+      const post = await postAs(pete.token, `${words} with @{${profile.publicId}}`);
 
       const page = await mia.context.newPage();
       const problems = watch(page);
@@ -5405,11 +5408,12 @@ describe("APP · the club feed (Social)", () => {
       const card = page.getByTestId("feed-preview");
       const line = card.getByRole("link", { name: new RegExp(words) });
       assert.equal(await line.getAttribute("href"), `/community/posts/${post.id}`);
-      // Who wrote it, its kudos and comments, and a way to write one: the feed with its composer.
+      // Who wrote it (the tag read as her name), its kudos and comments, and More: the whole of Community.
       assert.match(await line.getAttribute("class"), /feed-post/);
       assert.match(await line.textContent(), /Pete the Smash · just now/);
+      assert.match(await line.textContent(), /with @Smash Queen/);
       await line.getByText("0 kudos").waitFor({ state: "attached" });
-      assert.equal(await card.getByRole("link", { name: "Write a post…" }).getAttribute("href"), "/community#write");
+      assert.equal(await card.getByRole("link", { name: /^More/ }).getAttribute("href"), "/community");
       await line.click();
       await page.waitForURL(`${APP}/community/posts/${post.id}`);
       await page.waitForSelector(FEED_READY);
@@ -5506,7 +5510,7 @@ describe("APP · the club feed (Social)", () => {
     }
   });
 
-  test("APP70 · the store review demo: the seed's demo account signs in by email code, finds the Club feed on Home, joins, sees the seeded posts and match results, reports a post and blocks its author", async () => {
+  test("APP70 · the store review demo: the seed's demo account signs in by email code, finds Community on Home, joins, sees the seeded posts and match results, reports a post and blocks its author", async () => {
     // The seed, run as an operator runs it (scripts/db/seed-review-demo.mjs): on a copy only, so the copy marker first.
     const seedEnv = { ...process.env, POSTGRES_URL: env.dbUrl, PRODUCTION_DATABASE_HOSTS: "ep-shiny-rain-a76n3kg6.ap-southeast-2.aws.neon.tech", SOCIAL_PILOT_TENANTS: "" };
     for (const k of ["VERCEL_ENV", "TENANT_SCOPE", "APP_DATABASE_URL"]) delete seedEnv[k];
@@ -5551,9 +5555,9 @@ describe("APP · the club feed (Social)", () => {
       await page.waitForURL(`${APP}/home`);
       await page.waitForSelector(ME_READY);
 
-      // Home → "Your club" → the Club feed card: not joined yet, so one sentence and Join.
-      const card = page.locator(".home-area-club section.feed-preview");
-      await card.getByRole("heading", { name: "Community" }).waitFor();
+      // Home → Community highlights: not joined yet, so one sentence and Join.
+      const card = page.locator(".home-highlights section.feed-preview");
+      await card.getByRole("heading", { name: "Community highlights" }).waitFor();
       await card.getByText("Share your games with your club, and with players in other clubs when you choose.").waitFor();
       await card.getByRole("link", { name: "Join" }).click();
       await page.waitForURL(`${APP}/community/join`);
@@ -5696,11 +5700,16 @@ describe("APP · the club feed (Social)", () => {
     }
   });
 
-  test("APP87 · Community: All (the default) shows another club's post shared with everyone, never its club-only one; My club hides it; the choice is kept on the device and Home's card follows it; a comment from here reaches its author", async () => {
+  test("APP87 · Community: All (the default) shows another club's post shared with everyone, never its club-only one; My club hides it; the choice is kept on the device and Home's highlights follow it; a comment from here reaches its author", async () => {
     const hanoi = await hanoiClub();
     const { context, token } = await signedIn(PEOPLE.member.email);
     try {
-      await joinAs(token, "Smash Queen");
+      const profile = await joinAs(token, "Smash Queen");
+      // Home highlights only posts that involve the person, so Linh's post for everyone tags Mia: the words' token and
+      // the tag row, as the server stores a tag (written here: tagging needs a club the two share, and Linh is in Hanoi
+      // Smash only, which the profile checks below rely on).
+      const sharedPost = (await db.query(`UPDATE social_posts SET body = body || $2 WHERE author_id = $1 AND body = $3 RETURNING id`, [hanoi.linh, ` @{${profile.publicId}}`, hanoi.shared])).rows[0].id;
+      await db.query(`INSERT INTO social_tags (post_id, tagged_id) VALUES ($1, $2)`, [sharedPost, await idOf(PEOPLE.member.email)]);
       const page = await context.newPage();
       const problems = watch(page);
       await page.goto(`${APP}/community`);
@@ -5746,11 +5755,12 @@ describe("APP · the club feed (Social)", () => {
       assert.equal(await page.getByRole("group", { name: "Show posts from" }).getByRole("button", { name: "My club" }).getAttribute("aria-pressed"), "true", "kept on this device");
       assert.equal(await postCard(page, hanoi.shared).count(), 0);
 
-      // Home's Community card follows it: My club, nothing from Hanoi; All, Linh's post, named by its club.
+      // Home's Community highlights follow it: My club, nothing from Hanoi (though it tags her); All, Linh's post, named
+      // by its club.
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      const homeCard = page.locator(".home-area-club section.feed-preview");
-      await homeCard.getByRole("heading", { name: "Community" }).waitFor();
+      const homeCard = page.locator(".home-highlights section.feed-preview");
+      await homeCard.getByRole("heading", { name: "Community highlights" }).waitFor();
       await homeCard.locator(".feed-posts, p.muted").first().waitFor();
       assert.equal(await homeCard.getByText(hanoi.shared).count(), 0, "My club: not on Home either");
       await page.goto(`${APP}/community`);
@@ -5761,7 +5771,7 @@ describe("APP · the club feed (Social)", () => {
       await shots(page, "community-feed-all");
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      const entry = page.locator(".home-area-club section.feed-preview").locator(".feed-post", { hasText: hanoi.shared });
+      const entry = page.locator(".home-highlights section.feed-preview").locator(".feed-post", { hasText: hanoi.shared });
       await entry.waitFor();
       await entry.locator(".feed-post-club", { hasText: "Hanoi Smash" }).waitFor();
       assert.deepEqual(problems, []);
@@ -5980,12 +5990,16 @@ describe("APP · the Marketplace", () => {
     return asked;
   };
 
-  test("APP71 · join from Home's \"From players\" card (18+ and the rules can't be skipped), then list with two photos: uploaded to the store and checked, the draft kept through a reload, a phone number refused under the title", async () => {
-    await resetMarket([PEOPLE.member.email]);
+  test("APP71 · from Home's Marketplace highlights to Community's Marketplace tab, Sell something asks to join first (18+ and the rules can't be skipped), then list with two photos: uploaded to the store and checked, the draft kept through a reload, a phone number refused under the title", async () => {
+    await resetMarket([PEOPLE.member.email, PEOPLE.player.email]);
     await marketOn(true);
     const { context } = await signedIn(PEOPLE.member.email);
     const miaId = await idOf(PEOPLE.member.email);
     try {
+      // Home's Marketplace highlights show only when something is listed: Pete has a racquet for sale.
+      const peteToken = await sessionToken(PEOPLE.player.email);
+      await joinAs(peteToken, "Pete Buys");
+      const petes = await listAs(peteToken, PEOPLE.player.email, { title: "Li-Ning shuttle tube, unopened", category: "balls_shuttles", condition: "new", priceMinor: 3000 });
       // A store connected (stood in for): market.me says how to upload, the handshake, the store's upload API, and registering.
       const handshakes = [];
       const added = [];
@@ -6030,11 +6044,11 @@ describe("APP · the Marketplace", () => {
       const problems = watch(page);
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      // Across Luvallplay, after the club area: one sentence and Join.
-      const across = page.getByRole("region", { name: "Across Luvallplay" });
-      const card = across.getByTestId("market-preview");
-      await card.getByRole("heading", { name: "From players" }).waitFor();
-      assert.equal(await page.evaluate(() => [...document.querySelectorAll(".home-area")].map((a) => a.classList.contains("home-area-across")).join()), "false,true", "after the club area");
+      // Home's Marketplace highlights, the last of Home's highlights: Pete's listing, readable before joining.
+      const card = page.getByRole("region", { name: "Marketplace highlights" });
+      await card.getByRole("heading", { name: "Marketplace highlights" }).waitFor();
+      await card.locator(`a[data-listing="${petes.id}"]`).waitFor();
+      assert.equal(await page.evaluate(() => document.querySelector(".home-highlights > :last-child")?.getAttribute("data-testid")), "market-preview", "after Community's");
       // A page that needs a member, opened before joining: Join, keeping the page asked for (it once kept /market/join itself).
       await page.goto(`${APP}/market/mine`);
       await page.getByRole("heading", { name: "Join the Marketplace" }).waitFor();
@@ -6042,8 +6056,14 @@ describe("APP · the Marketplace", () => {
       assert.equal(page.url(), `${APP}/market/join?next=%2Fmarket%2Fmine`);
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      await card.getByRole("link", { name: "Join the Marketplace" }).click();
-      await page.waitForURL(`${APP}/market/join`);
+      // Show all: the whole Marketplace, Community's Marketplace tab; selling there starts with joining.
+      await card.getByRole("link", { name: "Show all" }).click();
+      await page.waitForURL(`${APP}/market`);
+      await page.waitForSelector(READY);
+      assert.equal(await page.getByRole("tablist", { name: "Community" }).getByRole("tab", { name: "Marketplace" }).getAttribute("aria-selected"), "true");
+      await page.locator(`.market-grid a[data-listing="${petes.id}"]`).waitFor();
+      await page.locator(".market-head").getByRole("link", { name: "Sell something" }).click();
+      await page.waitForURL(`${APP}/market/join?next=%2Fmarket%2Fnew`);
       await page.getByRole("heading", { name: "Join the Marketplace" }).waitFor();
       assert.equal(await page.title(), "Marketplace · Three Wolves Badminton Club · Luvallplay");
       await page.getByLabel("Your name on the Marketplace").fill("Racquet Rae");
@@ -6060,13 +6080,12 @@ describe("APP · the Marketplace", () => {
       assert.equal(await page.getByLabel("I agree to the Marketplace rules.").isChecked(), true);
       assert.equal(await page.getByLabel("Your name on the Marketplace").inputValue(), "Racquet Rae", "the form kept what was typed");
       await page.getByRole("button", { name: "Join", exact: true }).click();
-      await page.waitForURL(`${APP}/market`);
+      // Joined: on to what was asked for, Sell something.
+      await page.waitForURL(`${APP}/market/new`);
       const member = (await db.query(`SELECT display_name, rules_version FROM market_members WHERE player_id = $1`, [miaId])).rows[0];
       assert.deepEqual([member.display_name, member.rules_version], ["Racquet Rae", RULES]);
 
       // Sell something: the rules line first, photos first.
-      await page.locator(".market-head").getByRole("link", { name: "Sell something" }).click();
-      await page.waitForURL(`${APP}/market/new`);
       await page.getByTestId("form-rules").filter({ hasText: "No phone numbers, emails or links. Buyers ask questions here." }).waitFor();
       const picture = Buffer.from(
         await page.evaluate(() => {
@@ -6179,8 +6198,8 @@ describe("APP · the Marketplace", () => {
       const tile = (l) => page.locator(`.market-grid a[data-listing="${l.id}"]`);
       await tile(racquet).waitFor();
       await tile(shoes).waitFor();
-      // Price first, then title, then town.
-      assert.deepEqual((await tile(racquet).innerText()).split("\n").map((s) => s.trim()).filter(Boolean), ["$150", racquet.title, "Hamilton"]);
+      // Price first, then title, then town; then the seller in short: their rating as a seller, and the ways to get it.
+      assert.deepEqual((await tile(racquet).innerText()).split("\n").map((s) => s.trim()).filter(Boolean), ["$150", racquet.title, "Hamilton", "No ratings yet", "How you get it: Pick-up, Public meet-up"]);
 
       // Filters: a category with nothing in it says so, naming it, and offers one button; the address keeps them.
       await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Bags" }).click();
@@ -6191,12 +6210,13 @@ describe("APP · the Marketplace", () => {
       await tile(racquet).waitFor();
       assert.equal(await tile(shoes).count(), 0);
       await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Everything" }).click();
+      // One search field: Enter searches at once (typing alone does after a pause).
       await page.getByLabel("Search listings").fill("size 42");
-      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await page.getByLabel("Search listings").press("Enter");
       await tile(shoes).waitFor();
       await tile(racquet).waitFor({ state: "detached" });
       await page.getByLabel("Search listings").fill("áo");
-      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await page.getByLabel("Search listings").press("Enter");
       await page.getByTestId("market-empty").getByText("Words of three letters or more.").waitFor();
 
       // The listing: the notice, the seller by their Marketplace name only.
@@ -6440,12 +6460,14 @@ describe("APP · the Marketplace", () => {
       await servePictures(pete.context);
       const page = await pete.context.newPage();
       const problems = watch(page);
-      // Home's "From players" leaves the club's own listings to Browse (the club shop is just above it).
+      // Home's Marketplace highlights (Home has no club shop now) show the club's listing too, with its Club badge;
+      // Show all opens the Marketplace.
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      await page.getByTestId("market-preview").getByRole("link", { name: "Sell something" }).waitFor();
-      assert.equal(await page.getByTestId("market-preview").locator(`a[data-listing="${id}"]`).count(), 0);
-      await page.goto(`${APP}/market`);
+      const highlight = page.getByTestId("market-preview").locator(`a[data-listing="${id}"]`);
+      await highlight.locator(".market-club-badge", { hasText: "Club" }).waitFor();
+      await page.getByTestId("market-preview").getByRole("link", { name: "Show all" }).click();
+      await page.waitForURL(`${APP}/market`);
       await page.waitForSelector(READY);
       const tile = page.locator(`.market-grid a[data-listing="${id}"]`);
       await tile.locator(".market-club-badge", { hasText: "Club" }).waitFor();
@@ -6621,7 +6643,7 @@ describe("APP · the Marketplace", () => {
 // ---------------------------------------------------------------------------
 
 describe("APP · one club, the production switch", () => {
-  test("APP78 · one club: the workflow's rows alone show nothing; with the pilot lists set to the club, a member finds the Club feed (the committee's post) and From players (a member's listing) on Home", async () => {
+  test("APP78 · one club: the workflow's rows alone show nothing; with the pilot lists set to the club, a member finds Community highlights (the committee's post, which tags them) and Marketplace highlights (a member's listing) on Home", async () => {
     const { runOperation } = await import(path.join(WEB_DIR, "scripts/db/ops.mjs"));
     const ops = (operation) => runOperation({ operation, apply: true, confirm: operation, client: db, out() {} });
     const before = (await db.query(`SELECT module_id, enabled FROM tenant_modules WHERE tenant_id = 1 AND module_id IN ('social', 'marketplace', 'moderation')`)).rows;
@@ -6650,27 +6672,32 @@ describe("APP · one club, the production switch", () => {
       await ops("social-on");
       await ops("market-on");
       // The rows are on; the deployment's lists are empty and its availability words blank: nothing shows.
-      const dark = await startSecondServer(env.serverEnv, { ...quiet, SOCIAL_PILOT_TENANTS: "", MARKET_PILOT_TENANTS: "" }, 3101);
+      // (Ports after the harness's own server's, so two runs on one machine don't meet.)
+      const dark = await startSecondServer(env.serverEnv, { ...quiet, SOCIAL_PILOT_TENANTS: "", MARKET_PILOT_TENANTS: "" });
       servers.push(dark);
       to = dark.base;
       const page = await mia.context.newPage();
       const problems = watch(page);
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      assert.equal(await page.locator(".home-area-club section.feed-preview").count(), 0, "no Club feed card");
-      assert.equal(await page.getByTestId("market-preview").count(), 0, "no From players card");
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.locator("section.feed-preview").count(), 0, "no Community highlights");
+      assert.equal(await page.getByTestId("market-preview").count(), 0, "no Marketplace highlights");
       for (const p of ["/social/me", "/market/me"]) assert.equal((await call("GET", p, olivia)).status, 404, p);
       dark.stop();
 
       // The lists name the one club: both open, for it alone.
-      const lit = await startSecondServer(env.serverEnv, { ...quiet, SOCIAL_PILOT_TENANTS: "1", MARKET_PILOT_TENANTS: "1" }, 3102);
+      const lit = await startSecondServer(env.serverEnv, { ...quiet, SOCIAL_PILOT_TENANTS: "1", MARKET_PILOT_TENANTS: "1" });
       servers.push(lit);
       to = lit.base;
+      const profiles = [];
       for (const [token, name] of [[olivia, "Olivia (committee)"], [miaToken, "Mia M"]]) {
         const now = (await call("GET", "/social/me", token)).json;
         if (!now.profile || !now.rulesCurrent) assert.equal((await call("POST", "/social/me", token, { displayName: name, visibility: "club", adultConfirmed: true, rulesVersion: now.rulesVersion })).status, 200);
+        profiles.push((await call("GET", "/social/me", token)).json.profile);
       }
-      const posted = await call("POST", "/social/posts", olivia, { clubId: 1, body: words });
+      // Home highlights the posts that involve the person: the committee's tags Mia.
+      const posted = await call("POST", "/social/posts", olivia, { clubId: 1, body: `${words} @{${profiles[1].publicId}}` });
       assert.equal(posted.status, 201, JSON.stringify(posted.json));
       for (const [token, name] of [[pete, "Pete P"], [miaToken, "Mia M"]]) {
         const m = (await call("GET", "/market/me", token)).json;
@@ -6683,10 +6710,10 @@ describe("APP · one club, the production switch", () => {
 
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      await page.locator(".home-area-club section.feed-preview").getByRole("heading", { name: "Community" }).waitFor();
-      await page.locator(".home-area-club section.feed-preview").getByText(words).waitFor();
+      await page.locator("section.feed-preview").getByRole("heading", { name: "Community highlights" }).waitFor();
+      await page.locator("section.feed-preview").getByText(words).waitFor();
       const market = page.getByTestId("market-preview");
-      await market.getByRole("heading", { name: "From players" }).waitFor();
+      await market.getByRole("heading", { name: "Marketplace highlights" }).waitFor();
       await market.getByText(title).waitFor();
       // The committee's post in the Club feed, and the member's listing in Browse.
       await page.goto(`${APP}/community`);
@@ -6696,8 +6723,9 @@ describe("APP · one club, the production switch", () => {
       await page.waitForSelector('[data-screen="nav_market"][data-state="ready"]');
       await page.getByText(title).first().waitFor();
       // The second servers name their own address in the club's look (fonts, logo), which the app's CSP (built for
-      // :3100) doesn't list: a harness artifact, as production has one API host. Anything else is a problem.
-      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p) && !/^Loading the (font|image) 'http:\/\/localhost:310[12]\/[^']+' violates the following Content Security Policy/.test(p)), []);
+      // the first server's port) doesn't list: a harness artifact, as production has one API host. Anything else is a problem.
+      const second = new RegExp(`^Loading the (font|image) '(${servers.map((s) => s.base).join("|")})/[^']+' violates the following Content Security Policy`);
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p) && !second.test(p)), []);
     } finally {
       for (const s of servers) s.stop();
       // The Arena poll can still be on its way through the forwarding stub: let it go quietly.

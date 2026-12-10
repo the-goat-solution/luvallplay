@@ -50,7 +50,9 @@ import path from "node:path";
 // light fills keeps the navy ink, about 0.1 KB of drawing code, which is on the first screen), main being at the limit.
 // css: 19 (was 17.7; owner decision 10 Dec 2026) for the app refresh's flat sections and pop blocks, the Community and
 // Marketplace v2 screens' shared styles and the Vietnamese cut-off fixes; the 3.0.0 build measured 18.9 KB.
-const BUDGET_KB = { js: 162.9, css: 19, fonts: 150 };
+// js: 164 (was 162.9; owner decision 10 Dec 2026) for Home's "posts that involve me" highlights and the Community/Marketplace
+// routes in the shared client and router (the 3.0.0 build measured 163.9 KB); the screens themselves stay in lazy chunks.
+const BUDGET_KB = { js: 164, css: 19, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

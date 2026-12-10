@@ -166,8 +166,20 @@ const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
 const tabLabels = (page) => page.locator(".shell-nav .tab span").allTextContents();
 
+/**
+ * Home's Play calendar opens inside the status block (screens/me/NextUp.tsx): closed until the person opens it with its
+ * button ("Play calendar", aria-expanded), and kept open on this device after that. `name`: the button's words (another language).
+ */
+async function openCalendar(page, name = "Play calendar") {
+  const toggle = page.locator(".next-block").getByRole("button", { name, exact: true });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  await page.locator(".next-cal .cal-card").waitFor();
+}
+
 /** Home's Play calendar in its List view (the next five play days); the choice is kept on this device. */
 async function listView(page) {
+  await openCalendar(page);
   const list = page.getByRole("region", { name: "Play calendar" }).getByRole("group", { name: "Calendar view" }).getByRole("button", { name: "List", exact: true });
   if ((await list.getAttribute("aria-pressed")) !== "true") await list.click();
   await page.locator(".cal-card .cal-rows").waitFor();
@@ -176,6 +188,7 @@ async function listView(page) {
 /** The full calendar (Home's "Show all (n)"): every play day of the five weeks, by month, as rows. */
 const CALENDAR_READY = '[data-screen="calendar"][data-state="ready"]';
 async function allDays(page) {
+  await openCalendar(page);
   await page.getByRole("region", { name: "Play calendar" }).getByRole("link", { name: /^Show all \(\d+\)/ }).click();
   await page.waitForSelector(CALENDAR_READY);
 }
@@ -475,7 +488,8 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     // The way in at the club she isn't a member of; memberships themselves are in My profile.
     assert.equal(await page.locator(".membership").count(), 0);
     assert.match(await page.locator(".join").textContent(), /Harbour Smash/);
-    // One calendar: both clubs' days. In the week strip each club's dots are in its own colour.
+    // One calendar, opened inside the status card: both clubs' days. In the week strip each club's dots are in its own colour.
+    await openCalendar(page);
     const harbourDay = page.locator(`.cal-day[data-date="${HARBOUR_DAYS[0].date}"]`);
     assert.equal(await harbourDay.locator(".cal-dot-open").evaluate((el) => el.style.getPropertyValue("--club")), "#7a1f3d", "Harbour's dot, in Harbour's colour");
     assert.match(await harbourDay.getAttribute("aria-label"), /1 session, 6 spots left$/);
@@ -490,9 +504,9 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     await sheet.getByRole("button", { name: "Cancel" }).click();
     await page.goBack();
     await page.waitForSelector(ME_READY);
-    // Messages from both: the messages icon counts both, and so does the shortcut under the status card (Home has no Messages card).
+    // Messages from both: the messages icon in the top bar counts both (Home has no Messages card, and no shortcuts).
     assert.equal(await page.locator(".top-actions .badge").textContent(), "2", "the messages icon counts both clubs");
-    assert.equal(await page.locator(".quick-links .badge").textContent(), "2", "and so does the shortcut");
+    assert.equal(await page.locator(".quick-links").count(), 0, "no shortcuts on Home");
     assert.equal(await page.locator(".threads").count(), 0, "no Messages card on Home");
     assert.equal(await page.locator('[id]').evaluateAll((els) => { const ids = els.map((e) => e.id); return ids.length - new Set(ids).size; }), 0, "no id twice on the page");
 
@@ -508,6 +522,7 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     await page.waitForSelector(ME_READY);
     assert.equal(await filter.getByRole("button", { name: "Harbour Smash" }).getAttribute("aria-pressed"), "true");
     await filter.getByRole("button", { name: "All clubs" }).click();
+    assert.equal(await page.locator(".next-block").getByRole("button", { name: "Play calendar" }).getAttribute("aria-expanded"), "true", "the calendar left open, kept on this device");
     assert.ok((await page.locator(".cal-row").count()) > 2, "the List view, kept on this device");
 
     // My profile: one card per club, each tagged; the pill counts the memberships.
@@ -638,7 +653,10 @@ describe("APP · Me (the home tab)", () => {
   const dayKey = (page, d) => page.evaluate((key) => new Date(`${key}T00:00:00Z`).toLocaleDateString("en-NZ", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }), d);
   // The Play calendar opens on the club's next play day, hers or not (src/screens/me/calendar.ts firstPlayDay). The
   // seed's Wednesday comes before her Friday except on a Wednesday or Thursday, so a journey about her day chooses it.
-  const chooseDay = (page, date) => page.locator(`.cal-day[data-date="${date}"]`).click();
+  const chooseDay = async (page, date) => {
+    await openCalendar(page);
+    await page.locator(`.cal-day[data-date="${date}"]`).click();
+  };
 
   test("APP16 · a member's Me: header, next up, membership card, calendar and inbox, from the same data as the website", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
@@ -660,20 +678,24 @@ describe("APP · Me (the home tab)", () => {
     assert.match(await nextCard.textContent(), /Included/);
     assert.equal(await page.locator(".membership").count(), 0, "the membership is in My profile");
     assert.equal(await page.locator(".join").count(), 0, "no join card for a member");
-    // The Play calendar opens on its week strip, at the club's next play day (APP16b goes through it).
+    // The Play calendar is inside the status card, closed while there is a next play day (its button says so);
+    // opened, it shows its week strip at the club's next play day (APP16b goes through it).
+    const toggle = nextCard.getByRole("button", { name: "Play calendar", exact: true });
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await page.getByRole("region", { name: "Play calendar" }).count(), 0, "closed: not on the page");
+    await openCalendar(page);
     const calendar = page.getByRole("region", { name: "Play calendar" });
+    assert.equal(await toggle.getAttribute("aria-controls"), await page.locator(".next-cal").getAttribute("id"));
     assert.equal(await calendar.getByRole("button", { name: "Week", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("data-date"), data.calendar[0].date);
     assert.equal(await calendar.getByRole("link", { name: `Show all (${data.calendar.length})` }).getAttribute("href"), "/calendar");
-    // The status card shows her standing as a member: days left, and the plan with when it ends.
-    assert.equal(await nextCard.locator(".hero-stat-value").textContent(), String(data.membership.daysLeft));
-    assert.ok((await nextCard.locator(".court-art").count()) === 1, "the court drawn behind it");
-    // Messages: no card on Home; the shortcut under the status card (with the unread count) and the icon in the top bar open the inbox.
+    // The status card (Home's one block) shows her standing as a member in one line: days left, and when it renews.
+    assert.equal(await page.locator("[data-screen=nav_home] .hero").count(), 1, "one block: the status card");
+    assert.equal(await nextCard.locator(".next-standing").textContent(), `${data.membership.daysLeft} ${data.membership.daysLeft === 1 ? "day" : "days"} left · Renews ${await dayKey(page, data.membership.periodEnd)}`);
+    // Messages: no card and no shortcut on Home; the icon in the top bar (with the unread count) opens the inbox.
     assert.equal(await page.locator(".threads").count(), 0);
     assert.equal(await page.getByRole("region", { name: "Messages" }).count(), 0);
-    const shortcut = page.locator(".quick-links").getByRole("link", { name: /^Messages/ });
-    assert.equal(await shortcut.getAttribute("href"), "/inbox");
-    assert.match(await shortcut.textContent(), data.inbox.unread > 0 ? new RegExp(String(data.inbox.unread)) : /Messages/);
+    assert.equal(await page.locator(".quick-links").count(), 0, "no shortcuts on Home");
     assert.equal(await page.locator(".top-actions .head-icon").getAttribute("href"), "/inbox");
     assert.equal(await page.locator(".welcome").count(), 0);
     // My profile (her picture in the top bar): name, the membership pill, and the membership: plan and day, status, days left, Manage.
@@ -682,7 +704,7 @@ describe("APP · Me (the home tab)", () => {
     assert.equal(await page.locator(".profile-head h1").textContent(), "Mia Member");
     assert.equal(await page.locator(".profile-head .pill").textContent(), `Active · renews ${await dayKey(page, data.membership.periodEnd)}`);
     const card = page.locator(".membership");
-    assert.equal(await card.getByRole("heading").textContent(), "Monthly · Fridays");
+    assert.equal(await card.getByRole("heading").textContent(), "Monthly\u00a0· Fridays", "the plan and its day kept together (a no-break space)");
     assert.equal(await card.locator(".status").textContent(), "Active");
     assert.equal(await card.locator(".stat-value").textContent(), String(data.membership.daysLeft));
     const manage = card.getByRole("link", { name: /Manage membership/ });
@@ -703,6 +725,7 @@ describe("APP · Me (the home tab)", () => {
     try {
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
+      await openCalendar(page);
       const calendar = page.getByRole("region", { name: "Play calendar" });
       // Week: today is the filled one; the club's next play day is chosen. Hers, chosen: its button says all of it.
       assert.equal(await calendar.locator('.cal-day[aria-current="date"]').count(), 1);
@@ -729,11 +752,12 @@ describe("APP · Me (the home tab)", () => {
       const nextWeek = calendar.getByRole("button", { name: "Next week" });
       const page_ = (n) => page.waitForFunction((want) => { const el = document.querySelector(".cal-strip"); return Math.round(el.scrollLeft / el.clientWidth) === want; }, n);
       assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
-      // Slim, so the days keep their width; the tap area reaches outward into the card's padding: 44pt, over no day.
+      // Slim, so the days keep their width; 44pt tall, and the tap area reaches outward into the screen's side gutter (the card is flat: 8px), over no day and never past the screen's edge.
       for (const [chevron, out] of [[prevWeek, -1], [nextWeek, 1]]) {
         const b = await chevron.boundingBox();
         assert.ok(b.height >= 44 && b.width <= 28, JSON.stringify(b));
-        const edge = out < 0 ? b.x - 17 : b.x + b.width + 17;
+        const edge = out < 0 ? b.x - 7 : b.x + b.width + 7;
+        assert.ok(edge > 0 && edge < (page.viewportSize()?.width ?? 0), "inside the screen");
         const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".cal-step")?.getAttribute("aria-label") ?? null, [edge, b.y + b.height / 2]);
         assert.equal(hit, await chevron.getAttribute("aria-label"), "44pt to touch, outward");
       }
@@ -973,6 +997,7 @@ describe("APP · Me (the home tab)", () => {
         await page.goto(`${APP}/me`);
         await page.waitForSelector(ME_READY);
         assert.equal(await page.locator(".membership, .join").count(), 0, email);
+        await openCalendar(page);
         assert.ok((await page.locator(".cal-card .cal-dot").count()) >= 1, "the calendar's play days");
         await context.close();
       }
@@ -988,11 +1013,15 @@ describe("APP · Me (the home tab)", () => {
     await page.goto(`${APP}/me`);
     await page.waitForSelector(ME_READY);
     await page.getByRole("heading", { name: "Sắp tới" }).waitFor();
-    await page.getByRole("heading", { name: "Lịch chơi" }).waitFor();
+    // The Play calendar's button in the status card, then the calendar it opens (named for screen readers).
+    await openCalendar(page, "Lịch chơi");
+    await page.getByRole("region", { name: "Lịch chơi" }).getByRole("heading", { name: "Lịch chơi" }).waitFor();
+    // A play day in the strip, said in Vietnamese.
+    assert.match(await page.locator(".cal-day[aria-pressed='true']").getAttribute("aria-label"), /^(Thứ|Chủ nhật)/i);
     assert.match(await page.locator(".greeting h1").textContent(), /^Chào buổi (sáng|chiều|tối), Mia$/);
     await page.goto(`${APP}/profile`);
     await page.waitForSelector(PROFILE_READY);
-    assert.equal(await page.locator(".membership").getByRole("heading").textContent(), "Hàng tháng · Thứ Sáu");
+    assert.equal(await page.locator(".membership").getByRole("heading").textContent(), "Hàng tháng\u00a0· Thứ Sáu");
     assert.match(await page.locator(".profile-head .pill").textContent(), /^Hoạt động · gia hạn /);
     await context.close();
   });
@@ -1030,8 +1059,8 @@ describe("APP · the inbox", () => {
     try {
       await page.goto(`${APP}/me`);
       await page.waitForSelector(ME_READY);
-      // Home has no list of messages: the shortcut opens the inbox, and the unread conversation opens from there.
-      await page.locator(".quick-links").getByRole("link", { name: /^Messages/ }).click();
+      // Home has no list of messages: the messages icon in the top bar opens the inbox, and the unread conversation opens from there.
+      await page.locator(".top-actions").getByRole("link", { name: /^Messages, \d+ unread$/ }).click();
       await page.waitForURL(`${APP}/inbox`);
       await page.locator(".thread.unread a").first().click();
       await page.waitForURL(`${APP}/inbox/${id}`);
@@ -2045,7 +2074,9 @@ async function withStripe(context) {
 
 describe("APP · the club shop", () => {
 
-  test("APP37 · the shop: Home's strip opens it on /shop; fits and sizes with stock, a cash reservation and its cancelling, and paying by card through Stripe's form", async () => {
+  // Home's shop strip was taken away when Home was streamlined (docs/design/app-restructure): the shop is one of the
+  // club's own pages, reached from My profile's "Club pages".
+  test("APP37 · the shop: My profile's Club pages open it on /shop (Home has no shop strip); fits and sizes with stock, a cash reservation and its cancelling, and paying by card through Stripe's form", async () => {
     const shop = await seedShop(db);
     const { context } = await signedIn(PEOPLE.player.email);
     const page = await context.newPage();
@@ -2053,15 +2084,20 @@ describe("APP · the club shop", () => {
     try {
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      // Home: a strip of tiles, each opening its product on /shop; no sizes or paying on Home.
-      const strip = page.getByRole("region", { name: "Club shop" });
-      const tile = strip.getByRole("link", { name: /E2E Tee/ });
-      await tile.waitFor();
+      // Home: no shop on it, and no way into it from there; the full shop is its own page.
+      assert.equal(await page.getByRole("region", { name: "Club shop" }).count(), 0, "no shop strip on Home");
+      assert.equal(await page.locator("[data-screen=nav_home] a[href^='/shop']").count(), 0);
       assert.equal(await page.locator("article.product").count(), 0, "the full shop is its own page");
-      assert.equal(await tile.getAttribute("href"), `/shop#product-${shop.product}`);
-      await tile.click();
-      await page.waitForURL(`${APP}/shop#product-${shop.product}`);
+      // My profile (the picture in the top bar) → Club pages → Club shop.
+      await page.locator(".top-actions .head-avatar").click();
+      await page.waitForSelector(PROFILE_READY);
+      const entry = page.getByRole("region", { name: "Club pages" }).getByRole("link", { name: "Club shop" });
+      assert.equal(await entry.getAttribute("href"), "/shop");
+      await entry.click();
+      await page.waitForURL(`${APP}/shop`);
       await page.waitForSelector(SHOP_READY);
+      // Each product keeps its own anchor on the page (/shop#product-…).
+      await page.locator(`article.product[aria-labelledby="product-${shop.product}"]`).waitFor();
       assert.equal(await page.title(), "Club shop · Three Wolves Badminton Club · Luvallplay");
       const tee = page.locator("article.product", { hasText: "E2E Tee" });
       await tee.waitFor();
@@ -2117,35 +2153,74 @@ describe("APP · the club shop", () => {
   });
 });
 
-describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
-  test("APP67 · Home: one status card, then \"Your club\" under the club's name (play days, messages, the club feed only with Social, the shop strip); no Across Luvallplay while it has nothing; /shop sells as before; several clubs narrowed to one wear that club's colours", async () => {
+describe("APP · Home, streamlined (docs/design/app-restructure; the look: docs/design/home-makeover.md)", () => {
+  // Home was two areas ("Your club" with the play days, the club feed and the shop strip; "Across Luvallplay"). The
+  // owner streamlined it: a greeting, one status card (the Play calendar opens inside it), then the highlights:
+  // Community highlights (the five newest posts that involve me, with More) and Marketplace highlights (only when
+  // something is listed). The shop strip and the Membership / Club shop / Polls buttons are gone from Home: the club's
+  // own pages are reached from My profile's "Club pages".
+  test("APP67 · Home: one status card, then Community highlights (only with Social; the five newest posts that involve me, newest first, and More) and no Marketplace highlights while nothing is listed; no shop strip and no club page buttons (the shop sells as before from My profile's Club pages); with several clubs a club's things wear its colours (the status card, its calendar rows), the page Luvallplay's", async () => {
     const shop = await seedShop(db);
-    const { context } = await signedIn(PEOPLE.member.email);
+    const { context, token } = await signedIn(PEOPLE.member.email);
     const page = await context.newPage();
     const problems = watch(page);
+    const mia = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.member.email])).rows[0].id;
+    const olivia = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.owner.email])).rows[0].id;
+    const hadProfile = async (id) => (await db.query(`SELECT 1 FROM social_profiles WHERE player_id = $1`, [id])).rowCount > 0;
+    const miaHad = await hadProfile(mia);
+    const oliviaHad = await hadProfile(olivia);
+    const stamp = Date.now().toString(36);
     try {
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      assert.equal(await page.locator(".hero").count(), 1, "one hero: the status card");
-      const area = page.getByRole("region", { name: /^Three Wolves Badminton Club\W+Your club$/ });
-      await area.waitFor();
-      assert.match(await area.locator(".home-area-head").textContent(), /^Three Wolves Badminton Club\b.*Your club$/, "the club's name over its area");
-      assert.equal(await area.locator(".home-area-head .club-badge").count(), 1, "and its mark");
-      // Inside it (a phone: one column), the club feed first, right under the status card, then the play days and the shop.
-      await area.getByRole("region", { name: "Community" }).waitFor();
-      await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: /E2E Tee/ }).waitFor();
-      const order = await area.locator("section.card h2").allTextContents();
-      assert.deepEqual(order.slice(0, 3), ["Community", "Play calendar", "Club shop"]);
-      // The club feed is a block, not a shortcut as well.
-      assert.equal(await page.locator(".quick-links").getByRole("link", { name: "Community" }).count(), 0);
-      // The messages are not a card on Home: a shortcut under the status card, and the icon in the top bar.
-      assert.equal(await area.getByRole("region", { name: "Messages" }).count(), 0);
-      // Nothing of Luvallplay's own to show (no Marketplace yet): no area, no "coming soon".
+      assert.equal(await page.locator("[data-screen=nav_home] .hero").count(), 1, "one block: the status card");
+      // The club's own pages aren't on Home: no shop strip, no Membership / Club shop / Polls buttons, no shortcuts.
+      assert.equal(await page.getByRole("region", { name: "Club shop" }).count(), 0, "no shop strip");
+      assert.equal(await page.locator("[data-screen=nav_home] a[href^='/shop'], [data-screen=nav_home] a[href^='/polls'], [data-screen=nav_home] a[href^='/membership']").count(), 0, "no club page buttons");
+      assert.equal(await page.locator(".quick-links, .home-area-club, .home-area-across").count(), 0);
       assert.equal(await page.getByText("Across Luvallplay").count(), 0);
-      assert.equal(await page.locator(".home-area-across").count(), 0);
+      // No Marketplace for the club (it starts off here): no Marketplace highlights, no "coming soon".
+      assert.equal(await page.getByRole("region", { name: "Marketplace highlights" }).count(), 0);
+      // Community highlights, under the status card: not in Community yet, so one sentence and Join.
+      const highlights = page.getByRole("region", { name: "Community highlights" });
+      await highlights.getByRole("link", { name: "Join" }).waitFor();
+      assert.equal(await highlights.getByRole("link", { name: /^More/ }).count(), 0, "More only once joined");
+      const order = await page.locator(".home-lead, .home-highlights > section").evaluateAll((els) => els.map((el) => el.className.split(" ").find((c) => ["home-lead", "feed-preview"].includes(c))));
+      assert.deepEqual(order, ["home-lead", "feed-preview"], "the status card first, then the highlights");
 
-      // /shop sells as before: a cash reservation, then cancelled.
-      await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: "Show all" }).click();
+      // In Community, with posts: hers, one that tags her, and one that doesn't involve her (not on her Home).
+      const join = await fetch(`${api}/social/me`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ displayName: "Smash Queen", visibility: "club", adultConfirmed: true, rulesVersion: "2026-12" }) });
+      assert.equal(join.status, 200, await join.text());
+      const miaPublic = (await db.query(`SELECT public_id FROM social_profiles WHERE player_id = $1`, [mia])).rows[0].public_id;
+      await db.query(`INSERT INTO social_profiles (player_id, public_id, display_name, visibility, adult_confirmed_at, rules_version) VALUES ($1, 'OliviaOwnr67', 'Olivia O.', 'club', now(), '2026-12') ON CONFLICT (player_id) DO NOTHING`, [olivia]);
+      // Oldest first: six of hers (the oldest won't fit in five), then Olivia's that tags her, then Olivia's own (the newest of all).
+      const words = (n) => `Highlight ${n} ${stamp}`;
+      for (let i = 1; i <= 6; i++) await db.query(`INSERT INTO social_posts (author_id, club_id, kind, body, created_at) VALUES ($1, 1, 'text', $2, now() - make_interval(mins => $3))`, [mia, words(i), 20 - i]);
+      const tagged = (await db.query(`INSERT INTO social_posts (author_id, club_id, kind, body, created_at) VALUES ($1, 1, 'text', $2, now() - interval '2 minutes') RETURNING id`, [olivia, `${words("tag")} with @{${miaPublic}}`])).rows[0].id;
+      await db.query(`INSERT INTO social_tags (post_id, tagged_id) VALUES ($1, $2)`, [tagged, mia]);
+      await db.query(`INSERT INTO social_posts (author_id, club_id, kind, body, created_at) VALUES ($1, 1, 'text', $2, now() - interval '1 minute')`, [olivia, words("other")]);
+      await page.addInitScript(() => localStorage.removeItem("lp.cache"));
+      await page.reload();
+      await page.waitForSelector(ME_READY);
+      await highlights.locator(".feed-posts:not([aria-hidden])").waitFor();
+      const bodies = (await highlights.locator(".feed-post-body").allTextContents()).map((t) => t.trim());
+      assert.equal(bodies.length, 5, JSON.stringify(bodies));
+      assert.match(bodies[0], new RegExp(`^${words("tag")} with @`), "the post that tags her, the newest that involves her, first");
+      assert.deepEqual(bodies.slice(1), [words(6), words(5), words(4), words(3)], "then hers, newest first; the sixth doesn't fit");
+      assert.ok(!bodies.some((b) => b.includes(words("other"))), "a post that doesn't involve her isn't on her Home");
+      const more = highlights.getByRole("link", { name: /^More/ });
+      assert.equal(await more.getAttribute("href"), "/community");
+      assert.equal(await highlights.getByRole("link", { name: "Join" }).count(), 0);
+      // An entry opens its post.
+      await highlights.locator(".feed-post", { hasText: words(6) }).click();
+      await page.waitForURL(/\/community\/posts\/\d+$/);
+      await page.goBack();
+      await page.waitForSelector(ME_READY);
+
+      // The shop sells as before, reached from My profile's Club pages: a cash reservation, then cancelled.
+      await page.locator(".top-actions .head-avatar").click();
+      await page.waitForSelector(PROFILE_READY);
+      await page.getByRole("region", { name: "Club pages" }).getByRole("link", { name: "Club shop" }).click();
       await page.waitForURL(`${APP}/shop`);
       await page.waitForSelector(SHOP_READY);
       const tee = page.locator("article.product", { hasText: "E2E Tee" });
@@ -2153,16 +2228,10 @@ describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
       await tee.getByRole("button", { name: /M · 2 left/ }).click();
       await tee.getByRole("button", { name: "Reserve & pay cash at a play day" }).click();
       await tee.getByRole("status").filter({ hasText: /Reserved! Bring \$45(\.00)? cash/ }).waitFor();
-      // Home's strip says so in one line.
-      await page.getByRole("link", { name: "Home" }).first().click();
-      await page.waitForSelector(ME_READY);
-      await page.getByRole("region", { name: "Club shop" }).getByText(/^Your order: E2E Tee/).waitFor();
-      await page.goto(`${APP}/shop`);
-      await page.waitForSelector(SHOP_READY);
       await page.getByRole("button", { name: "Cancel reservation" }).click();
       await page.getByRole("heading", { name: "Your orders" }).waitFor({ state: "detached" });
 
-      // Social off for the club: no Club feed card, and no Social request.
+      // Social off for the club: no Community highlights, and no Social request.
       await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'social'`);
       const asked = [];
       page.on("request", (r) => {
@@ -2171,33 +2240,46 @@ describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
       await page.addInitScript(() => localStorage.removeItem("lp.cache"));
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      await page.getByRole("region", { name: "Club shop" }).waitFor();
-      assert.equal(await page.getByRole("region", { name: "Community" }).count(), 0);
+      await page.locator(".next-block").waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByRole("region", { name: "Community highlights" }).count(), 0);
       assert.deepEqual(asked, []);
       assert.deepEqual(problems, []);
     } finally {
       await db.query(`UPDATE tenant_modules SET enabled = TRUE WHERE tenant_id = 1 AND module_id = 'social'`);
+      await db.query(`DELETE FROM social_posts WHERE body LIKE $1`, [`Highlight % ${stamp}%`]);
+      if (!miaHad) await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [mia]);
+      if (!oliviaHad) await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [olivia]);
       await shop.undo();
       await context.close();
     }
 
-    // Several clubs: "Your clubs" in Luvallplay's look; narrowed to one, its area wears that club's colours.
+    // Several clubs: Home in Luvallplay's look; narrowed to one, that club's things on it wear its colours (its play days
+    // in the calendar; its next day on the status card when there is one). A club's own things wear its look with the
+    // new navigation (components/club-look.ts; the store app's), turned on here on this device as its tests do (lib/nav-flag.ts).
     const two = await signedIn(PEOPLE.member.email);
     await withSecondClub(two.context);
+    await two.context.addInitScript(() => localStorage.setItem("luvallplay.navV2", "1"));
     const p2 = await two.context.newPage();
     try {
       await p2.goto(`${APP}/home`);
       await p2.waitForSelector(`${ME_READY}[data-home="clubs"]`);
-      const clubsArea = p2.getByRole("region", { name: "Your clubs" });
-      await clubsArea.waitFor();
-      assert.equal(await clubsArea.getAttribute("data-look-scope"), null);
+      const primaries = (sel) => p2.locator(sel).evaluateAll((els) => [...new Set(els.map((el) => getComputedStyle(el).getPropertyValue("--primary").trim().toLowerCase()))]);
+      // All clubs: her next day is Three Wolves', and the status card wears its colours.
+      assert.match(await p2.locator(".next-up").textContent(), /Three Wolves Badminton Club/);
+      const twoPrimary = (await primaries(".next-block"))[0];
+      assert.notEqual(twoPrimary, COURT_GREEN, "Three Wolves' colours, not Luvallplay's");
       await p2.getByRole("group", { name: "Show" }).getByRole("button", { name: "Harbour Smash" }).click();
-      const one = p2.getByRole("region", { name: /^Harbour Smash\W+Your club$/ });
-      await one.waitFor();
-      assert.equal(await one.getAttribute("data-look-scope"), "");
-      await p2.waitForFunction(() => getComputedStyle(document.querySelector(".home-area-club")).getPropertyValue("--primary").trim().toLowerCase() === "#7a1f3d");
+      // Harbour Smash: nothing booked there (its way in instead), the calendar open on its days, each in its colours.
+      await p2.locator(".next-up .join").waitFor();
+      await listView(p2);
+      assert.deepEqual([...new Set(await p2.locator(".cal-row .club-tag-name").allTextContents())], ["Harbour Smash"]);
+      assert.deepEqual(await primaries(".cal-row"), ["#7a1f3d"], "Harbour's rows in Harbour's colour");
       assert.equal((await look(p2)).primary, COURT_GREEN, "the page itself stays Luvallplay's");
       await p2.getByRole("group", { name: "Show" }).getByRole("button", { name: "All clubs" }).click();
+      await openCalendar(p2);
+      await p2.locator(".cal-row").first().waitFor();
+      assert.deepEqual((await primaries(".cal-row")).sort(), [twoPrimary, "#7a1f3d"].sort(), "all clubs: each row its own club's");
     } finally {
       await two.context.close();
     }
@@ -3255,8 +3337,8 @@ describe("APP · every screen's states (build plan §7: loading, empty, error, o
       // A conversation (here one that isn't there, once it can be asked for).
       ["/inbox/999999", `${club}/messages/*`, "text=That conversation isn't here."],
       ["/settings", `${api}/account/profile`, "#details-title, [data-screen='nav_settings'] form"],
-      // Cards on Me: the shop and My photos.
-      ["/me", `${club}/shop`, ME_READY],
+      // The shop (its own page: Home has no shop strip any more), and My photos' card on My profile.
+      ["/shop", `${club}/shop`, "[data-screen='shop'] article.product, [data-screen='shop'] p.muted[role='status']"],
       ["/profile", `${club}/me/photos`, '[data-testid="my-photos"]'],
     ];
     const failing = { status: 500, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify({ error: "failed" }) };
@@ -3582,9 +3664,21 @@ describe("APP · layout (build plan §4.4)", () => {
         }
         // Touch targets: every tab and every control is at least 44px tall (measured once the blocks have slid into place).
         await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+        // A control drawn slimmer (Home's "Can't make it" in the compact status card) reaches 44px with a ::before laid
+        // over it, outward (from inside its border): what counts is the height that takes a tap, checked just inside each end.
         const small = await page.evaluate(() =>
           [...document.querySelectorAll(".tab, .head-icon, .icon-button, .button, .choice, .field input, .thread-link, .back")]
-            .map((el) => ({ what: el.textContent?.trim().slice(0, 30), h: el.getBoundingClientRect().height }))
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              const s = getComputedStyle(el);
+              const b = getComputedStyle(el, "::before");
+              const out = (inset, border) => Math.max(0, -(parseFloat(inset) || 0) - parseFloat(border));
+              const [up, down] = b.content !== "none" && b.position === "absolute" && s.position !== "static" ? [out(b.top, s.borderTopWidth), out(b.bottom, s.borderBottomWidth)] : [0, 0];
+              const x = r.left + r.width / 2;
+              const takes = (y) => el.contains(document.elementFromPoint(x, y));
+              const reach = r.height > 0 && (up || down) && takes(r.top - up + 0.5) && takes(r.bottom + down - 0.5) ? up + down : 0;
+              return { what: el.textContent?.trim().slice(0, 30), h: r.height + reach };
+            })
             .filter((x) => x.h > 0 && x.h < 43.99),
         );
         assert.deepEqual(small, [], `${route} at ${width}px has small touch targets`);
@@ -4576,7 +4670,8 @@ describe("APP · the cutover's fixes", () => {
       await viewer.waitFor();
       assert.equal(requested.some((u) => /PhotoViewer/.test(u)), true);
       assert.equal(await viewer.getAttribute("aria-label"), "E2E Tee — Photo 1");
-      const scaleIs = (n) => page.waitForFunction((n) => document.querySelector(".viewer-slide img").style.transform.includes(`scale(${n})`), n);
+      // The scale the photo is drawn at (the browser writes it rounded: 1.66667).
+      const scaleIs = (n) => page.waitForFunction((n) => { const m = /scale\(([\d.]+)\)/.exec(document.querySelector(".viewer-slide img").style.transform); return !!m && Math.abs(Number(m[1]) - n) < 0.001; }, n);
       const img = viewer.locator(".viewer-slide").first().locator("img");
       await scaleIs(1);
       // Double-tap zooms in about the tap, and again zooms out.
@@ -4585,13 +4680,18 @@ describe("APP · the cutover's fixes", () => {
       assert.equal(await viewer.getByRole("button", { name: "Zoom out" }).count(), 1);
       await img.dblclick();
       await page.waitForFunction(() => document.querySelector(".viewer-slide img").style.transform.includes("scale(1)"));
-      // The zoom button and the keys do it without a gesture.
+      // The zoom button and the keys do it without a gesture: the button in and back out; + and − a step (×1.5) at a
+      // time, 0 back to fit (as on a desktop's photo viewers).
       await viewer.getByRole("button", { name: "Zoom in" }).click();
       await scaleIs(2.5);
       await page.keyboard.press("-");
+      await scaleIs(2.5 / 1.5);
+      await page.keyboard.press("0");
       await scaleIs(1);
       await page.keyboard.press("+");
-      await scaleIs(2.5);
+      await scaleIs(1.5);
+      await page.keyboard.press("+");
+      await scaleIs(1.5 * 1.5);
       await shots(page, "shop-viewer-zoomed");
       await viewer.getByRole("button", { name: "Zoom out" }).click();
       await shots(page, "shop-viewer");
@@ -7160,7 +7260,10 @@ describe("APP · loading skeletons and going back to Home", () => {
     "reduced motion": { forward: [], back: [] },
   };
 
-  test("APP83 · back to Home from a page of its own (Messages, the shop): it moves as a pushed page does, in reverse, yet Home is where it was left, laid out once, from the first frame (a slow phone)", async () => {
+  // Home's shop shortcut is gone (the shop is reached from My profile now): the second page of its own that Home opens
+  // is the full calendar, from the Play calendar's "Show all" (the calendar opened inside the status card, which also
+  // gives Home the length to be left scrolled down).
+  test("APP83 · back to Home from a page of its own (Messages, the full calendar): it moves as a pushed page does, in reverse, yet Home is where it was left, laid out once, from the first frame (a slow phone)", async () => {
     for (const [kind, want] of Object.entries(MOVES)) {
       const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, hasTouch: true, isMobile: true, reducedMotion: kind === "reduced motion" ? "reduce" : "no-preference" });
       if (kind === "no view transition") await context.addInitScript(() => delete Document.prototype.startViewTransition);
@@ -7172,12 +7275,15 @@ describe("APP · loading skeletons and going back to Home", () => {
         await page.goto(`${APP}/home`);
         await page.waitForSelector(ME_READY);
         await page.waitForLoadState("networkidle");
+        await openCalendar(page);
+        await page.waitForLoadState("networkidle");
         await page.waitForTimeout(1200);
-        for (const [via, to] of [[".top-actions a[href='/inbox']", "/inbox"], [".quick-links a[href='/shop']", "/shop"]]) {
+        for (const [via, to] of [[".top-actions a[href='/inbox']", "/inbox"], [".next-cal .cal-foot a[href='/calendar']", "/calendar"]]) {
           const where = `${kind}, ${to}`;
           await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 600));
           await page.waitForTimeout(300);
           const left = await page.evaluate(() => ({ scroll: document.querySelector(".shell-main").scrollTop, blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.left)}:${Math.round(r.top)}`; }) }));
+          assert.ok(left.scroll > 100, `${where}: Home left scrolled down (${left.scroll} px)`);
           const forward = await recordFrames(page, via, 700);
           await page.waitForURL(`**${to}`);
           const forwardMoves = [...new Set(forward.flatMap((f) => f.move))].sort();
@@ -7217,9 +7323,13 @@ describe("APP · loading skeletons and going back to Home", () => {
         await page.goto(`${APP}/home`);
         await page.waitForSelector(ME_READY);
         await page.waitForLoadState("networkidle");
+        // The Play calendar open inside the status card: Home long enough to be left scrolled down (streamlined, it is short).
+        await openCalendar(page);
         await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 600));
         // (The router notes a scroll from its scroll event, a frame later.)
         await page.waitForTimeout(300);
+        const left = await page.evaluate(() => document.querySelector(".shell-main").scrollTop);
+        assert.ok(left > 100, `${kind}: Home left scrolled down (${left} px)`);
         await page.evaluate(() => document.querySelector(".top-actions a[href='/inbox']").click());
         await page.waitForURL("**/inbox");
         await page.waitForTimeout(800);
@@ -7236,7 +7346,7 @@ describe("APP · loading skeletons and going back to Home", () => {
         await page.waitForTimeout(600);
         const still = await page.screenshot();
         assert.ok(!film[0].equals(still) && !film[1].equals(still), `${kind}: the first frames after Back differ from where it ends`);
-        assert.equal(await page.evaluate(() => document.querySelector(".shell-main").scrollTop), 600, `${kind}: where it was left`);
+        assert.equal(await page.evaluate(() => document.querySelector(".shell-main").scrollTop), left, `${kind}: where it was left`);
       } finally {
         await context.close();
       }
@@ -7274,7 +7384,13 @@ describe("APP · loading skeletons and going back to Home", () => {
     });
     const page = await context.newPage();
     try {
+      // The calendar opens inside the status card: opened, its code is already here (fetched with Home's).
       await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await openCalendar(page);
+      assert.equal(await page.evaluate(() => window.__calSkeleton), 0, "opened: no frame without the card");
+      // Left open (kept on this device), Home starts with it: there with Home's first frame.
+      await page.reload();
       await page.waitForSelector(ME_READY);
       await page.locator(".cal-card").waitFor();
       assert.equal(await page.evaluate(() => window.__calSkeleton), 0, "no frame without the card");
@@ -7469,9 +7585,10 @@ describe("APP · sheets and dialogs clear of iPhone Duo's capsules", () => {
             } else if (Math.abs(b.x + b.width / 2 - W / 2) > 2) problems.push(`${where}: not centred ${JSON.stringify(b)}`);
           };
 
-          // Home's ⋮ on a play day: its actions, in a sheet.
+          // Home's ⋮ on a play day (in the Play calendar, opened inside the status card): its actions, in a sheet.
           await page.goto(`${APP}/home`);
           await page.waitForSelector(ME_READY);
+          await openCalendar(page);
           await page.getByRole("button", { name: /^Actions for / }).first().click();
           const actions = page.getByRole("dialog", { name: /^Actions for / });
           await check("Home's ⋮ sheet", actions, "sheet");
@@ -7547,12 +7664,15 @@ describe("APP · sheets and dialogs clear of iPhone Duo's capsules", () => {
       await page.waitForSelector(ME_READY);
       await page.waitForLoadState("networkidle");
       assert.equal(await page.locator(".shell[data-native-nav]").count(), 1, "the system's bars are the shell's");
+      // A page of its own from Home (its shop shortcut is gone): the full calendar, from the Play calendar's "Show all".
+      await openCalendar(page);
       await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 400));
       await page.waitForTimeout(300);
       const left = await page.evaluate(() => ({ scroll: document.querySelector(".shell-main").scrollTop, blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)) }));
-      await page.evaluate(() => document.querySelector(".quick-links a[href='/shop']").click());
-      await page.waitForURL("**/shop");
-      await page.waitForSelector(SHOP_READY);
+      assert.ok(left.scroll > 100, `Home left scrolled down (${left.scroll} px)`);
+      await page.evaluate(() => document.querySelector(".next-cal .cal-foot a[href='/calendar']").click());
+      await page.waitForURL("**/calendar");
+      await page.waitForSelector(CALENDAR_READY);
       await page.waitForTimeout(600);
       await page.evaluate(() => {
         window.__frames = [];

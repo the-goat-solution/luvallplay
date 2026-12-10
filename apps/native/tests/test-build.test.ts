@@ -68,7 +68,7 @@ test("the marketing version comes from package.json (3.0.0); the build number is
   assert.doesNotMatch(android, /github\.run_number \*/, "no arithmetic inside a GitHub expression");
   assert.match(android, /ANDROID_VERSION_NAME: \$\{\{ steps\.version\.outputs\.name \}\}/);
   const gradle = read("../android/app/build.gradle");
-  assert.match(gradle, /versionName System\.getenv\("ANDROID_VERSION_NAME"\) \?: "2\.1\.3"/);
+  assert.match(gradle, /versionName System\.getenv\("ANDROID_VERSION_NAME"\) \?: "3\.0\.0"/);
   const pbx = read("../ios/App/App.xcodeproj/project.pbxproj");
   assert.equal((pbx.match(/MARKETING_VERSION = 2\.1\.3;/g) ?? []).length, 2);
 });

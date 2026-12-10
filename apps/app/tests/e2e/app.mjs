@@ -2167,7 +2167,11 @@ describe("APP · Home, streamlined (docs/design/app-restructure; the look: docs/
     const mia = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.member.email])).rows[0].id;
     const olivia = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.owner.email])).rows[0].id;
     const hadProfile = async (id) => (await db.query(`SELECT 1 FROM social_profiles WHERE player_id = $1`, [id])).rowCount > 0;
-    const miaHad = await hadProfile(mia);
+    // An earlier journey (APP34) leaves Mia in Community; this one starts from "not joined yet", so it takes her out and
+    // puts her back as it found her.
+    const miaBefore = (await db.query(`SELECT * FROM social_profiles WHERE player_id = $1`, [mia])).rows[0];
+    if (miaBefore) await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [mia]);
+    const miaHad = false;
     const oliviaHad = await hadProfile(olivia);
     const stamp = Date.now().toString(36);
     try {
@@ -6693,15 +6697,15 @@ describe("APP · the Marketplace", () => {
   });
 
   test("APP77 · a person a moderator paused on the Marketplace: no \"From players\" on Home, every Marketplace page says it is paused (with the way Home); once lifted, it is all back", async () => {
-    await resetMarket([PEOPLE.member.email, PEOPLE.player.email]);
+    await resetMarket([PEOPLE.coach.email, PEOPLE.player.email]);
     await marketOn(true);
-    const mia = await signedIn(PEOPLE.member.email);
+    const cora = await signedIn(PEOPLE.coach.email);
     const pete = await signedIn(PEOPLE.player.email);
     const peteId = await idOf(PEOPLE.player.email);
     try {
-      await joinAs(mia.token, "Racquet Rae");
+      await joinAs(cora.token, "Racquet Rae");
       await joinAs(pete.token, "Pete Buys");
-      const listing = await listAs(mia.token, PEOPLE.member.email, { title: "Yonex shuttles, a tube" });
+      const listing = await listAs(cora.token, PEOPLE.coach.email, { title: "Yonex shuttles, a tube" });
       await db.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'market', 'e2e')`, [peteId]);
       const page = await pete.context.newPage();
       const problems = watch(page);
@@ -6727,7 +6731,7 @@ describe("APP · the Marketplace", () => {
     } finally {
       await db.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [peteId]);
       await marketOn(false);
-      await mia.context.close();
+      await cora.context.close();
       await pete.context.close();
     }
   });

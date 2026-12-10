@@ -16,6 +16,7 @@ import { migrate } from "../scripts/db/migrate.mjs";
 import { suspend } from "../lib/moderation/suspensions.ts";
 import { fileReport } from "../lib/moderation/reports.ts";
 import { act, clubQueue, platformQueue } from "../lib/moderation/queue.ts";
+import { clubTradeRatings } from "../lib/marketplace/club.ts";
 import { moderationSeal } from "../lib/moderation/seal.ts";
 import type { NotifyInput } from "../lib/notify-player.ts";
 import { joinMarket } from "../lib/marketplace/members.ts";
@@ -993,6 +994,12 @@ describe("the Marketplace's trades, trade ratings, delivery options and search",
         // Hide: out of the summary, the list, and the other person's view; its writer sees it is hidden.
         assert.deepEqual(await act(db, { playerId: ADAM, tenantId: 1, platform: false }, filed.value.id, "hide", { reason: "Rule 2" }), { ok: true, value: { status: "actioned" } });
         assert.equal((await rows(`SELECT state FROM market_trade_ratings WHERE id = $1`, [ratingId]))[0].state, "hidden");
+        // Admin's read-only list (the club's owners and admins): what a profile shows, the hidden one marked and without its words.
+        const listed = await clubTradeRatings(db, ADAM, 1, opt);
+        assert.ok(listed.ok, JSON.stringify(listed));
+        assert.deepEqual(listed.value.map((r) => [r.by, r.as, r.stars, r.comment, r.state]).sort(), [["Mia W.", "buyer", 5, null, "visible"], ["Pete R.", "seller", 1, null, "hidden"]]);
+        assert.ok(!JSON.stringify(listed.value).includes("@"));
+        assert.deepEqual(await clubTradeRatings(db, QUINN, 1, opt), { ok: false, code: "forbidden" });
         assert.equal((await summary(QUINN, MIA)).ratings.asSeller.count, 0);
         assert.deepEqual((await memberRatingsPage(db, QUINN, await publicIdOf(MIA), {}, opt)), { ok: true, value: { ratings: [], next: null } });
         assert.equal((await trade(MIA, s.tradeId)).theirRating, null);

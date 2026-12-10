@@ -2590,7 +2590,7 @@ export const market_listings = pgTable("market_listings", {
 	check("market_listings_renewals_check", sql`renewals BETWEEN 0 AND 3`),
 	check("market_listings_terms_version_check", sql`terms_version >= 1`),
 	check("market_listings_removed_by_moderation_check", sql`NOT removed_by_moderation OR status = 'removed'::text`),
-	check("market_listings_delivery_options_check", sql`delivery_options = ANY (ARRAY[ARRAY['delivery'::text], ARRAY['pickup'::text], ARRAY['meetup'::text], ARRAY['delivery'::text, 'pickup'::text], ARRAY['delivery'::text, 'meetup'::text], ARRAY['pickup'::text, 'meetup'::text], ARRAY['delivery'::text, 'pickup'::text, 'meetup'::text]])`),
+	check("market_listings_delivery_options_check", sql`cardinality(delivery_options) BETWEEN 1 AND 3 AND delivery_options <@ ARRAY['delivery', 'pickup', 'meetup']::text[] AND delivery_options IN (ARRAY['delivery'], ARRAY['pickup'], ARRAY['meetup'], ARRAY['delivery', 'pickup'], ARRAY['delivery', 'meetup'], ARRAY['pickup', 'meetup'], ARRAY['delivery', 'pickup', 'meetup'])`),
 ]);
 
 // A listing's photos in order (the first is the cover). One photo, one listing.

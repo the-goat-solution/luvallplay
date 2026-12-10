@@ -19,7 +19,7 @@
 // is always this deployment's own: the form names a listing, never a club.
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { parsePrice } from "@luvallplay/core/marketplace";
+import { MARKET_LIMITS, parsePrice } from "@luvallplay/core/marketplace";
 import { mk, type MarketKey } from "@luvallplay/i18n/market";
 import { recordAdminAction } from "@/lib/admin-audit";
 import { requireFreshAdminActor } from "@/lib/admin-step-up";
@@ -61,6 +61,8 @@ const ERRORS: MarketKey[] = [
   "err_sport_invalid",
   "err_photos_required",
   "err_too_many_photos",
+  "err_delivery_required",
+  "err_delivery_invalid",
   "err_banned_item",
   "err_not_allowed",
   "err_city_invalid",
@@ -118,7 +120,7 @@ async function photosOf(formData: FormData, actorId: number, clubId: number): Pr
   const files = formData.getAll("upload").filter((f): f is File => typeof f === "object" && f !== null && "size" in f && (f as File).size > 0);
   if (files.length === 0) return { ids };
   if (!publicBlobConfigured()) return { error: "err_no_store" };
-  for (const file of files.slice(0, 6)) {
+  for (const file of files.slice(0, MARKET_LIMITS.photos[1])) {
     try {
       const url = await uploadPublicImage(file, `${SOCIAL_PHOTO_FOLDERS.market}/${actorId}`);
       const made = await registerSocialPhoto(sql, actorId, { clubId, purpose: "market", url, width: null, height: null, bytes: file.size }, { allowed: (db, p, c) => clubAdmin(db, p, c) });
@@ -150,7 +152,7 @@ export async function createAction(formData: FormData): Promise<void> {
     return back("toastError", photos.error);
   }
   const input = Object.fromEntries(FIELDS.map((f) => [f, String(formData.get(f) ?? "")]));
-  const result = await createClubListing(sql, ctx.player.id, clubId, { ...input, priceMinor: await priceOf(formData.get("price"), clubId), photoIds: photos.ids });
+  const result = await createClubListing(sql, ctx.player.id, clubId, { ...input, priceMinor: await priceOf(formData.get("price"), clubId), photoIds: photos.ids, deliveryOptions: formData.getAll("delivery").map(String) });
   await audit(result, result.ok ? result.value.id : null);
   return answer(result, "done_create");
 }
@@ -174,6 +176,8 @@ export async function updateAction(formData: FormData): Promise<void> {
   const patch: Record<string, unknown> = Object.fromEntries(FIELDS.map((f) => [f, String(formData.get(f) ?? "")]));
   patch.priceMinor = await priceOf(formData.get("price"), clubId);
   patch.photoIds = photos.ids;
+  // The boxes ticked, as they are: none ticked is refused (delivery_required), never read as "leave it".
+  patch.deliveryOptions = formData.getAll("delivery").map(String);
   const result = await updateClubListing(sql, ctx.player.id, clubId, id, patch);
   await audit(result);
   return answer(result, "done_update");

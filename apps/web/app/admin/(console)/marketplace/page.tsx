@@ -1,14 +1,14 @@
 import { Badge, ConfirmButton, DataTable, FormPanel, Notice, PageHeader, Section, SelectField, TextAreaField, TextField, kit } from "@/components/admin/kit";
 import adminStyles from "@/components/admin/admin.module.css";
 import styles from "./marketplace.module.css";
-import { CATEGORIES, CONDITIONS, MARKET_LIMITS } from "@luvallplay/core/marketplace";
+import { CATEGORIES, CONDITIONS, DEFAULT_DELIVERY_OPTIONS, DELIVERY_OPTIONS, MARKET_LIMITS } from "@luvallplay/core/marketplace";
 import { formatMoney, isCurrency, minorToDecimal } from "@luvallplay/core/money";
 import type { Lang } from "@luvallplay/i18n";
 import { mk, type MarketKey } from "@luvallplay/i18n/market";
 import { currentAdmin } from "@/lib/admin-access";
 import { adminLang } from "@/lib/admin-lang";
 import { sql } from "@/lib/database";
-import { clubListings, sparePhotos, type ClubListing, type SparePhoto } from "@/lib/marketplace/club";
+import { clubListings, clubTradeRatings, sparePhotos, type ClubListing, type ClubTradeRating, type SparePhoto } from "@/lib/marketplace/club";
 import { clubHasContact } from "@/lib/marketplace/listings";
 import { defaultTenantSlug } from "@/lib/tenant-members";
 import { deploymentClubId } from "../moderation/act";
@@ -26,6 +26,11 @@ import { confirmAction, createAction, declineAction, releaseAction, removeAction
 // buyer gets the club's contact email). Buyers are named by their
 // marketplace name only. Every action needs a fresh sign-in code and writes
 // an audit row with ids only (./act.ts).
+//
+// Below the listings, read-only: the ratings members gave each other after
+// sales of listings filed under this club (Marketplace v2), as any member
+// reads them on a profile, with those a moderator hid marked. Nothing is
+// changed here: a rating is hidden through its report, in Moderation.
 //
 // The page stops while the Marketplace is off for the club (packages/
 // modules/src/routes.ts); coaches can't open it (packages/auth
@@ -56,7 +61,8 @@ export default async function MarketplacePage() {
   const ctx = await currentAdmin();
   const clubId = await deploymentClubId(defaultTenantSlug());
   const actorId = ctx?.player.id ?? 0;
-  const [page, spare, club] = clubId === null ? [null, [], null] : await Promise.all([clubListings(sql, actorId, clubId), sparePhotos(sql, actorId, clubId), clubOf(clubId)]);
+  const [page, spare, club, rated] =
+    clubId === null ? [null, [], null, null] : await Promise.all([clubListings(sql, actorId, clubId), sparePhotos(sql, actorId, clubId), clubOf(clubId), clubTradeRatings(sql, actorId, clubId)]);
   if (!page || !page.ok || !club) {
     return (
       <div className={adminStyles.page}>
@@ -66,6 +72,7 @@ export default async function MarketplacePage() {
     );
   }
   const listings = page.value;
+  const ratings: ClubTradeRating[] = rated && rated.ok ? rated.value : [];
   return (
     <div className={adminStyles.page}>
       <PageHeader title={t("admin_title")} subtitle={t("admin_subtitle")} />
@@ -87,6 +94,38 @@ export default async function MarketplacePage() {
           ]}
         />
       </Section>
+      <Section title={t("admin_ratings", { n: ratings.length })} id="ratings">
+        <p className={kit.sub}>{t("admin_ratings_hint")}</p>
+        <DataTable
+          rows={ratings}
+          rowKey={(r) => r.id}
+          empty={t("admin_ratings_empty")}
+          columns={[
+            { key: "when", label: t("col_when"), render: (r) => r.at.slice(0, 10) },
+            {
+              key: "about",
+              label: t("col_about"),
+              render: (r) => (
+                <>
+                  <strong>{r.about}</strong>
+                  <span className={kit.sub}>{t(r.as === "seller" ? "rated_as_seller" : "rated_as_buyer")}</span>
+                </>
+              ),
+            },
+            {
+              key: "rating",
+              label: t("col_rating"),
+              render: (r) => (
+                <>
+                  {t("stars_of_5", { n: r.stars })} {r.state === "hidden" && <Badge tone="warn">{t("rating_hidden")}</Badge>}
+                  {r.comment && <span className={kit.sub}>{r.comment}</span>}
+                </>
+              ),
+            },
+            { key: "by", label: t("col_by"), render: (r) => r.by ?? <span className={kit.muted}>{t("former_member")}</span> },
+          ]}
+        />
+      </Section>
     </div>
   );
 }
@@ -104,6 +143,7 @@ function Item({ listing: l, lang }: { listing: ClubListing; lang: Lang }) {
           {t(`category_${l.category}` as MarketKey)} · {t(`condition_${l.condition}` as MarketKey)} · {l.sport}
           {l.city ? ` · ${l.city}` : ""}
         </span>
+        <span className={kit.sub}>{l.deliveryOptions.map((o) => t(`delivery_${o}` as MarketKey)).join(" · ")}</span>
         {own && <Badge tone={own.status === "active" ? "good" : own.status === "committed" ? "warn" : "default"}>{t(STATUS[own.status] ?? "status_active")}</Badge>}{" "}
         {own?.hidden && <Badge tone="bad">{t("hidden")}</Badge>}
         {own?.photoCheck === "waiting" && <span className={kit.sub}>{t("photo_waiting")}</span>}
@@ -211,6 +251,7 @@ function ListingForm({
   const t = (key: MarketKey, vars?: Record<string, string | number>) => mk(lang, key, vars);
   const current = listing ? listing.editPhotos : [];
   const priceText = listing && isCurrency(listing.currency) ? minorToDecimal(listing.priceMinor, listing.currency) : "";
+  const delivery: readonly string[] = listing ? listing.deliveryOptions : DEFAULT_DELIVERY_OPTIONS;
   return (
     <form action={action} className={kit.formGrid} encType="multipart/form-data">
       {listing && <input type="hidden" name="id" value={listing.id} />}
@@ -244,6 +285,17 @@ function ListingForm({
       />
       <SelectField label={t("field_sport")} name="sport" defaultValue={listing?.sport} options={club.sports.map((s) => ({ value: s, label: s }))} />
       <TextField label={t("field_city")} hint={t("field_city_hint")} name="city" maxLength={40} defaultValue={listing?.city ?? ""} autoComplete="off" />
+      <fieldset className={styles.photos}>
+        <legend>{t("field_delivery")}</legend>
+        <span className={kit.sub}>{t("field_delivery_hint")}</span>
+        <div className={styles.choices}>
+          {DELIVERY_OPTIONS.map((o) => (
+            <label key={o} className={styles.option}>
+              <input type="checkbox" name="delivery" value={o} defaultChecked={delivery.includes(o)} /> {t(`delivery_${o}` as MarketKey)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <TextAreaField label={t("field_description")} name="description" rows={5} maxLength={MARKET_LIMITS.description} defaultValue={listing?.description} />
       <p className={kit.sub}>{t("admin_rules")}</p>
       <button type="submit" className={kit.btn}>

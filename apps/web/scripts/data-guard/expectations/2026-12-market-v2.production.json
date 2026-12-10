@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-market-v2 (production run)",
+  "description": "Marketplace, second round (migration 0069_market_v2, production run): market_listings gains delivery_options (text[], NOT NULL, default pick-up and public meet-up, so every existing listing reads as those two with no row rewritten) and its check; market_listing_photos positions go from 1-6 to 1-10 (check replaced, NOT VALID then validated; every existing row passes); a new SECURITY DEFINER function market_photo_files (market_photo_states with width and height; market_photo_states itself is unchanged), callable by the app's role only; two new, empty, platform-wide tables with no tenant_id and no row-level security (market_trades, market_trade_ratings: trade ratings, not skill ratings); the target_type checks of content_reports and moderation_actions also accept 'trade_rating'. Additive in effect: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

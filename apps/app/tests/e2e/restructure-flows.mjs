@@ -74,7 +74,11 @@ try {
     await page.locator(".next-cal-toggle").click();
     check("Home: a tap closes it again", (await page.locator(".next-cal-toggle").getAttribute("aria-expanded")) === "false" && !(await page.locator(".next-cal").isVisible()));
     check("Home: no shortcut tiles, no club shop strip", (await page.locator(".quick-links, .shop-strip, .club-shortcuts").count()) === 0);
-    check("Home: Community highlights show three posts at most", (await page.locator('[data-testid="feed-preview"] .feed-post').count()) === 3);
+    {
+      // The posts that involve this person, five at most (the seed gives Mia two of her own).
+      const shown = await page.locator('[data-testid="feed-preview"] .feed-post').count();
+      check("Home: Community highlights show the posts that involve me, five at most", shown >= 2 && shown <= 5, `${shown} shown`);
+    }
     check("Home: Marketplace highlights show six listings at most", (await page.locator('[data-testid="market-preview"] .market-tile').count()) === 6);
     check("Home: the page does not scroll sideways", await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     await page.locator('[data-testid="market-preview"] .card-head a').click();
@@ -138,7 +142,7 @@ try {
     await page.waitForURL("**tab=listings");
     await settle(page);
     check("Profile: Listings is in the address", at(page).endsWith("?tab=listings"));
-    check("Profile: everything for sale now, then what is over", (await page.locator('[data-testid="mine-list"] section').first().locator(".mine-row").count()) === 3 && (await page.locator(".mine-ended .mine-row").count()) === 2);
+    check("Profile: everything for sale now, then what is over", (await page.locator('[data-testid="mine-list"] section:has(.mine-list-head)').first().locator(".mine-row").count()) === 3 && (await page.locator(".mine-ended .mine-row").count()) === 2);
     await page.reload();
     await page.waitForSelector('[data-testid="mine-list"]');
     check("Profile: a reload stays on Listings", (await page.locator('[role="tab"][aria-selected="true"]').getAttribute("id")) === "profile-tab-listings");
@@ -184,7 +188,7 @@ try {
     await page.keyboard.press("ArrowRight");
     await page.waitForURL("**tab=listings");
     await settle(page);
-    const rows = page.locator('[data-testid="mine-list"] section').first().locator(".mine-row");
+    const rows = page.locator('[data-testid="mine-list"] section:has(.mine-list-head)').first().locator(".mine-row");
     check("Me: Listings shows every current listing (active and reserved)", (await rows.count()) === 3 && (await page.locator('.mine-row[data-status="committed"]').count()) === 1);
     check("Me: each has a photo, a price and where it stands", (await rows.first().locator("img").count()) === 1 && (await rows.first().locator(".market-price").count()) === 1 && (await rows.first().locator(".status").count()) === 1);
     check("Me: a buyer waiting is said in words", (await page.locator(".mine-row-waiting").first().innerText()).includes("buyer"));

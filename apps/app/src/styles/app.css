@@ -365,7 +365,15 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
   /* One line: a long club name is cut with an ellipsis rather than doubling the bar's height (its full name is the page's). */
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-@media (max-width: 479px) { .club-name { font-size: var(--text-md); letter-spacing: 0.01em; } }
+/* On a phone the name takes two lines before it is cut: "Three Wolves Badminton Club" read "Three Wolves B…" at 320px. */
+@media (max-width: 479px) {
+  .club-name { font-size: var(--text-md); letter-spacing: 0.01em; }
+  p.club-name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: balance; }
+}
+/* The narrowest phones: smaller letters and a third line, which still fits the bar's height. */
+@media (max-width: 359.98px) {
+  p.club-name { font-size: var(--text-sm); -webkit-line-clamp: 3; line-clamp: 3; }
+}
 .shell-head .button-quiet { color: var(--on-primary-strong); min-height: 2.75rem; }
 .shell-head .button-quiet:hover { background: color-mix(in oklab, var(--on-primary-strong) 12%, transparent); }
 /* Settings: a ⚙ in the top bar (not a tab, as on the club website). */
@@ -833,7 +841,7 @@ a.button { display: inline-flex; align-items: center; justify-content: center; g
 .stat-value { font-family: var(--font-display); font-size: clamp(1.75rem, 7cqi, 2.125rem); font-weight: 700; line-height: 1.1; color: var(--heading); font-variant-numeric: tabular-nums; }
 .stat-when { font-weight: 700; line-height: 1.35; color: var(--heading); }
 /* A small note beside a tile's number (the best streak beside the current one). */
-.stat-note { align-self: center; margin-left: 0.5rem; font-family: var(--font-text); font-size: var(--text-sm); font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
+.stat-note { align-self: center; margin-left: 0.25rem; font-family: var(--font-text); font-size: var(--text-sm); font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
 
 .plans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
 @container screen (min-width: 30rem) {

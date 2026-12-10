@@ -194,6 +194,16 @@ export const textProblems = () => {
     }
   }
 
+  // ── words drawn in a picture (an SVG chart's labels) that run out of the picture: it cuts them ──
+  for (const el of root.querySelectorAll("svg text")) {
+    const svg = el.ownerSVGElement;
+    if (!svg || !(el.textContent || "").trim() || style(svg).overflow === "visible") continue;
+    const r = el.getBoundingClientRect(), b = svg.getBoundingClientRect();
+    if (r.width < 1 || b.width < 4) continue;
+    const over = Math.max(b.left - r.left, r.right - b.right);
+    if (over > 1.5) push("cut off by its picture (an SVG's label)", `${short(el.textContent)} in ${path(svg)} by ${Math.round(over)}px`);
+  }
+
   // ── a field's hint (placeholder) or a select's chosen option, wider than the field ──
   const ruler = document.createElement("canvas").getContext("2d");
   for (const el of root.querySelectorAll("input, textarea, select")) {

@@ -65,9 +65,9 @@ const ROUTES = {
   compete: ["member", "/compete", null, null, { v2: true }],
   leaderboard: ["member", "/leaderboard"],
   inbox: ["member", "/inbox"],
-  "inbox-notices": ["member", "/inbox", click(".segmented button >> nth=0"), "page"],
-  "inbox-seller": ["coach", "/inbox", click(".segmented button >> nth=0"), "page"],
-  "inbox-buyer": ["player", "/inbox", click(".segmented button >> nth=0"), "page"],
+  "inbox-notices": ["member", "/inbox", click(".segmented button >> nth=0"), "page", { v2: true }],
+  "inbox-seller": ["coach", "/inbox", click(".segmented button >> nth=0"), "page", { v2: true }],
+  "inbox-buyer": ["player", "/inbox", click(".segmented button >> nth=0"), "page", { v2: true }],
   settings: ["member", "/settings"],
   // ── Marketplace ──
   browse: ["member", "/market"],

@@ -2171,6 +2171,7 @@ describe("APP · Home, streamlined (docs/design/app-restructure; the look: docs/
     // puts her back as it found her.
     const miaBefore = (await db.query(`SELECT * FROM social_profiles WHERE player_id = $1`, [mia])).rows[0];
     if (miaBefore) await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [mia]);
+    await db.query(`DELETE FROM social_posts WHERE author_id = $1`, [mia]);
     const miaHad = false;
     const oliviaHad = await hadProfile(olivia);
     const stamp = Date.now().toString(36);
@@ -6697,11 +6698,11 @@ describe("APP · the Marketplace", () => {
   });
 
   test("APP77 · a person a moderator paused on the Marketplace: no \"From players\" on Home, every Marketplace page says it is paused (with the way Home); once lifted, it is all back", async () => {
-    await resetMarket([PEOPLE.coach.email, PEOPLE.player.email]);
+    await resetMarket([PEOPLE.coach.email, PEOPLE.admin.email]);
     await marketOn(true);
     const cora = await signedIn(PEOPLE.coach.email);
-    const pete = await signedIn(PEOPLE.player.email);
-    const peteId = await idOf(PEOPLE.player.email);
+    const pete = await signedIn(PEOPLE.admin.email);
+    const peteId = await idOf(PEOPLE.admin.email);
     try {
       await joinAs(cora.token, "Racquet Rae");
       await joinAs(pete.token, "Pete Buys");

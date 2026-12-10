@@ -52,8 +52,8 @@ export function DonateModal() {
   }, [open]);
 
   const club = useClub();
-  // "$" in front of New Zealand dollars, as the site always wrote them; other currencies show the code only.
-  const symbol = club.currency === "NZD" ? "$" : "";
+  // The currency's own sign ("$" for New Zealand dollars, as the site always wrote it).
+  const symbol = new Intl.NumberFormat("en", { style: "currency", currency: club.currency, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((p) => p.type === "currency")?.value ?? "";
   const shown = (minor: number) => `${symbol}${fromMinor(minor, club.currency).toLocaleString("en-US")}`;
   const parsedAmount = Number(amount);
   const amountCents = Number.isFinite(parsedAmount) ? roundToMinor(parsedAmount, club.currency) : NaN;

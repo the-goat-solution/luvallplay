@@ -31,7 +31,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const pg = createRequire(path.join(WEB_DIR, "package.json"))("pg");
 
-const ALL_SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 1024, height: 1366 }, iphone: { width: 393, height: 852 }, small: { width: 320, height: 640 }, phone375: { width: 375, height: 812 } };
+const ALL_SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 1024, height: 1366 }, iphone: { width: 393, height: 852 }, small: { width: 320, height: 640 }, phone375: { width: 375, height: 812 }, wide: { width: 1600, height: 900 } };
 // Which sizes and languages (default: phone and tablet, English and Vietnamese):
 //   node tests/e2e/home-shots.mjs <folder> iphone,small   and   SHOTS_LANGS=en
 const SIZES = Object.fromEntries((process.argv[3] ?? "phone,tablet").split(",").map((k) => [k, ALL_SIZES[k]]));
@@ -206,7 +206,7 @@ try {
   const ROUTES = (process.env.SHOTS_ROUTES ?? "home,settings,shop,inbox,membership,calendar,community,leaderboard,arena,ratings,open-matches,polls,profile").split(",");
   for (const [device, viewport] of Object.entries(SIZES)) {
     for (const colorScheme of (process.env.SHOTS_SCHEMES ?? "light,dark").split(",")) {
-      const lang = "en";
+      const lang = process.env.SHOT_LANG ?? "en";
       const context = await browser.newContext({ viewport, colorScheme, deviceScaleFactor: 1, serviceWorkers: "block", locale: "en-NZ", timezoneId: "Pacific/Auckland" });
       await context.addInitScript(([t, l]) => {
         if (!sessionStorage.getItem("e2e-seeded")) {

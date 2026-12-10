@@ -42,7 +42,7 @@ export function MarketPreview() {
       <ul className="strip market-strip" tabIndex={0} aria-label={w("home_market_strip")}>
         {listings.map((l) => (
           <li key={l.id}>
-            <ListingCard listing={l} t={t} />
+            <ListingCard listing={l} t={t} brief />
           </li>
         ))}
       </ul>

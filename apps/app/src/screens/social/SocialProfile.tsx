@@ -1,8 +1,10 @@
 // A person's Social page (/community/people/<public id>): their display
 // name and initials (never their real name), followers, a Follow button,
 // the "···" menu (Report, Block), then what is theirs, as tabs kept in the
-// address (?tab=): Posts, and on one's own page Listings (everything they
-// sell, screens/market/MineList.tsx). Someone the person can't
+// address (?tab=): Posts, and Listings: on one's own page everything they
+// sell (screens/market/MineList.tsx), on another member's what they have for sale and what people said about
+// them after sales (screens/market/MemberMarket.tsx), with their ratings as a seller and as a buyer in short
+// above the tabs (when the reader has the Marketplace and may see that member there: profile.marketPublicId). Someone the person can't
 // see reads exactly like someone who doesn't exist. Blocked from here, the
 // page says so as its heading (focus goes there) with the way back. On
 // one's own page: Edit profile (name, bio, who sees my posts). On someone else's, when
@@ -30,6 +32,9 @@ import { PersonActions } from "../arena/PersonActions.tsx";
 
 // The person's own listings: the Marketplace's code, fetched when that tab opens.
 const MineList = lazy(() => import("../market/MineList.tsx"));
+// Another member's listings and ratings, and their ratings in short: the Marketplace's code too.
+const MemberMarket = lazy(() => import("../market/MemberMarket.tsx"));
+const MemberSummary = lazy(() => import("../market/MemberMarket.tsx").then((m) => ({ default: m.MemberSummary })));
 const TABS = "profile";
 
 export default function SocialProfileScreen() {
@@ -69,9 +74,10 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
     );
   }
   const p = person.data;
-  // What is theirs, as tabs. Listings: on one's own page (market.mine); another member's listings need the
-  // Marketplace to say who sells what, which it does not yet (docs/design/app-restructure), so their page has Posts only.
-  const ids = p.mine && market ? (["posts", "listings"] as const) : (["posts"] as const);
+  // What is theirs, as tabs. Listings: on one's own page (market.mine); on another member's, when the Marketplace
+  // names them for this reader (marketPublicId: both have it, share a club there, and no block).
+  const theirMarket = !p.mine && market ? (p.marketPublicId ?? null) : null;
+  const ids = (p.mine && market) || theirMarket ? (["posts", "listings"] as const) : (["posts"] as const);
   const tab = tabOf(ids, asked);
   const joined = new Date(p.joinedAt).toLocaleDateString(locale, { month: "long", year: "numeric" });
   return (
@@ -137,7 +143,7 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
         )}
         {!p.mine && <PersonActions who={p.publicId} name={p.displayName} avatarUrl={p.avatarUrl} />}
       </div>
-      {/* A public summary of the person's ratings as a seller goes here, above the tabs (docs/design/app-restructure). */}
+      {theirMarket && <Suspense fallback={null}><MemberSummary publicId={theirMarket} /></Suspense>}
       {ids.length > 1 ? (
         <>
           <Tabs
@@ -152,7 +158,7 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
               <PersonPosts id={id} me={me} mine={!!p.mine} dialogs={dialogs} />
             ) : (
               <Suspense fallback={<div className="card skeleton social-post-skeleton" aria-busy="true" />}>
-                <MineList />
+                {theirMarket ? <MemberMarket publicId={theirMarket} name={p.displayName} /> : <MineList />}
               </Suspense>
             )}
           </TabPanel>

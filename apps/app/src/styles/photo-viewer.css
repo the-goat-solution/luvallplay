@@ -25,3 +25,5 @@
 .viewer-next { right: max(0.5rem, var(--dialog-right)); }
 .viewer-count { position: absolute; bottom: max(1rem, var(--dialog-bottom)); left: var(--dialog-left); right: var(--dialog-right); margin: 0; text-align: center; font-size: var(--text-sm); pointer-events: none; }
 .viewer-missing { margin: 0; padding: 1rem; text-align: center; color: color-mix(in srgb, white 70%, transparent); }
+/* A mouse says what it will do: a press zooms in (double), and a zoomed photo is dragged. */
+@media (hover: hover) { .viewer-slide img { cursor: zoom-in; } .viewer-slide[data-zoomed] img { cursor: grab; } .viewer-slide[data-zoomed][data-live] img { cursor: grabbing; } }

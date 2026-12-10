@@ -203,7 +203,7 @@ describe("editing a listing (Task 7a follow-ups)", () => {
   });
 
   test("only what changed is sent; new terms for the title, words, price, condition or photos (their order too), not for the town or category", () => {
-    const same = { title: "Astrox 88D", description: "Restrung.", priceMinor: 12050, category: "racquets", condition: "good", sport: "badminton", city: "Wellington", photoIds: [31, 32, 33] };
+    const same = { title: "Astrox 88D", description: "Restrung.", priceMinor: 12050, category: "racquets", condition: "good", sport: "badminton", city: "Wellington", photoIds: [31, 32, 33], deliveryOptions: ["pickup", "meetup"] as ("delivery" | "pickup" | "meetup")[] };
     assert.deepEqual(editPatch(listing, same), {});
     assert.deepEqual(editPatch(listing, { ...same, city: "Lower Hutt", category: "other" }), { city: "Lower Hutt", category: "other" });
     assert.equal(editChangesTerms(editPatch(listing, { ...same, city: null })), false);

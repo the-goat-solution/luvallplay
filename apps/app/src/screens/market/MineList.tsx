@@ -16,6 +16,7 @@ import { LoadError } from "../../components/LoadError.tsx";
 import { useNs } from "../../lib/ns-words.ts";
 import { useMarketMe, useMine } from "./data.ts";
 import { groupMine, priceText, safePhoto, statusClass, type MineListing } from "./logic.ts";
+import { Bought, MyRatings, tradeStatus } from "./Trades.tsx";
 import { useMarketT, type MarketT } from "./words.ts";
 import "../../styles/market.css";
 
@@ -59,6 +60,7 @@ export default function MineList() {
   const { current, ended } = groupMine(mine.data);
   return (
     <div className="stack mine-list" data-testid="mine-list">
+      <MyRatings />
       <section className="stack-tight" aria-labelledby={currentId}>
         <div className="card-head mine-list-head">
           <h2 id={currentId} className="section-title">{w("listings_current_n", { n: current.length })}</h2>
@@ -83,6 +85,7 @@ export default function MineList() {
           </ul>
         </section>
       )}
+      <Bought />
       {mine.data.length > 0 && <Manage w={w} />}
     </div>
   );
@@ -116,6 +119,7 @@ function Row({ listing: l, t, w }: { listing: MineListing; t: MarketT; w: W }) {
           <strong className="mine-row-title">{l.title}</strong>
           <span className="market-price">{priceText(l.priceMinor, l.currency, t)}</span>
           {waiting.length > 0 && <span className="small mine-row-waiting">{waiting.join(" · ")}</span>}
+          {l.trade && <span className="small mine-row-waiting" data-testid="mine-row-trade">{tradeStatus(l.trade, t)}</span>}
         </span>
         <span className={statusClass(status)}>{t(`status_${status}` as MarketKey)}</span>
         <Icon name="chevronRight" size={20} />

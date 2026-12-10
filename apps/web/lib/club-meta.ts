@@ -3,7 +3,7 @@
 // follow the club's settings; Three Wolves keeps its own wording.
 import { CLUB_SLUG } from "./constants.ts";
 
-export type ClubMetaInput = { slug: string; name: string; shortName: string; place: string | null | undefined };
+export type ClubMetaInput = { slug: string; name: string; shortName: string; place?: string | null };
 
 export function clubMeta(c: ClubMetaInput) {
   if (c.slug === CLUB_SLUG) {

@@ -853,6 +853,15 @@ const SESSION_ENDPOINTS = [
   ["POST", "/market/commitments/{id}/decline"],
   ["POST", "/market/listings/{id}/release"],
   ["POST", "/market/listings/{id}/contact"],
+  ["GET", "/market/profile"],
+  ["GET", "/market/members/{publicId}"],
+  ["GET", "/market/members/{publicId}/ratings"],
+  ["GET", "/market/trades"],
+  ["GET", "/market/trades/{id}"],
+  ["POST", "/market/trades/{id}/confirm"],
+  ["POST", "/market/trades/{id}/dispute"],
+  ["POST", "/market/trades/{id}/rating"],
+  ["PATCH", "/market/trades/{id}/rating"],
   ["GET", "/market/notices"],
   ["PUT", "/market/notices/{id}/read"],
   ["POST", "/market/clubs/{clubId}/photos/upload"],
@@ -860,7 +869,7 @@ const SESSION_ENDPOINTS = [
 ];
 const POST_ENDPOINTS = ["/auth/apple", "/auth/email/start", "/auth/email/verify", "/auth/handover", "/auth/sms/start", "/auth/sms/verify"];
 const CLUB = "three-wolves";
-const filled = (path) => path.replace("{club}", CLUB).replace("{id}", "1");
+const filled = (path) => path.replace("{club}", CLUB).replace("{id}", "1").replace("{publicId}", "AAAAAAAAAAAA");
 
 async function appApi(method, path, { token, body, headers = {}, raw } = {}) {
   const r = await fetch(`${base()}${APP_API}${path}`, {

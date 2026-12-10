@@ -19,9 +19,9 @@ const en = {
   hero_cta2: "Book a Session",
   about_lbl: "About the Club",
   about_h: "A Community Born From Passion",
-  about_est: "Established in Christchurch",
+  about_est: "Established in {city}",
   about_p1:
-    "Three Wolves Badminton Club brings together players of all skill levels for weekly sessions in the heart of Christchurch. We are more than a club — we are a community united by a love of the game.",
+    "{clubName} Badminton Club brings together players of all skill levels for weekly sessions in the heart of {city}. We are more than a club — we are a community united by a love of the game.",
   about_p2:
     "Whether you are a seasoned competitor or picking up a racquet for the very first time, you will find a warm and welcoming environment where friendships are forged alongside fierce competition.",
   about_s1: "Sessions / Year",
@@ -55,7 +55,7 @@ const en = {
   gal_sub: "Moments from our weekly sessions at Graham Condon.",
   gal_view: "View Photo",
   gal_download: "Download original",
-  acct_heading: "Create your Three Wolves account",
+  acct_heading: "Create your {clubName} account",
   acct_why: "Your membership lives in your account: change plan or day, skip a play day, or cancel any time.",
   acct_code_sent: "We've emailed a 6-digit code to {email}. Enter it to create your account and continue.",
   acct_code_label: "6-digit code",
@@ -131,12 +131,12 @@ const en = {
   donate_lbl: "Support Us",
   donate_h: "Help Us Grow The Game",
   donate_sub:
-    "Three Wolves runs on the generosity of players like you. Every donation goes straight back into the club — no admin, no overhead, just more badminton for Christchurch.",
+    "{clubName} runs on the generosity of players like you. Every donation goes straight back into the club — no admin, no overhead, just more badminton for {city}.",
   donate_f1: "Court hire & venue costs",
   donate_f2: "Shuttlecocks & shared equipment",
   donate_f3: "Beginner coaching & club socials",
   donate_cta: "Make a Donation",
-  modal_donate: "Support Three Wolves",
+  modal_donate: "Support {clubName}",
   step_amount: "Choose Amount",
   donate_freq_once: "One-time",
   donate_freq_once_d: "A single gift, right now",
@@ -145,15 +145,15 @@ const en = {
   donate_amt_lbl: "Donation Amount (NZD)",
   donate_amt_ph: "25",
   donate_amt_hint:
-    "Every contribution helps keep Three Wolves running. Thank you!",
+    "Every contribution helps keep {clubName} running. Thank you!",
   donate_amt_error: "Enter an amount between $2 and $5,000 NZD",
   donate_pay_btn_pre: "Donate NZD $",
   donate_per_month_suffix: " / month",
   confirm_donate: "Thank You!",
   confirm_donate_body_once:
-    "Your generosity helps keep Three Wolves running strong. A receipt has been sent to your email.",
+    "Your generosity helps keep {clubName} running strong. A receipt has been sent to your email.",
   confirm_donate_body_monthly:
-    "Your monthly support helps keep Three Wolves thriving, month after month. A receipt has been sent to your email — you can cancel anytime by emailing us.",
+    "Your monthly support helps keep {clubName} thriving, month after month. A receipt has been sent to your email — you can cancel anytime by emailing us.",
   donate_details_hint: "We'll send your donation receipt here.",
   nav_donate: "Donate",
   footer_tagline:
@@ -163,9 +163,9 @@ const en = {
   footer_follow: "Follow Us",
   footer_lang: "Language",
   footer_cancel_membership: "Manage membership",
-  footer_copy: "© 2026 Three Wolves Badminton Club. All rights reserved.",
+  footer_copy: "© 2026 {clubName} Badminton Club. All rights reserved.",
   modal_book: "Book a Casual Spot",
-  modal_join: "Join Three Wolves",
+  modal_join: "Join {clubName}",
   modal_waitlist: "Join the Waitlist",
   modal_cancel: "Cancel Your Membership",
   cancel_membership_intro:
@@ -207,7 +207,7 @@ const en = {
   confirm_book: "Booking Confirmed!",
   confirm_book_body:
     "Your spot has been reserved. A confirmation email has been sent to your inbox. See you on the court!",
-  confirm_join: "Welcome to Three Wolves!",
+  confirm_join: "Welcome to {clubName}!",
   confirm_join_body:
     "Your membership is now active. A welcome email with all the details has been sent. We look forward to seeing you on the court this {day}!",
   confirm_join_body_delayed:
@@ -300,9 +300,9 @@ const vi: Messages<SiteKey> = {
   hero_cta2: "Đặt Chỗ Chơi",
   about_lbl: "Về Câu Lạc Bộ",
   about_h: "Cộng Đồng Từ Đam Mê",
-  about_est: "Thành lập tại Christchurch",
+  about_est: "Thành lập tại {city}",
   about_p1:
-    "Câu lạc bộ cầu lông Three Wolves quy tụ các tay vợt ở mọi trình độ cho các buổi tập hàng tuần tại trung tâm Christchurch. Chúng tôi không chỉ là một câu lạc bộ — chúng tôi là một cộng đồng gắn kết bởi tình yêu với môn thể thao.",
+    "Câu lạc bộ cầu lông {clubName} quy tụ các tay vợt ở mọi trình độ cho các buổi tập hàng tuần tại trung tâm {city}. Chúng tôi không chỉ là một câu lạc bộ — chúng tôi là một cộng đồng gắn kết bởi tình yêu với môn thể thao.",
   about_p2:
     "Dù bạn là tay vợt dày dạn kinh nghiệm hay mới cầm vợt lần đầu, bạn sẽ tìm thấy một môi trường thân thiện nơi tình bạn được vun đắp bên những trận đấu hấp dẫn.",
   about_s1: "Buổi / Năm",
@@ -335,7 +335,7 @@ const vi: Messages<SiteKey> = {
   gal_sub: "Những khoảnh khắc từ các buổi tập tại Graham Condon.",
   gal_view: "Xem Ảnh",
   gal_download: "Tải ảnh gốc",
-  acct_heading: "Tạo tài khoản Three Wolves",
+  acct_heading: "Tạo tài khoản {clubName}",
   acct_why: "Thẻ thành viên nằm trong tài khoản của bạn: đổi gói hay ngày chơi, báo vắng một buổi, hoặc huỷ bất cứ lúc nào.",
   acct_code_sent: "Chúng tôi đã gửi mã 6 số đến {email}. Nhập mã để tạo tài khoản và tiếp tục.",
   acct_code_label: "Mã 6 số",
@@ -412,12 +412,12 @@ const vi: Messages<SiteKey> = {
   donate_lbl: "Ủng Hộ",
   donate_h: "Chung Tay Phát Triển Phong Trào",
   donate_sub:
-    "Three Wolves hoạt động nhờ sự hào phóng của các thành viên như bạn. Mọi khoản đóng góp đều quay trở lại phục vụ câu lạc bộ — không qua trung gian, chỉ để có thêm nhiều buổi cầu lông cho Christchurch.",
+    "{clubName} hoạt động nhờ sự hào phóng của các thành viên như bạn. Mọi khoản đóng góp đều quay trở lại phục vụ câu lạc bộ — không qua trung gian, chỉ để có thêm nhiều buổi cầu lông cho {city}.",
   donate_f1: "Chi phí thuê sân & địa điểm",
   donate_f2: "Cầu lông & dụng cụ chung",
   donate_f3: "Huấn luyện người mới & giao lưu câu lạc bộ",
   donate_cta: "Ủng Hộ Ngay",
-  modal_donate: "Ủng Hộ Three Wolves",
+  modal_donate: "Ủng Hộ {clubName}",
   step_amount: "Chọn Số Tiền",
   donate_freq_once: "Một Lần",
   donate_freq_once_d: "Một khoản đóng góp, ngay bây giờ",
@@ -426,15 +426,15 @@ const vi: Messages<SiteKey> = {
   donate_amt_lbl: "Số Tiền Ủng Hộ (NZD)",
   donate_amt_ph: "25",
   donate_amt_hint:
-    "Mọi đóng góp đều giúp Three Wolves duy trì hoạt động. Cảm ơn bạn!",
+    "Mọi đóng góp đều giúp {clubName} duy trì hoạt động. Cảm ơn bạn!",
   donate_amt_error: "Nhập số tiền từ $2 đến $5,000 NZD",
   donate_pay_btn_pre: "Ủng Hộ NZD $",
   donate_per_month_suffix: " / tháng",
   confirm_donate: "Cảm Ơn Bạn!",
   confirm_donate_body_once:
-    "Sự hào phóng của bạn giúp Three Wolves duy trì hoạt động mạnh mẽ. Email biên nhận đã được gửi đến hộp thư của bạn.",
+    "Sự hào phóng của bạn giúp {clubName} duy trì hoạt động mạnh mẽ. Email biên nhận đã được gửi đến hộp thư của bạn.",
   confirm_donate_body_monthly:
-    "Sự ủng hộ hàng tháng của bạn giúp Three Wolves phát triển bền vững. Email biên nhận đã được gửi — bạn có thể hủy bất cứ lúc nào bằng cách email cho chúng tôi.",
+    "Sự ủng hộ hàng tháng của bạn giúp {clubName} phát triển bền vững. Email biên nhận đã được gửi — bạn có thể hủy bất cứ lúc nào bằng cách email cho chúng tôi.",
   donate_details_hint: "Biên nhận ủng hộ sẽ được gửi đến email này.",
   nav_donate: "Ủng Hộ",
   footer_tagline:
@@ -445,9 +445,9 @@ const vi: Messages<SiteKey> = {
   footer_lang: "Ngôn Ngữ",
   footer_cancel_membership: "Quản lý hội viên",
   footer_copy:
-    "© 2026 Câu Lạc Bộ Cầu Lông Three Wolves. Bản quyền được bảo lưu.",
+    "© 2026 Câu Lạc Bộ Cầu Lông {clubName}. Bản quyền được bảo lưu.",
   modal_book: "Đặt Chỗ Thông Thường",
-  modal_join: "Tham Gia Three Wolves",
+  modal_join: "Tham Gia {clubName}",
   modal_waitlist: "Đăng Ký Danh Sách Chờ",
   modal_cancel: "Hủy Hội Viên Của Bạn",
   cancel_membership_intro:
@@ -488,7 +488,7 @@ const vi: Messages<SiteKey> = {
   confirm_book: "Đặt Chỗ Thành Công!",
   confirm_book_body:
     "Chỗ của bạn đã được đặt. Email xác nhận đã được gửi đến hộp thư. Hẹn gặp bạn trên sân!",
-  confirm_join: "Chào Mừng Đến Three Wolves!",
+  confirm_join: "Chào Mừng Đến {clubName}!",
   confirm_join_body:
     "Hội viên của bạn đã được kích hoạt. Email chào mừng đã được gửi. Chúng tôi mong được gặp bạn trên sân tối {day} này!",
   confirm_join_body_delayed:

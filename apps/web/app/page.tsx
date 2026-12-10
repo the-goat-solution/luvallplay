@@ -22,6 +22,8 @@ import {
 } from "@/lib/sanity-queries";
 import { getMaxCasualSpots, getPricingPlans } from "@/lib/business-config";
 import { buildGalleryPool } from "@/lib/gallery-pool";
+import { clubBrand } from "@/lib/club";
+import { clubPhotos } from "@/context/club-site";
 import { LeaderboardTeaser } from "@/components/leaderboard/LeaderboardTeaser";
 import { teaserBoard } from "@/lib/leaderboard-data";
 import { enabledModules } from "@/lib/club-modules";
@@ -66,7 +68,8 @@ export default async function HomePage() {
   const stores = storeLinks();
   const calendarSubscribe = getCalendarSubscribeLinks(process.env.GOOGLE_CALENDAR_ID);
   // Club photos plus approved player photos (see lib/gallery-pool.ts).
-  const galleryPool = await buildGalleryPool(gallery);
+  // Three Wolves' bundled photos stay on its own site (context/club-site.ts).
+  const galleryPool = clubPhotos(await buildGalleryPool(gallery), await clubBrand());
 
   // A module that is off takes its section of the site with it (build plan §6.2.3).
   const on = await enabledModules(sql);

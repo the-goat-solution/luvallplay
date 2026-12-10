@@ -8,6 +8,8 @@ import { moduleOn } from "@/lib/club-public";
 import { headerAppLink } from "@/lib/app-offer";
 import { storeLinks } from "@/lib/store-links";
 import { Trans } from "@/components/Trans";
+import { ClubLogo } from "@/components/ClubLogo";
+import { isThreeWolves } from "@/context/club-site";
 import type { Lang } from "@/lib/i18n";
 
 const FB_URL = "https://www.facebook.com/profile.php?id=61575583556969";
@@ -20,6 +22,8 @@ export function Navigation() {
   const { lang, setLang } = useLanguage();
   // Links to sections whose module is off aren't offered.
   const club = useClub();
+  // Three Wolves' reviews and Facebook page are its own.
+  const own = isThreeWolves(club.brand);
   const [mobileOpen, setMobileOpen] = useState(false);
   // A readable hint cookie (no secret) set at sign-in, so the header can say
   // "My profile" without asking the server.
@@ -51,11 +55,7 @@ export function Navigation() {
         <div className="container">
           <div className="nav-inner">
             <a href="#hero" className="nav-logo">
-              <img
-                src="/uploads/three-wolves-logo-transparent.svg"
-                alt="Three Wolves"
-                style={{ display: "none" }}
-              />
+              <ClubLogo wordmark={false} style={{ display: "none" }} />
             </a>
             <ul className="nav-links">
               <li>
@@ -82,9 +82,11 @@ export function Navigation() {
                 </a>
                 </li>
               )}
-              <li>
-                <a href="/#reviews">Reviews</a>
-              </li>
+              {own && (
+                <li>
+                  <a href="/#reviews">Reviews</a>
+                </li>
+              )}
               {moduleOn(club, "arena") && (
                 <li>
                   <a href="/#leaderboard">{lang === "vi" ? "Bảng xếp hạng" : "Leaderboard"}</a>
@@ -115,6 +117,7 @@ export function Navigation() {
                   VI
                 </button>
               </div>
+              {own && (
               <a
                 href={FB_URL}
                 target="_blank"
@@ -126,6 +129,7 @@ export function Navigation() {
                   <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
                 </svg>
               </a>
+              )}
               <a href={accountHref} className="nav-cta btn">
                 {accountLabel}
               </a>

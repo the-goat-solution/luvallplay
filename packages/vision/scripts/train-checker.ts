@@ -25,7 +25,11 @@
 // --data caches the generated candidates in a file (reused when it exists).
 // --extra adds more TRAINING candidates from a cache file of the same format
 // (for example features exported from real labelled footage); the held-out
-// score stays simulated, so it says nothing about real footage.
+// score stays simulated, so it says nothing about real footage. Candidates
+// from real clips (scripts/real-footage.ts: conds 100+, named in the cache's
+// `real` table) are reported as "real <name>" and never enter the held-out
+// score; --holdout-real=<name> keeps one real clip out of training and reports
+// the AUC on it before and after (real-footage transfer; it does not gate --write).
 //
 // NOTHING HERE USES REAL SINGLES FOOTAGE. The singles numbers are simulator
 // numbers. See docs/plans/wolf-vision-training.md.
@@ -103,7 +107,11 @@ function auc(model: ShuttleChecker, data: Sample[]): number {
   return pos && neg ? (rankSum - (pos * (pos + 1)) / 2) / (pos * neg) : NaN;
 }
 
-const ofMode = (data: Sample[], mode: GameMode) => data.filter((d) => CONDS[d.cond].mode === mode);
+/** Real clips in --extra caches (cond → name and mode); their conds lie beyond CONDS. */
+const REAL = new Map<number, { name: string; mode: GameMode }>();
+const condName = (c: number) => CONDS[c]?.name ?? `real ${REAL.get(c)?.name ?? c}`;
+const condMode = (c: number): GameMode => CONDS[c]?.mode ?? REAL.get(c)?.mode ?? "doubles";
+const ofMode = (data: Sample[], mode: GameMode) => data.filter((d) => condMode(d.cond) === mode);
 
 function report(label: string, model: ShuttleChecker, data: Sample[]) {
   const per = MODES.map((m) => `${m} ${auc(model, ofMode(data, m)).toFixed(4)}`).join(" · ");
@@ -112,10 +120,10 @@ function report(label: string, model: ShuttleChecker, data: Sample[]) {
 
 function reportByCondition(label: string, model: ShuttleChecker, data: Sample[]) {
   console.log(`${label}, by condition:`);
-  CONDS.forEach((c, i) => {
+  for (const i of [...new Set(data.map((x) => x.cond))].sort((a, b) => a - b)) {
     const d = data.filter((x) => x.cond === i);
-    if (d.length) console.log(`  ${c.name.padEnd(22)} ${auc(model, d).toFixed(3)}  (${d.length} candidates, ${d.filter((x) => x.y).length} shuttle)`);
-  });
+    console.log(`  ${condName(i).padEnd(22)} ${auc(model, d).toFixed(3)}  (${d.length} candidates, ${d.filter((x) => x.y).length} shuttle)`);
+  }
 }
 
 /** Weight change relative to the bundled model (the shared-model merge rejects updates over 0.5). */
@@ -137,7 +145,8 @@ function save(file: string, sets: Sample[][]) {
 }
 
 function load(file: string): Sample[][] {
-  const meta = JSON.parse(readFileSync(`${file}.json`, "utf8")) as { sizes: number[]; conds: number[] };
+  const meta = JSON.parse(readFileSync(`${file}.json`, "utf8")) as { sizes: number[]; conds: number[]; real?: Record<string, { name: string; mode: GameMode }> };
+  for (const [c, r] of Object.entries(meta.real ?? {})) REAL.set(Number(c), r);
   const raw = readFileSync(file);
   const buf = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   const all = meta.conds.map((c, i) => ({ f: buf.slice(i * (N_FEATURES + 1), i * (N_FEATURES + 1) + N_FEATURES), y: buf[i * (N_FEATURES + 1) + N_FEATURES] as 0 | 1, cond: c }));
@@ -153,7 +162,9 @@ const L2 = Number(arg("l2", "0.2"));
 const EPOCHS = Number(arg("epochs", "2"));
 const dataFile = arg("data", "");
 const extraFile = arg("extra", "");
+const holdoutReal = arg("holdout-real", "");
 let train: Sample[], test: Sample[];
+let realTest: Sample[] = [];
 if (dataFile && existsSync(dataFile)) {
   [train, test] = load(dataFile);
 } else {
@@ -163,8 +174,14 @@ if (dataFile && existsSync(dataFile)) {
   if (dataFile) save(dataFile, [train, test]);
 }
 if (extraFile) {
-  const extra = load(extraFile).flat();
-  console.log(`+ ${extra.length} extra training candidates from ${extraFile}`);
+  let extra = load(extraFile).flat();
+  if (holdoutReal) {
+    const held = (d: Sample) => condName(d.cond) === `real ${holdoutReal}`;
+    realTest = extra.filter(held);
+    extra = extra.filter((d) => !held(d));
+    if (!realTest.length) console.log(`(--holdout-real=${holdoutReal}: no real clip of that name in ${extraFile})`);
+  }
+  console.log(`+ ${extra.length} extra training candidates from ${extraFile}${realTest.length ? ` (${realTest.length} of real ${holdoutReal} held out)` : ""}`);
   train = [...train, ...extra];
 }
 const np = train.filter((d) => d.y).length;
@@ -191,6 +208,10 @@ for (let epoch = 0; epoch < EPOCHS; epoch++) {
 }
 reportByCondition("bundled", before, test);
 reportByCondition("trained", model, test);
+if (realTest.length) {
+  // Real-footage transfer: not part of the held-out (simulated) score or the --write gate.
+  console.log(`held-out REAL clip ${holdoutReal} (${realTest.length} candidates, ${realTest.filter((d) => d.y).length} shuttle): AUC ${auc(before, realTest).toFixed(4)} → ${auc(model, realTest).toFixed(4)}`);
+}
 
 const a0 = auc(before, test), a1 = auc(model, test);
 const d0 = auc(before, ofMode(test, "doubles")), d1 = auc(model, ofMode(test, "doubles"));

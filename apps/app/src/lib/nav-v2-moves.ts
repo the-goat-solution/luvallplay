@@ -30,7 +30,7 @@ export function redirectV2(pathname: string, search: Search, hash: string, pick:
   const h = hash ? `#${hash.replace(/^#/, "")}` : "";
   if (p === "/profile") return `/me${query(search)}${h}`;
   if (p === "/settings") return "/me#settings";
-  if (p === "/player") return "/me#stats";
+  if (p === "/player") return "/me/stats";
   if (p === "/compete") return null;
   const into = (module: string | null, sub: string, keep = true, explicit: string | null = null): string => {
     const club = pick(module, explicit);
@@ -64,6 +64,7 @@ export const MOVED_PATHS = ["/profile", "/settings", "/player", "/membership", "
 export function oldRouteFor(pathname: string, search: Search = {}): { href: string; club: string | null } | null {
   const p = pathname.replace(/\/+$/, "") || "/";
   if (p === "/me") return { href: "/home", club: null };
+  if (p === "/me/stats") return { href: "/player", club: null };
   if (p === "/clubs" || p === "/clubs/find") return { href: "/home", club: null };
   if (p === "/compete") return { href: "/arena", club: null };
   // A club's page in Community: today's navigation shows its posts in Community itself.

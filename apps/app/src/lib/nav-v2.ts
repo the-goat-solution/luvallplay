@@ -7,7 +7,8 @@ import type { BackTarget } from "./nav.ts";
 export type TabV2Id = "home" | "community" | "clubs" | "compete" | "me";
 export type TabV2 = { id: TabV2Id; path: `/${TabV2Id}`; label: AppKey; needs: "social" | "arena" | null };
 
-// Home · Community · Clubs · Compete · Me. Community needs Social in one of the person's clubs, Compete the Arena;
+// Home · Community · Clubs · Compete · Me. Community needs Social or the Marketplace in one of the person's clubs (its
+// two tabs, Posts and Marketplace: with only the Marketplace, /community opens that), Compete the Arena;
 // Home, Clubs (with find-a-club) and Me are always there, also for someone in no club yet.
 export const TABS_V2: readonly TabV2[] = [
   { id: "home", path: "/home", label: "nav_home", needs: null },
@@ -23,7 +24,7 @@ export const TABS_V2: readonly TabV2[] = [
  */
 export function visibleTabsV2(modulesByClub: readonly (readonly string[] | null)[]): TabV2[] {
   const has = (m: string) => modulesByClub.some((mods) => !!mods?.includes(m));
-  return TABS_V2.filter((t) => t.needs === null || has(t.needs));
+  return TABS_V2.filter((t) => t.needs === null || has(t.needs) || (t.id === "community" && has("marketplace")));
 }
 
 export const SLUG = "[a-z0-9]+(?:-[a-z0-9]+)*";
@@ -50,10 +51,11 @@ export function tabV2ForPath(pathname: string): TabV2 | null {
   const p = pathname.replace(/\/+$/, "") || "/";
   const id: TabV2Id | null =
     p === "/home" ? "home"
-    : /^\/community(\/|$)/.test(p) ? "community"
+    // The Marketplace is Community's second tab (screens/community/Hub.tsx), and its pages belong under it.
+    : /^\/(community|market)(\/|$)/.test(p) ? "community"
     : /^\/clubs(\/|$)/.test(p) || clubOfPath(p) ? "clubs"
     : isCompetePath(p) ? "compete"
-    : p === "/me" ? "me"
+    : p === "/me" || p === "/me/stats" ? "me"
     : null;
   return TABS_V2.find((t) => t.id === id) ?? null;
 }
@@ -110,15 +112,15 @@ export function backTargetV2(pathname: string): BackTarget | null {
     // Skill ratings (item 2.2): the card on the club's Play page leads in; a profile's Back leads to the board.
     if (rest.startsWith("ratings")) return rest === "ratings" ? { to: clubPath(club, "play"), parent: "club_play" } : { to: clubPath(club, "ratings"), parent: "nav_back" };
     if (/^vision\/(track|label)$/.test(rest)) return { to: clubPath(club, "vision"), parent: "club_vision" };
-    if (rest === "family" || rest === "history" || rest === "photos") return { to: "/me", parent: "nav_me" };
+    if (rest === "history") return { to: "/me/stats", parent: "nav_stats" };
+    if (rest === "family" || rest === "photos") return { to: "/me", parent: "nav_me" };
     return null;
   }
   if (p === "/clubs/find") return { to: "/clubs", parent: "nav_clubs" };
-  // The Marketplace isn't a tab here: it has a way back too.
-  if (p === "/market") return { to: "/home", parent: "nav_home" };
+  // /market is Community's Marketplace tab: a tab has no Back. Its pages lead back to it.
   if (/^\/market\/[^/]+$/.test(p)) return { to: "/market", parent: "nav_market" };
   if (/^\/community\/(join|rules|clubs\/[^/]+|people\/[^/]+|posts\/[^/]+)$/.test(p)) return { to: "/community", parent: "nav_community" };
-  if (p === "/settings") return { to: "/me", parent: "nav_me" };
+  if (p === "/settings" || p === "/me/stats") return { to: "/me", parent: "nav_me" };
   if (p === "/inbox" || p === "/welcome") return { to: "/home", parent: "nav_home" };
   if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "ann_title" };
   return null;
@@ -168,6 +170,7 @@ export function titleKeyForPathV2(pathname: string): AppKey | null {
   if (tab && p === tab.path) return tab.label;
   if (/^\/inbox(\/|$)/.test(p)) return "ann_title";
   if (p === "/settings") return "nav_settings";
+  if (p === "/me/stats") return "nav_stats";
   if (/^\/community(\/|$)/.test(p)) return "nav_community";
   if (/^\/market(\/|$)/.test(p)) return "nav_market";
   return null;

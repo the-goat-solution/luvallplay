@@ -42,8 +42,8 @@ const en = {
 export type HubKey = keyof typeof en;
 
 const vi: Messages<HubKey> = {
-  home_community: "Nổi bật trong Cộng đồng",
-  home_market: "Nổi bật trên Chợ",
+  home_community: "Cộng đồng nổi bật",
+  home_market: "Chợ nổi bật",
   home_market_strip: "Tin rao nổi bật",
   next_more: "Chỉ đường và lịch",
   cal_toggle: "Lịch chơi",

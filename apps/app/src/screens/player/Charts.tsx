@@ -49,8 +49,12 @@ export function Heatmap({ attended, clubDates, locale, labels }: { attended: str
         )}
         {model.weeks.map((wk, c) => {
           const d = new Date(`${wk}T00:00:00Z`);
-          return d.getUTCDate() > 7 ? null : (
-            <text key={wk} x={left + c * (cell + gap)} y={height - 2} className="chart-axis">
+          if (d.getUTCDate() > 7) return null;
+          // A month that starts in the last weeks is written back from the right edge: from its own column a long
+          // name ran out of the drawing and was cut (Vietnamese "Tháng 12" read "Thá").
+          const atEnd = c >= model.weeks.length - 3;
+          return (
+            <text key={wk} x={atEnd ? width - gap : left + c * (cell + gap)} y={height - 2} textAnchor={atEnd ? "end" : undefined} className="chart-axis">
               {d.toLocaleDateString(locale, { month: "short", timeZone: "UTC" })}
             </text>
           );

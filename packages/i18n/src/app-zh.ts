@@ -298,7 +298,7 @@ export const zh: PartialMessages<AppKey> = {
   me_retry_load: "加载失败。请下拉刷新或重试。",
 
   // Membership: plans, status, billing.
-  mem_plan_line: "{plan} · {day}",
+  mem_plan_line: "{plan}\u00a0· {day}",
   mem_monthly: "月付",
   mem_quarterly: "季付",
   mem_status_active: "有效",

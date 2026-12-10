@@ -94,7 +94,7 @@ try {
     return (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'market', 'approved', $2, $2, $2, 400, 400, 2000) RETURNING id`, [tokens[who].id, url])).rows[0].id;
   };
   for (const [who, name] of [["member", "Mia M."], ["coach", "Cora C."], ["player", "Pete P."]]) {
-    await call("POST", "/market/me", tokens[who].token, { adultConfirmed: true, rulesVersion: "2026-12", displayName: name });
+    await call("POST", "/market/me", tokens[who].token, { adultConfirmed: true, rulesVersion: "2026-12-10", displayName: name });
   }
   const list = async (who, drawings, body) =>
     (await call("POST", "/market/listings", tokens[who].token, { clubId: 1, sport: "badminton", city: "Hamilton", photoIds: await Promise.all(drawings.map((d) => photo(who, d))), ...body })).listing;

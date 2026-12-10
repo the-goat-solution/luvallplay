@@ -165,7 +165,8 @@ function OrderRow({ o }: { o: Order }) {
   return (
     <li className="row">
       <span className="row-text">
-        <strong>{o.items.map((i) => i.label).join(", ")}</strong>
+        {/* A dot or dash stays with the words before it, so a wrapped line never starts with "·" or "—". */}
+        <strong>{o.items.map((i) => i.label.replace(/ ([·—]) /g, " $1 ")).join(", ")}</strong>
         <span className="muted small">
           {o.status === "reserved_cash" ? t("shop_status_reserved", { price, date: until }) : o.status === "collected" ? t("shop_status_collected") : t("shop_status_paid")}
         </span>

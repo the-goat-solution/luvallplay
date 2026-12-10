@@ -5930,7 +5930,7 @@ describe("APP · report and block outside Social (store launch U7, Apple 1.2)", 
 // ---------------------------------------------------------------------------
 
 describe("APP · the Marketplace", () => {
-  const RULES = "2026-12";
+  const RULES = "2026-12-10";
   const STORE = "https://e2estore.public.blob.vercel-storage.com";
   const idOf = async (email) => (await db.query(`SELECT id FROM players WHERE email = $1 AND deleted_at IS NULL`, [email])).rows[0].id;
   const call = async (method, p, token, body) => {

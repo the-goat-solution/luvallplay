@@ -91,7 +91,7 @@ export async function seedMarket({ db, api, PEOPLE, JOIN_CLUB_SQL }) {
   // The owner stays outside (the Join screen); the others are members. Olivia's name is the club's listing's lister only.
   const members = {};
   for (const [who, name] of [["member", "Mia Member"], ["coach", "Cora Coach"], ["player", "Pete Player"], ["admin", "Adam Admin"]]) {
-    await call("POST", "/market/me", who, { adultConfirmed: true, rulesVersion: "2026-12", displayName: name });
+    await call("POST", "/market/me", who, { adultConfirmed: true, rulesVersion: "2026-12-10", displayName: name });
     members[who] = (await call("GET", "/market/me", who)).member.publicId;
   }
   const list = async (who, drawings, body) => {

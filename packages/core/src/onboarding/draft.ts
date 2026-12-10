@@ -48,6 +48,13 @@ export type Draft = {
     playDays: PlayDay[];
     /** Memberships (offline clubs only): monthly and quarterly cycles on the play days. */
     memberships: boolean;
+    /**
+     * The account members pay by bank transfer (offline clubs), as the bank
+     * writes it; tenants.bank_details account_name and account_number. Both
+     * optional: without them the club's emails ask members to contact it.
+     */
+    bankAccountName: string;
+    bankAccountNumber: string;
   };
 };
 
@@ -55,7 +62,7 @@ export const EMPTY_DRAFT: Draft = {
   club: { name: "", shortName: "", slug: "", sport: "badminton", country: DEFAULT_COUNTRY.code, city: "", timezone: DEFAULT_COUNTRY.timezone, contactEmail: "", languages: ["en"] },
   owner: { name: "", email: "" },
   look: { scheme: "court-green", primary: "", accent: "", logoUrl: null, font: null },
-  setup: { preset: "social", paymentMode: "free", playDays: [], memberships: false },
+  setup: { preset: "social", paymentMode: "free", playDays: [], memberships: false, bankAccountName: "", bankAccountNumber: "" },
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -122,6 +129,9 @@ export function readDraft(raw: unknown): Draft {
       paymentMode: setup.paymentMode === "offline" ? "offline" : "free",
       playDays,
       memberships: setup.memberships === true && setup.paymentMode === "offline",
+      // Plain words for an email: no angle brackets (parseClubConfig refuses them too).
+      bankAccountName: str(setup.bankAccountName, 80).replace(/[<>]/g, ""),
+      bankAccountNumber: str(setup.bankAccountNumber, 40).replace(/[<>]/g, ""),
     },
   };
 }
@@ -197,6 +207,14 @@ export type ClubRows = {
   sessions: { date: string; courts: number; max_spots: number; start: string; end: string; venue: string }[];
 };
 
+/** The club's transfer account as tenants.bank_details stores it (parseClubConfig reads it): only the parts given. */
+function bankAccountOf(d: Draft): Record<string, string> {
+  return {
+    ...(d.setup.bankAccountName ? { account_name: d.setup.bankAccountName } : {}),
+    ...(d.setup.bankAccountNumber ? { account_number: d.setup.bankAccountNumber } : {}),
+  };
+}
+
 const addDays = (key: string, n: number) => new Date(Date.parse(`${key}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const weekdayOf = (key: string): Weekday => WEEKDAYS[(new Date(`${key}T12:00:00Z`).getUTCDay() + 6) % 7];
 
@@ -256,7 +274,7 @@ export function buildClubRows(d: Draft, modules: readonly ModuleInfo[], opts: { 
       payment_mode: d.setup.paymentMode,
       incorporated: "unsure",
       stripe_status: "none",
-      bank_details: d.setup.paymentMode === "offline" ? { cash_at_hall: true } : null,
+      bank_details: d.setup.paymentMode === "offline" ? { cash_at_hall: true, ...bankAccountOf(d) } : null,
       theme,
       terms: {
         short_name: shortName,

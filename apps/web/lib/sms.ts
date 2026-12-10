@@ -4,6 +4,9 @@ import { getPlayerSetting, setPlayerSetting } from "./player-db";
 import { sha256 } from "./player-auth";
 import { sendAdminAlertEmail } from "./player-email";
 import { sideEffectAllowed } from "./side-effects.ts";
+import { getSiteUrl } from "./email-layout";
+import { defaultTenantSlug } from "./tenant-members";
+import { BUILT_IN_CLUB } from "./tenant-settings";
 
 // SMS sign-in codes through Google Identity Platform (Firebase phone auth),
 // capped at Google's free allowance so texts never cost the club money.
@@ -268,6 +271,12 @@ export async function verifySmsCode(sessionInfo: string, code: string): Promise<
 }
 
 /** One admin email per 24 hours the first time the free texts run out. */
+/** The website's domains Firebase must allow: Three Wolves' two, any other club's site address (NEXT_PUBLIC_SITE_URL). */
+export function authorizedDomainsHint(slug = defaultTenantSlug()): string {
+  if (slug === BUILT_IN_CLUB) return "both threewolvesbadminton.org and www.threewolvesbadminton.org";
+  return new URL(getSiteUrl()).hostname;
+}
+
 /** Tells the admins (at most once a day) that Firebase needs a setting fixed. */
 async function alertSmsSetupOnce(googleMessage: string): Promise<void> {
   try {
@@ -280,7 +289,7 @@ async function alertSmsSetupOnce(googleMessage: string): Promise<void> {
       heading: "Text codes are failing: website address not authorised",
       lines: [
         `Google refused to send a sign-in text: "${googleMessage}".`,
-        "Fix: Firebase console → Authentication → Settings → Authorized domains → add both threewolvesbadminton.org and www.threewolvesbadminton.org.",
+        `Fix: Firebase console → Authentication → Settings → Authorized domains → add ${authorizedDomainsHint()}.`,
         "Players are told to use email in the meantime.",
       ],
     });

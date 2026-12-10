@@ -105,6 +105,8 @@ test("a second club's shop emails and exports say its own name, locale and curre
     // As parsing gives another club with no inbox or place stored (packages/core club-config).
     contactEmail: "",
     place: "",
+    bankAccountName: "",
+    bankAccountNumber: "",
     // Its own look: the Sunset Smash scheme, and its logo on its own site.
     theme: { scheme: "sunset-smash", logoUrl: "https://kea.example/logo.png" },
     country: "AU",

@@ -3,6 +3,8 @@
 import { CLUB_TIME_ZONE } from "@/lib/constants";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useClub } from "@/context/ClubContext";
+import { ClubLogo } from "@/components/ClubLogo";
 import { ModalShell } from "@/components/modals/ModalShell";
 import type { Lang } from "@/lib/i18n";
 import {
@@ -347,6 +349,7 @@ function formatPlayDay(date: string, lang: Lang) {
 
 export function CasualPlay() {
   const { lang, setLang } = useLanguage();
+  const { brand } = useClub();
   const c = COPY[lang];
   const [data, setData] = useState<CasualPlayResponse | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "error" | "none" | "ok">("loading");
@@ -553,7 +556,7 @@ export function CasualPlay() {
         <div className="mg-hero-overlay" />
         <div className="container cp-topbar">
           <div className="cp-brand">
-            <img src="/uploads/three-wolves-logo-transparent.svg" alt="Three Wolves" className="cp-logo" />
+            <ClubLogo className="cp-logo" wordmark={false} />
             <div>
               <div className="cp-eyebrow">{c.eyebrow}</div>
               <h1 className="cp-title">{c.title}</h1>
@@ -708,7 +711,7 @@ export function CasualPlay() {
 
       <footer className="mg-footer">
         <div className="container">
-          <span>Three Wolves Badminton Club</span>
+          <span>{brand.name}</span>
         </div>
       </footer>
 

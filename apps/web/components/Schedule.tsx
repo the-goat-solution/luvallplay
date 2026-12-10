@@ -9,6 +9,7 @@ import { Trans } from "@/components/Trans";
 import { LoadingIcon } from "@/components/LoadingIcon";
 import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 import { useClub } from "@/context/ClubContext";
+import { isThreeWolves } from "@/context/club-site";
 import { pickLocale } from "@/lib/sanity";
 import type { CmsScheduleSettings } from "@/lib/sanity-queries";
 import {
@@ -86,6 +87,7 @@ export function Schedule({
   const addressLabel = scheduleSettings?.address
     ? pickLocale(scheduleSettings.address, lang)
     : "";
+  const ownVenue = isThreeWolves(club.brand);
   const timeLabel = scheduleSettings?.timeLabel
     ? pickLocale(scheduleSettings.timeLabel, lang)
     : "";
@@ -432,11 +434,12 @@ export function Schedule({
                   <div>{displayLocation}</div>
                 ) : (
                   <div>
+                    {/* The built-in venue and address are Three Wolves': another club's place stands in. */}
                     <div>
-                      {venueLabel || <Trans k="ngc_venue" />}
+                      {venueLabel || (ownVenue ? <Trans k="ngc_venue" /> : club.brand.place)}
                     </div>
                     <div className="ngc-addr">
-                      {addressLabel || <Trans k="ngc_addr" />}
+                      {addressLabel || (ownVenue && <Trans k="ngc_addr" />)}
                     </div>
                   </div>
                 )}

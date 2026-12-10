@@ -18,6 +18,8 @@
 import type { ClubConfig } from "@luvallplay/core/club-config";
 import { resolveClubTheme } from "@luvallplay/ui";
 import {
+  CLUB_BANK_ACCOUNT_NAME,
+  CLUB_BANK_ACCOUNT_NUMBER,
   CLUB_CONTACT_EMAIL,
   CLUB_COUNTRY,
   CLUB_CURRENCY,
@@ -118,6 +120,9 @@ export type ClubBrand = {
   place: string;
   /** The club's public inbox; empty when the club hasn't said. */
   contactEmail: string;
+  /** The account members pay by bank transfer; both empty when the club hasn't said. */
+  bankAccountName: string;
+  bankAccountNumber: string;
   /** Logo paths under the site for emails; empty until the club has a theme (step A3). */
   emailLogoPath: string;
   emailLogoDarkPath: string;
@@ -138,6 +143,8 @@ export const BUILT_IN_BRAND: ClubBrand = Object.freeze({
   country: CLUB_COUNTRY,
   place: CLUB_PLACE,
   contactEmail: CLUB_CONTACT_EMAIL,
+  bankAccountName: CLUB_BANK_ACCOUNT_NAME,
+  bankAccountNumber: CLUB_BANK_ACCOUNT_NUMBER,
   emailLogoPath: CLUB_EMAIL_LOGO_PATH,
   emailLogoDarkPath: CLUB_EMAIL_LOGO_DARK_PATH,
   email: BUILT_IN_EMAIL_PALETTE,
@@ -178,6 +185,8 @@ export function brandOf(config: ClubConfig): ClubBrand {
     country: config.country,
     place: config.place ?? (builtIn ? BUILT_IN_BRAND.place : ""),
     contactEmail: config.contactEmail ?? (builtIn ? BUILT_IN_BRAND.contactEmail : ""),
+    bankAccountName: config.bankAccountName ?? (builtIn ? BUILT_IN_BRAND.bankAccountName : ""),
+    bankAccountNumber: config.bankAccountNumber ?? (builtIn ? BUILT_IN_BRAND.bankAccountNumber : ""),
     emailLogoPath: logo,
     emailLogoDarkPath: logoDark,
     email: builtIn && !ownLook ? BUILT_IN_EMAIL_PALETTE : emailPaletteOf(theme, config.slug),
@@ -197,7 +206,7 @@ function startingBrand(): ClubBrand {
     slug = "";
   }
   if (slug === BUILT_IN_CLUB) return BUILT_IN_BRAND;
-  return { ...BUILT_IN_BRAND, slug, name: slug, shortName: slug, place: "", contactEmail: "", emailLogoPath: "", emailLogoDarkPath: "", email: emailPaletteOf(null, slug) };
+  return { ...BUILT_IN_BRAND, slug, name: slug, shortName: slug, place: "", contactEmail: "", bankAccountName: "", bankAccountNumber: "", emailLogoPath: "", emailLogoDarkPath: "", email: emailPaletteOf(null, slug) };
 }
 
 let current: ClubBrand = startingBrand();
@@ -230,6 +239,11 @@ export function clubPlace(): string {
 /** The club's public inbox: shown to members, and where alerts go when no other address is set. */
 export function clubContactEmail(): string {
   return current.contactEmail;
+}
+
+/** The account members pay by bank transfer, or null when the club hasn't given both its name and number. */
+export function clubBankAccount(): { name: string; number: string } | null {
+  return current.bankAccountName && current.bankAccountNumber ? { name: current.bankAccountName, number: current.bankAccountNumber } : null;
 }
 
 /** The club's logo for emails, as a path under the site ("/uploads/…"); `dark` is the one for dark backgrounds. */

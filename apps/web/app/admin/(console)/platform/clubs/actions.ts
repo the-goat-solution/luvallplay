@@ -158,7 +158,14 @@ export async function saveLookAction(fd: FormData): Promise<void> {
   const draft = readDraft({
     ...o.draft,
     look: { scheme: scheme === "own" ? null : scheme, primary: str(fd, "primary"), accent: str(fd, "accent"), logoUrl, font },
-    setup: { preset: str(fd, "preset"), paymentMode: str(fd, "paymentMode"), memberships: fd.get("memberships") === "on", playDays },
+    setup: {
+      preset: str(fd, "preset"),
+      paymentMode: str(fd, "paymentMode"),
+      memberships: fd.get("memberships") === "on",
+      playDays,
+      bankAccountName: str(fd, "bankAccountName"),
+      bankAccountNumber: str(fd, "bankAccountNumber"),
+    },
   });
   const nextStep = go === "next" ? 3 : go === "back" ? 1 : 2;
   await saveAnswers(platformDb, id, draft, Math.max(nextStep, 2));

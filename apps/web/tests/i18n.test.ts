@@ -10,7 +10,7 @@ import { t } from "../lib/i18n.ts";
 
 type Fixture = Record<Namespace, Record<"en" | "vi", Record<string, string>>>;
 const before: Fixture = JSON.parse(readFileSync(new URL("./fixtures/i18n/strings-before-merge.json", import.meta.url), "utf8"));
-const VARS = { n: 7, name: "Mia", date: "Fri 27 Nov", days: 3, count: 2, amount: "$33", place: "1st", rank: "Silver", x: "X", total: 9, price: "$10", clubName: "Three Wolves" };
+const VARS = { n: 7, name: "Mia", date: "Fri 27 Nov", days: 3, count: 2, amount: "$33", place: "1st", rank: "Silver", x: "X", total: 9, price: "$10", clubName: "Three Wolves", city: "Christchurch" };
 
 test("the namespaces are the four old dictionaries, in en and vi only", () => {
   assert.deepEqual([...NAMESPACES].sort(), ["arena", "jersey", "profile", "site"]);

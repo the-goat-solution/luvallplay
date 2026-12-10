@@ -15,6 +15,8 @@ import { clubCutoverDeps, emailsStoppedReason, inspectCutover } from "./cutover-
 import { defaultTenantSlug } from "./tenant-members";
 import { moderationAlertCheck } from "./moderation/alerts.ts";
 import { moderationAnywhere } from "./moderation/menu.ts";
+import { clubHost } from "./onboarding/launch.ts";
+import { BUILT_IN_CLUB } from "./tenant-settings.ts";
 
 // Live checks behind Admin → Setup check: each piece the player accounts
 // rely on, tested for real (no secrets are shown), with what to do if it
@@ -26,6 +28,11 @@ export type Check = { area: string; name: string; status: CheckStatus; detail: s
 const STRIPE_EVENTS = ["payment_intent.succeeded", "invoice.payment_succeeded", "customer.subscription.updated", "customer.subscription.deleted"];
 
 const STAGE_NAMES = ["before the move", "invite", "redirect", "links", "closed"];
+
+/** The address to set NEXT_PUBLIC_SITE_URL to: Three Wolves' own site, any other club's subdomain of the platform. */
+export function siteAddressHint(slug: string, env: Record<string, string | undefined> = process.env): string {
+  return slug === BUILT_IN_CLUB ? "https://threewolvesbadminton.org" : `https://${clubHost(slug, env)}`;
+}
 
 /**
  * The automatic cutover (lib/cutover-run.ts) as its daily job sees it today:
@@ -89,7 +96,7 @@ export async function runSetupChecks(): Promise<Check[]> {
   checks.push(
     process.env.NEXT_PUBLIC_SITE_URL && !site.includes("localhost")
       ? { area: "Basics", name: "Site address in emails", status: "ok", detail: site }
-      : { area: "Basics", name: "Site address in emails", status: "warn", detail: `Emails link to ${site}.`, fix: "Set NEXT_PUBLIC_SITE_URL to https://threewolvesbadminton.org (no trailing slash)." },
+      : { area: "Basics", name: "Site address in emails", status: "warn", detail: `Emails link to ${site}.`, fix: `Set NEXT_PUBLIC_SITE_URL to ${siteAddressHint(defaultTenantSlug())} (no trailing slash).` },
   );
   checks.push(
     await safe("Basics", "Database schema", async () => {

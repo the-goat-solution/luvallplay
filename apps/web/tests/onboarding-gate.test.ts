@@ -158,3 +158,18 @@ test("migration 0070 is additive and safe on the live table", () => {
   assert.doesNotMatch(code, /SET (LOCAL )?lock_timeout/, "the runner's 3 s lock_timeout applies");
   assert.match(code, /GRANT SELECT, INSERT, UPDATE, DELETE ON platform_readiness_gates TO luvallplay_app/);
 });
+
+test("the owner's waiver opens both gates with nothing ticked, and only when it says 'on'", async () => {
+  const { gatesWaived } = await import("../lib/onboarding/gate.ts");
+  const prod = { VERCEL_ENV: "production", TENANT_SCOPE: "enforce", APP_DATABASE_URL: "x", SELF_SERVE_CLUBS: "on" };
+  assert.equal(outsideClubGate(prod, [], "NZ").allowed, false);
+  assert.equal(selfServeGate(prod, []).allowed, false);
+  const waived = { ...prod, READINESS_GATES_WAIVED: "on" };
+  assert.equal(gatesWaived(waived), true);
+  assert.equal(outsideClubGate(waived, [], "VN").allowed, true);
+  assert.equal(selfServeGate(waived, []).allowed, true);
+  for (const v of ["", "off", "true", "1", "ON "]) assert.equal(gatesWaived({ READINESS_GATES_WAIVED: v }), v === "ON " ? false : false);
+  // It does not override the other conditions: the flag off, or before step 11.
+  assert.equal(selfServeGate({ ...waived, SELF_SERVE_CLUBS: "" }, []).allowed, false);
+  assert.equal(selfServeGate({ ...waived, TENANT_SCOPE: "" }, []).allowed, false);
+});

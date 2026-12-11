@@ -123,12 +123,22 @@ export function readinessRequired(env: Env = process.env): boolean {
   return env.VERCEL_ENV === "production" || env.REQUIRE_READINESS_GATES?.trim() === "on";
 }
 
+/**
+ * An owner's decision to open before the readiness gates are ticked
+ * (READINESS_GATES_WAIVED=on). It ticks nothing and records no evidence: the
+ * gates stay open on the console, and this setting is the only thing that lets
+ * outside clubs be applied for and approved. Remove it to close them again.
+ */
+export function gatesWaived(env: Env): boolean {
+  return env.READINESS_GATES_WAIVED?.trim() === "on";
+}
+
 export type OutsideClubGate = CreationGate | { allowed: false; reason: "gates_open"; open: ReadinessGateId[] };
 
 /** Test plan §3.18: may the console (or an approval) create this outside club? creationGate first, then the readiness gates. */
 export function outsideClubGate(env: Env, ticked: readonly TickedGate[], country: string): OutsideClubGate {
   const base = creationGate(env);
-  if (!base.allowed || !readinessRequired(env)) return base;
+  if (!base.allowed || !readinessRequired(env) || gatesWaived(env)) return base;
   const open = openReadinessGates(ticked, country);
   return open.length ? { allowed: false, reason: "gates_open", open } : { allowed: true };
 }
@@ -144,7 +154,7 @@ export type SelfServeGate = { allowed: true } | { allowed: false; reason: "flag_
 export function selfServeGate(env: Env, ticked: readonly TickedGate[]): SelfServeGate {
   if (env.SELF_SERVE_CLUBS?.trim() !== "on") return { allowed: false, reason: "flag_off" };
   const base = creationGate(env);
-  if (!base.allowed) return base;
+  if (!base.allowed || gatesWaived(env)) return base;
   const open = openReadinessGates(ticked);
   return open.length ? { allowed: false, reason: "gates_open", open } : { allowed: true };
 }

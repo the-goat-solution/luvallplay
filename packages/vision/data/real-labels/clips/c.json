@@ -1,0 +1,295 @@
+{
+ "video": "proxy/c.mp4",
+ "mode": "doubles",
+ "lens": "wide",
+ "fps": 60,
+ "taps": [
+  {
+   "image": {
+    "x": 394.49,
+    "y": 958.99
+   },
+   "court": {
+    "x": 6.1,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 331.35,
+    "y": 930.67
+   },
+   "court": {
+    "x": 5.64,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 391.61,
+    "y": 880.68
+   },
+   "court": {
+    "x": 5.64,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 449.01,
+    "y": 900.06
+   },
+   "court": {
+    "x": 6.1,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 180.68,
+    "y": 808.98
+   },
+   "court": {
+    "x": 3.05,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 536.65,
+    "y": 759.73
+   },
+   "court": {
+    "x": 5.64,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 573.39,
+    "y": 764.8
+   },
+   "court": {
+    "x": 6.1,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 265.36,
+    "y": 720.62
+   },
+   "court": {
+    "x": 0.46,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 373.13,
+    "y": 694.04
+   },
+   "court": {
+    "x": 0.46,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 468.41,
+    "y": 702.16
+   },
+   "court": {
+    "x": 3.05,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 592.77,
+    "y": 712.47
+   },
+   "court": {
+    "x": 5.64,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 437.39,
+    "y": 678.31
+   },
+   "court": {
+    "x": 0.46,
+    "y": 12.64
+   }
+  },
+  {
+   "image": {
+    "x": 520.27,
+    "y": 682.87
+   },
+   "court": {
+    "x": 3.05,
+    "y": 12.64
+   }
+  },
+  {
+   "image": {
+    "x": 621.45,
+    "y": 688.44
+   },
+   "court": {
+    "x": 5.64,
+    "y": 12.64
+   }
+  }
+ ],
+ "hits": [
+  {
+   "t": 0.091,
+   "player": 1,
+   "rally": 0,
+   "confidence": "medium"
+  },
+  {
+   "t": 0.805,
+   "player": 3,
+   "rally": 0,
+   "confidence": "low"
+  },
+  {
+   "t": 2.091,
+   "player": 3,
+   "rally": 0,
+   "confidence": "medium"
+  },
+  {
+   "t": 10.491,
+   "player": 1,
+   "rally": 1,
+   "confidence": "medium"
+  },
+  {
+   "t": 11.931,
+   "player": 0,
+   "rally": 1,
+   "confidence": "low"
+  },
+  {
+   "t": 13.051,
+   "player": 0,
+   "rally": 1,
+   "confidence": "medium"
+  },
+  {
+   "t": 13.637,
+   "player": 1,
+   "rally": 1,
+   "confidence": "low"
+  },
+  {
+   "t": 14.448,
+   "player": 2,
+   "rally": 1,
+   "confidence": "high"
+  },
+  {
+   "t": 15.109,
+   "player": 1,
+   "rally": 1,
+   "confidence": "high"
+  },
+  {
+   "t": 15.632,
+   "player": 3,
+   "rally": 1,
+   "confidence": "low"
+  },
+  {
+   "t": 17.904,
+   "player": 3,
+   "rally": 1,
+   "confidence": "high"
+  },
+  {
+   "t": 19.083,
+   "player": 0,
+   "rally": 1,
+   "confidence": "high"
+  },
+  {
+   "t": 19.536,
+   "player": 0,
+   "rally": 1,
+   "confidence": "medium"
+  },
+  {
+   "t": 20.085,
+   "player": 2,
+   "rally": 1,
+   "confidence": "high"
+  },
+  {
+   "t": 22.507,
+   "player": 1,
+   "rally": 2,
+   "confidence": "low"
+  },
+  {
+   "t": 23.189,
+   "player": 3,
+   "rally": 2,
+   "confidence": "low"
+  },
+  {
+   "t": 30.907,
+   "player": 1,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 32.139,
+   "player": 0,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 34.533,
+   "player": 0,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 35.648,
+   "player": 2,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 38.213,
+   "player": 1,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 39.381,
+   "player": 2,
+   "rally": 3,
+   "confidence": "low"
+  },
+  {
+   "t": 42.587,
+   "player": 1,
+   "rally": 4,
+   "confidence": "medium"
+  },
+  {
+   "t": 43.259,
+   "player": 1,
+   "rally": 4,
+   "confidence": "low"
+  }
+ ],
+ "notes": "lens 'wide' (lambda prior 0): the phone's 0.5x ultra-wide was used (~16 mm-equiv, focal length from the homography) but iOS already removes the distortion. fitCamera's best lambda is 0. With the 'ultrawide' prior (-0.12) the search window excludes 0 and the RMS is 1.5-5x worse. Taps are on line centres, which put a 0-2 cm offset on the outer edge convention. Tap RMS 0.586 px (fitCamera, lambda 0). Portrait (proxy 640x1138; the original is rotated -90). The camera sits 1.65 m outside the right sideline, about 2.7 m behind the near baseline and only about 2.0 m high. 14 taps, RMS 0.59 px. The near-left baseline corner is out of frame. The far court is extremely foreshortened, so far-court positions and metric accuracy are poor. Bright, cool light. Kits: near maroon man and near white woman (#01), who swap sides, so the player index follows court x at the hit. Far players are grey and navy: navy is labelled far-left (2) and grey far-right (3) by their left/right order in the image, which is a weak cue. Distractors: other courts with players and a child on the left; a strong room echo produces double onsets (14.57 and 18.08-18.41 were skipped as echoes). 5 rally segments; idle from 2.1 to 9.6 (pickup). Hits are not exhaustive: some far returns are missing between consecutive near hits, and rally 3 (30.9-39.4) may span two rallies."
+}

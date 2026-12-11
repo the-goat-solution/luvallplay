@@ -1,0 +1,251 @@
+{
+ "video": "proxy/b.mp4",
+ "mode": "doubles",
+ "lens": "wide",
+ "fps": 60,
+ "taps": [
+  {
+   "image": {
+    "x": 87.25,
+    "y": 304.45
+   },
+   "court": {
+    "x": 0.0,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 126.17,
+    "y": 305.12
+   },
+   "court": {
+    "x": 0.46,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 342.78,
+    "y": 308.97
+   },
+   "court": {
+    "x": 3.05,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 160.12,
+    "y": 265.4
+   },
+   "court": {
+    "x": 0.46,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 338.75,
+    "y": 268.78
+   },
+   "court": {
+    "x": 3.05,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 515.75,
+    "y": 271.98
+   },
+   "court": {
+    "x": 5.64,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 235.9,
+    "y": 176.5
+   },
+   "court": {
+    "x": 0.46,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 329.6,
+    "y": 178.52
+   },
+   "court": {
+    "x": 3.05,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 423.08,
+    "y": 180.53
+   },
+   "court": {
+    "x": 5.64,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 263.37,
+    "y": 144.52
+   },
+   "court": {
+    "x": 0.46,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 326.35,
+    "y": 145.98
+   },
+   "court": {
+    "x": 3.05,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 389.32,
+    "y": 147.35
+   },
+   "court": {
+    "x": 5.64,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 277.0,
+    "y": 128.48
+   },
+   "court": {
+    "x": 0.46,
+    "y": 12.64
+   }
+  },
+  {
+   "image": {
+    "x": 324.77,
+    "y": 129.62
+   },
+   "court": {
+    "x": 3.05,
+    "y": 12.64
+   }
+  },
+  {
+   "image": {
+    "x": 372.47,
+    "y": 130.72
+   },
+   "court": {
+    "x": 5.64,
+    "y": 12.64
+   }
+  }
+ ],
+ "hits": [
+  {
+   "t": 0.43,
+   "player": 2,
+   "rally": 0,
+   "confidence": "medium"
+  },
+  {
+   "t": 0.955,
+   "player": 0,
+   "rally": 0,
+   "confidence": "medium"
+  },
+  {
+   "t": 4.544,
+   "player": 2,
+   "rally": 1,
+   "confidence": "low"
+  },
+  {
+   "t": 12.443,
+   "player": 0,
+   "rally": 2,
+   "confidence": "medium"
+  },
+  {
+   "t": 14.331,
+   "player": 3,
+   "rally": 2,
+   "confidence": "medium"
+  },
+  {
+   "t": 16.475,
+   "player": 0,
+   "rally": 2,
+   "confidence": "low"
+  },
+  {
+   "t": 24.827,
+   "player": 2,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 27.355,
+   "player": 1,
+   "rally": 3,
+   "confidence": "high"
+  },
+  {
+   "t": 27.499,
+   "player": 2,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 27.931,
+   "player": 3,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 28.395,
+   "player": 1,
+   "rally": 3,
+   "confidence": "high"
+  },
+  {
+   "t": 28.976,
+   "player": 3,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 29.424,
+   "player": 1,
+   "rally": 3,
+   "confidence": "high"
+  },
+  {
+   "t": 35.013,
+   "player": 0,
+   "rally": 4,
+   "confidence": "medium"
+  },
+  {
+   "t": 35.483,
+   "player": 2,
+   "rally": 4,
+   "confidence": "low"
+  }
+ ],
+ "notes": "lens 'wide' (lambda prior 0): the phone's 0.5x ultra-wide was used (~16 mm-equiv, focal length from the homography) but iOS already removes the distortion. fitCamera's best lambda is 0. With the 'ultrawide' prior (-0.12) the search window excludes 0 and the RMS is 1.5-5x worse. Taps are on line centres, which put a 0-2 cm offset on the outer edge convention. Tap RMS 0.219 px (fitCamera, lambda 0). Same hall and camera position as clip a (about 2.7 m behind the baseline, 2.6 m high, centred). 15 taps, RMS 0.22 px. Brighter, daylight-like light. Kits: near-left white/orange; near-right maroon; far-left navy; far-right khaki/grey. Distractors: the adjacent court and walkers, as in clip a. 5 rally segments, several only 1-3 hits long. Skipped as not play: 6.2-12.0 (pickups at 7.6 and 8.3, juggling at 9.8-10.4) and 19.5-23.3. Hits are from audio onsets checked visually and are not exhaustive. The far-player side at 35.48 is uncertain."
+}

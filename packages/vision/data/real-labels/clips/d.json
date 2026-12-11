@@ -1,0 +1,233 @@
+{
+ "video": "proxy/d.mp4",
+ "mode": "doubles",
+ "lens": "wide",
+ "fps": 59.94,
+ "taps": [
+  {
+   "image": {
+    "x": 395.02,
+    "y": 959.7
+   },
+   "court": {
+    "x": 6.1,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 449.69,
+    "y": 900.71
+   },
+   "court": {
+    "x": 6.1,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 114.46,
+    "y": 833.54
+   },
+   "court": {
+    "x": 3.05,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 181.07,
+    "y": 809.07
+   },
+   "court": {
+    "x": 3.05,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 392.21,
+    "y": 881.21
+   },
+   "court": {
+    "x": 5.64,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 265.75,
+    "y": 720.74
+   },
+   "court": {
+    "x": 0.46,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 376.53,
+    "y": 736.92
+   },
+   "court": {
+    "x": 3.05,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 537.6,
+    "y": 760.09
+   },
+   "court": {
+    "x": 5.64,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 574.28,
+    "y": 765.21
+   },
+   "court": {
+    "x": 6.1,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 469.16,
+    "y": 702.34
+   },
+   "court": {
+    "x": 3.05,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 593.9,
+    "y": 712.77
+   },
+   "court": {
+    "x": 5.64,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 620.27,
+    "y": 714.87
+   },
+   "court": {
+    "x": 6.1,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 438.34,
+    "y": 678.4
+   },
+   "court": {
+    "x": 0.46,
+    "y": 12.64
+   }
+  },
+  {
+   "image": {
+    "x": 521.16,
+    "y": 683.02
+   },
+   "court": {
+    "x": 3.05,
+    "y": 12.64
+   }
+  },
+  {
+   "image": {
+    "x": 622.67,
+    "y": 688.71
+   },
+   "court": {
+    "x": 5.64,
+    "y": 12.64
+   }
+  }
+ ],
+ "hits": [
+  {
+   "t": 3.541,
+   "player": 1,
+   "rally": 0,
+   "confidence": "medium"
+  },
+  {
+   "t": 4.768,
+   "player": 1,
+   "rally": 0,
+   "confidence": "medium"
+  },
+  {
+   "t": 10.304,
+   "player": 1,
+   "rally": 1,
+   "confidence": "low"
+  },
+  {
+   "t": 23.424,
+   "player": 1,
+   "rally": 2,
+   "confidence": "low"
+  },
+  {
+   "t": 25.691,
+   "player": 1,
+   "rally": 2,
+   "confidence": "medium"
+  },
+  {
+   "t": 26.24,
+   "player": 1,
+   "rally": 2,
+   "confidence": "high"
+  },
+  {
+   "t": 26.805,
+   "player": 1,
+   "rally": 2,
+   "confidence": "medium"
+  },
+  {
+   "t": 32.101,
+   "player": 3,
+   "rally": 3,
+   "confidence": "low"
+  },
+  {
+   "t": 34.272,
+   "player": 0,
+   "rally": 3,
+   "confidence": "high"
+  },
+  {
+   "t": 37.653,
+   "player": 0,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 38.261,
+   "player": 3,
+   "rally": 3,
+   "confidence": "medium"
+  },
+  {
+   "t": 38.56,
+   "player": 0,
+   "rally": 3,
+   "confidence": "low"
+  }
+ ],
+ "notes": "lens 'wide' (lambda prior 0): the phone's 0.5x ultra-wide was used (~16 mm-equiv, focal length from the homography) but iOS already removes the distortion. fitCamera's best lambda is 0. With the 'ultrawide' prior (-0.12) the search window excludes 0 and the RMS is 1.5-5x worse. Taps are on line centres, which put a 0-2 cm offset on the outer edge convention. Tap RMS 0.629 px (fitCamera, lambda 0). Same camera position as clip c (portrait, 1.65 m outside the right sideline, about 2 m high). 15 taps, RMS 0.63 px. 59.94 fps. Very dark, crushed exposure with a vignette; the far players are small and low-contrast. Kits: near-left black (dark, hard to see), near-right khaki/olive; far players are a white-shirt woman and an orange/white woman. Distractors: a spectator in black fills the right foreground at 0-1.2 s; other courts on the left are busy; 13.8-19.7 is a break/chat; 45-47 is idle. 4 rally segments. Far hits are mostly unlabelled: they are too small to confirm (for example, the far return near 4.10 between two near-right hits). The near-right hits 25.69-26.81 (smash at 26.24) are the clearest."
+}

@@ -1,0 +1,273 @@
+{
+ "video": "proxy/a.mp4",
+ "mode": "doubles",
+ "lens": "wide",
+ "fps": 60,
+ "taps": [
+  {
+   "image": {
+    "x": 86.68,
+    "y": 304.53
+   },
+   "court": {
+    "x": 0.0,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 125.73,
+    "y": 305.17
+   },
+   "court": {
+    "x": 0.46,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 342.57,
+    "y": 308.97
+   },
+   "court": {
+    "x": 3.05,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 594.67,
+    "y": 313.18
+   },
+   "court": {
+    "x": 6.1,
+    "y": 0.0
+   }
+  },
+  {
+   "image": {
+    "x": 159.73,
+    "y": 265.4
+   },
+   "court": {
+    "x": 0.46,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 338.53,
+    "y": 268.73
+   },
+   "court": {
+    "x": 3.05,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 515.55,
+    "y": 271.93
+   },
+   "court": {
+    "x": 5.64,
+    "y": 0.76
+   }
+  },
+  {
+   "image": {
+    "x": 235.62,
+    "y": 176.42
+   },
+   "court": {
+    "x": 0.46,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 329.38,
+    "y": 178.42
+   },
+   "court": {
+    "x": 3.05,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 422.85,
+    "y": 180.47
+   },
+   "court": {
+    "x": 5.64,
+    "y": 4.72
+   }
+  },
+  {
+   "image": {
+    "x": 251.98,
+    "y": 143.93
+   },
+   "court": {
+    "x": 0.0,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 263.08,
+    "y": 144.42
+   },
+   "court": {
+    "x": 0.46,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 326.13,
+    "y": 145.88
+   },
+   "court": {
+    "x": 3.05,
+    "y": 8.68
+   }
+  },
+  {
+   "image": {
+    "x": 276.75,
+    "y": 128.37
+   },
+   "court": {
+    "x": 0.46,
+    "y": 12.64
+   }
+  },
+  {
+   "image": {
+    "x": 324.55,
+    "y": 129.48
+   },
+   "court": {
+    "x": 3.05,
+    "y": 12.64
+   }
+  },
+  {
+   "image": {
+    "x": 372.27,
+    "y": 130.62
+   },
+   "court": {
+    "x": 5.64,
+    "y": 12.64
+   }
+  }
+ ],
+ "hits": [
+  {
+   "t": 2.83,
+   "player": 2,
+   "rally": 0,
+   "confidence": "low"
+  },
+  {
+   "t": 3.856,
+   "player": 0,
+   "rally": 0,
+   "confidence": "medium"
+  },
+  {
+   "t": 5.429,
+   "player": 2,
+   "rally": 0,
+   "confidence": "medium"
+  },
+  {
+   "t": 12.688,
+   "player": 0,
+   "rally": 1,
+   "confidence": "high"
+  },
+  {
+   "t": 12.912,
+   "player": 3,
+   "rally": 1,
+   "confidence": "medium"
+  },
+  {
+   "t": 13.061,
+   "player": 0,
+   "rally": 1,
+   "confidence": "low"
+  },
+  {
+   "t": 14.112,
+   "player": 3,
+   "rally": 1,
+   "confidence": "medium"
+  },
+  {
+   "t": 14.859,
+   "player": 1,
+   "rally": 1,
+   "confidence": "low"
+  },
+  {
+   "t": 15.557,
+   "player": 1,
+   "rally": 1,
+   "confidence": "high"
+  },
+  {
+   "t": 17.099,
+   "player": 1,
+   "rally": 1,
+   "confidence": "medium"
+  },
+  {
+   "t": 17.563,
+   "player": 1,
+   "rally": 1,
+   "confidence": "low"
+  },
+  {
+   "t": 24.571,
+   "player": 2,
+   "rally": 2,
+   "confidence": "medium"
+  },
+  {
+   "t": 25.109,
+   "player": 1,
+   "rally": 2,
+   "confidence": "medium"
+  },
+  {
+   "t": 25.893,
+   "player": 1,
+   "rally": 2,
+   "confidence": "medium"
+  },
+  {
+   "t": 26.304,
+   "player": 3,
+   "rally": 2,
+   "confidence": "low"
+  },
+  {
+   "t": 26.704,
+   "player": 1,
+   "rally": 2,
+   "confidence": "low"
+  },
+  {
+   "t": 27.797,
+   "player": 0,
+   "rally": 2,
+   "confidence": "low"
+  }
+ ],
+ "notes": "lens 'wide' (lambda prior 0): the phone's 0.5x ultra-wide was used (~16 mm-equiv, focal length from the homography) but iOS already removes the distortion. fitCamera's best lambda is 0. With the 'ultrawide' prior (-0.12) the search window excludes 0 and the RMS is 1.5-5x worse. Taps are on line centres, which put a 0-2 cm offset on the outer edge convention. Tap RMS 0.3 px (fitCamera, lambda 0). Filmed from behind the near baseline, centred. The camera is about 2.7 m behind the baseline and 2.6 m high (poseFromHomography). 16 taps, RMS 0.30 px at 640x360. Hall: dim, warm-yellow light with ceiling glare on the floor. Kits: near-left white/grey with orange sleeves and black pants; near-right black; far-left white; far-right orange. Distractors: an active adjacent court on the right whose shuttles show at the top right; people walk through the foreground at 0-2 s. 3 rallies of casual play. Skipped: 7.0-12.0 (shuttle pickup and idle), plus 19.4 and 21.3 (unclear). Hits come from audio onsets (spectral flux 1.5-7 kHz) and were checked on frame sheets. The list is not exhaustive: some far-court hits are missing between consecutive near hits. Player sides go by court position at the moment of the hit."
+}

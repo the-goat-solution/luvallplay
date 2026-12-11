@@ -76,7 +76,7 @@
 // CANDIDATE REVIEW (human-grade labels: which candidate, if any, is the shuttle)
 //
 //   node packages/vision/scripts/real-footage.ts --review-out=dir clip.json
-//        [--review-times=times.json] [--review-budget=200] [--review-video=original] [--persons-dir=dir] [--step=N] [--seconds=N]
+//        [--review-times=times.json] [--review-budget=200] [--review-video=original] [--review-match=auto|index|time] [--persons-dir=dir] [--step=N] [--seconds=N]
 //
 // Replays one clip as above, then decodes it a second time and writes, for each
 // review frame (an analysed frame with at least one candidate). Candidates are spread
@@ -90,8 +90,10 @@
 //       diagonal ticks) and plain.
 //   dir/sheets/sheet-<n>.png  the sheet's frames as columns (overview on top, then one
 //       row per region, marked), to follow the shuttle's motion.
+//   --review-match=auto|index|time: how the original's frames are paired with the proxy's (default auto: by
+//       frame index when both have the same number of frames, else the nearest time)
 //   --review-video=<original>: the region tiles from that file (e.g. the 4K original the
-//       proxy was made from: its frame nearest in time, scaled to 3× the analysis size)
+//       proxy was made from: its frame with the same index (or nearest in time), scaled to 3× the analysis size)
 //       instead of enlarged proxy pixels; a 1–3 px shuttle becomes clearly visible.
 //       The run prints the mean grey difference to the proxy as an alignment check.
 //   dir/frames.json  { clip, version, analysis: [w, h], frames: [{ id (= frame index k),
@@ -160,6 +162,8 @@ const reviewOut = arg("review-out", "");
 const reviewTimes = arg("review-times", "");
 const reviewBudget = Math.max(12, Number(arg("review-budget", "200")) || 200);
 const reviewVideo = arg("review-video", "");
+/** How --review-video frames are matched to the proxy's: "index" (same frame numbers), "time", or auto (index when the frame counts agree). */
+const reviewMatch = arg("review-match", "auto");
 const candLabelFiles = arg("cand-labels", "").split(",").filter(Boolean);
 /** --cand-near: other candidates this close (px) to the chosen one are left out, not negatives (a blob split in two); 0 = every other one is a negative. */
 const candNear = Math.max(0, Number(arg("cand-near", "6")) || 0);
@@ -167,7 +171,7 @@ const clipFiles = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 if ((!out && !printRoi && !reviewOut) || !clipFiles.length || (reviewOut && clipFiles.length !== 1)) {
   console.error(
     "usage: node packages/vision/scripts/real-footage.ts --out=cache-file clip.json [clip.json…] [--seconds=N] [--step=N] [--labels=auto|self] [--persons-dir=dir] [--cand-labels=file.json[,…]] [--print-roi]\n" +
-      "       node packages/vision/scripts/real-footage.ts --review-out=dir clip.json [--review-times=file.json] [--review-budget=200] [--review-video=original] [--persons-dir=dir] [--step=N] [--seconds=N]   (one clip)",
+      "       node packages/vision/scripts/real-footage.ts --review-out=dir clip.json [--review-times=file.json] [--review-budget=200] [--review-video=original] [--review-match=auto|index|time] [--persons-dir=dir] [--step=N] [--seconds=N]   (one clip)",
   );
   process.exit(2);
 }
@@ -753,8 +757,19 @@ async function writeReview(c: ReviewCtx) {
     const HW = c.aw * Z, HH = c.ah * Z;
     const want = new Map<number, { k: number; s: Sheet }[]>();
     let far = 0;
+    // Match by frame INDEX when the original and the proxy hold the same frames (a proxy made by
+    // re-encoding one file keeps every frame): timestamps can drift between them, e.g. a 59.94 fps
+    // proxy of an original stamped on a 60 fps grid is 2-3 frames off by the end of 45 s. Fall back to
+    // the nearest time when the frame counts differ (a proxy that dropped or repeated frames).
+    const proxyFrames = frameTimes(c.video, probe(c.video).start).length;
+    const byIndex = reviewMatch === "index" || (reviewMatch !== "time" && ht.length > 0 && Math.abs(ht.length - proxyFrames) <= 1);
     for (const s of sheets)
       for (const f of s.frames) {
+        if (byIndex) {
+          const j = Math.min(ht.length - 1, f.k);
+          want.set(j, [...(want.get(j) ?? []), { k: f.k, s }]);
+          continue;
+        }
         let lo = 0, hi = ht.length - 1;
         while (hi - lo > 1) {
           const m = (lo + hi) >> 1;
@@ -805,7 +820,7 @@ async function writeReview(c: ReviewCtx) {
       }
     }
     await new Promise((r) => (hf.exitCode !== null ? r(hf.exitCode) : hf.on("close", r)));
-    hiNote = ` · tiles from ${hv} (${m}/${js.length} frames matched by time${far ? `, ${far} with no frame within half a frame: proxy pixels` : ""}; mean |difference| to the proxy ${(mad / Math.max(1, madN)).toFixed(1)} grey levels: a few = aligned, 15+ = check the frame offset)`;
+    hiNote = ` · tiles from ${hv} (${m}/${js.length} frames matched by ${byIndex ? "index" : "time"}${far ? `, ${far} with no frame within half a frame: proxy pixels` : ""}; mean |difference| to the proxy ${(mad / Math.max(1, madN)).toFixed(1)} grey levels: a few = aligned, 15+ = check the frame offset)`;
   }
 
   // The previous analysed frame of each frame (its candidates are drawn faintly).

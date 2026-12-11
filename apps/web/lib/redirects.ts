@@ -63,3 +63,17 @@ export function deploymentRedirects(): Redirect[] {
     throw err;
   }
 }
+
+/**
+ * Luvallplay's own sign-up host (default start.luvallplay.com, PLATFORM_START_HOST
+ * to change it) serves the public "Start your club" pages and nothing of any
+ * club: every other page on it goes to /start. The site's "Start your club"
+ * buttons lead here (NEXT_PUBLIC_START_URL), so the flow never begins on a
+ * club's own address. Temporary: the host may later serve more of the platform.
+ */
+export function platformHostRedirects(env: Record<string, string | undefined> = process.env): { source: string; destination: string; permanent: false; has: { type: "host"; value: string }[] }[] {
+  const host = (env.PLATFORM_START_HOST ?? "start.luvallplay.com").trim().toLowerCase();
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) return [];
+  // Everything but /start, the framework's files and the icons the pages name.
+  return [{ source: "/:path((?!start(?:/|$)|_next/|api/health|icon|apple-icon|favicon|manifest|robots|uploads/).*)", destination: "/start", permanent: false, has: [{ type: "host", value: host }] }];
+}

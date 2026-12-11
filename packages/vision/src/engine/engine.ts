@@ -28,7 +28,7 @@ import {
 } from "../match-analyzer.ts";
 import { HitFusion, acceptThreshold, expectedRecall, type Cue, type FusionContext, type Hit } from "./hits.ts";
 import { IdentityTracker, slotsFor, type PersonObs, type Slot } from "./identity.ts";
-import { brightness, estimateShift, findBlobs, maskCount, motionMask, noiseSigma, projections } from "./imaging.ts";
+import { appearMask, brightness, estimateShift, findBlobs, maskCount, motionMask, noiseSigma, projections, type Blob } from "./imaging.ts";
 import { courtToImage, imageToCourt, metresPerPixel, type CourtCamera } from "./lens.ts";
 import type { Onset } from "./audio.ts";
 import { QualityMeter, courtFactor, resolutionFactor, type QualityFactors } from "./quality.ts";
@@ -71,6 +71,8 @@ export type EngineOptions = {
   checker?: CheckerWeights | null;
   /** Auto-training: adapt the checker to this session from the tracker's own labels. Default on. */
   autoTrain?: boolean;
+  /** Slow-shuttle pass (see SLOW_SHUTTLE); default SLOW_SHUTTLE.on. */
+  slowShuttle?: boolean;
 };
 
 /** Body keypoints of one player from the AI pose layer (video px): shoulders, elbows, wrists, hips as [x, y, visibility]. */
@@ -101,6 +103,32 @@ type SwingState = { hist: { t: number; e: number }[]; peak: { t: number; z: numb
 
 const RALLY_GAP = 3.5;
 
+/**
+ * Slow-shuttle pass. The three-frame difference needs the shuttle to move more than
+ * its own size (1–3 px in a 640-px frame) between frames; near the top of a high shot,
+ * or flying along the camera's line of sight, it moves 0.2–1 px a frame and the
+ * difference never fires (real footage, 60 fps: most of the frames where a person saw
+ * the shuttle but no candidate was on it). This pass compares the middle frame with
+ * two EARLIER frames `span` and 2·`span` seconds back (appearMask: no extra latency)
+ * and adds up to `extra` candidates per frame from small blobs the ordinary mask did
+ * not have. Only on a still camera (no shake shift across the frames used).
+ * `dotThr`: grey levels a pixel must stand out from its ring; `quiet`: how far the two
+ * earlier frames may disagree there; `oldDot`: how much it may stand out in the earlier
+ * frame(s) (`oldDotBoth`: both, else the older one only); `maxSide`/`maxArea`: blob size
+ * (640-px frame).
+ *
+ * DEFAULT OFF. Turn it on with `on: true` here, or per engine with `slowShuttle: true`
+ * in the options. Measured on four real 60-fps clips (47 hand-confirmed misses, scratch
+ * harness): candidate recall on visible in-play frames 0.88→0.89 (a), 0.71→0.90 (b),
+ * 0.89→0.95 (c), d 1.00 unchanged, for about +1.7 candidates per frame (15–19 before);
+ * on the simulator candidate recall +1 pt (30 fps) / +6.5 pts (60 fps). The app tests
+ * pass either way, but the simulator's hit numbers move both ways (doubles slightly
+ * better, singles hitter attribution slightly worse, within seed noise), and turning
+ * it on changes nearly every frame's candidate list, so the real-footage shuttle labels
+ * (bound to the candidate lists) must be re-made for the changed frames.
+ */
+export const SLOW_SHUTTLE = { on: false, span: 0.05, extra: 2, dotThr: 10, quiet: 6, maxSide: 5, maxArea: 16, oldDot: 5, oldDotBoth: 1 };
+
 
 /**
  * Same picture as the previous frame: practically no sampled pixel changed by
@@ -128,6 +156,10 @@ export class MatchEngine {
   private readonly H: number;
   private readonly slots: Slot[];
   private frames: { t: number; g: Uint8Array; proj: ReturnType<typeof projections>; shift: { dx: number; dy: number } }[] = [];
+  /** Earlier frames for the slow-shuttle pass (own copies), newest last, with whether the camera was still. */
+  private past: { g: Uint8Array; still: boolean }[] = [];
+  private appear: Uint8Array | null = null;
+  private readonly slowShuttle: boolean;
   private ref: ReturnType<typeof projections> | null = null;
   private frameNo = 0;
   private mask: Uint8Array | null = null;
@@ -184,6 +216,7 @@ export class MatchEngine {
     const w = opts.checker === undefined ? SHUTTLE_CHECKER : opts.checker;
     this.checker = w ? new ShuttleChecker(w) : opts.autoTrain ? new ShuttleChecker(null) : null;
     this.autoTrain = opts.autoTrain ?? true;
+    this.slowShuttle = opts.slowShuttle ?? SLOW_SHUTTLE.on;
     this.swings = this.slots.map(() => ({ hist: [], peak: null, lastT: -Infinity, events: [] }));
     this.boxHist = this.slots.map(() => []);
     this.raw = this.slots.map(() => []);
@@ -229,6 +262,13 @@ export class MatchEngine {
     const g = recycled && recycled.length === f.gray.length ? recycled : new Uint8Array(f.gray.length);
     g.set(f.gray);
     this.frames.push({ t: f.t, g, proj, shift });
+    if (this.slowShuttle) {
+      const keep = 16; // ≥ 2·n + 2 frames for n = span / frame interval (n = 3 at 60 fps)
+      const old = this.past.length >= keep ? this.past.shift()!.g : null;
+      const pg = old && old.length === f.gray.length ? old : new Uint8Array(f.gray.length);
+      pg.set(f.gray);
+      this.past.push({ g: pg, still: shift.dx === 0 && shift.dy === 0 });
+    }
     // Drift against the calibration frame (a bumped tripod): re-measured every half second.
     if (!this.ref) this.ref = proj;
     if (this.frameNo++ % 15 === 0) {
@@ -262,6 +302,7 @@ export class MatchEngine {
           this.backgroundW = f.gw;
         }
         const cands = shuttleCandidates(blobs, scale, allBodies, f.gw * f.gh, this.background);
+        if (this.slowShuttle) cands.push(...this.slowCandidates(b.t - a.t, b.g, f.gw, f.gh, thr, edgeGain, blobs, cands, scale, allBodies));
         this.background.add(blobs, allBodies, scale);
         // AI layer: the checker scores each candidate; the tracker's outcome later labels it.
         const trusted = this.checker && this.checker.n >= 500;
@@ -295,6 +336,32 @@ export class MatchEngine {
     const confs = this.identity.players.map((p) => (p.kf ? p.conf : 0));
     this.quality.identity = this.identity.ready ? confs.reduce((x, y) => x + y, 0) / confs.length : 0.5;
     this.fusion.update(f.t, this.context());
+  }
+
+  /** The slow-shuttle pass (SLOW_SHUTTLE) for the middle frame `b` of the current triplet. */
+  private slowCandidates(dt: number, b: Uint8Array, gw: number, gh: number, thr: number, edgeGain: number, blobs: Blob[], have: { x: number; y: number }[], scale: number, bodies: Box[]): ReturnType<typeof shuttleCandidates> {
+    const n = Math.max(1, Math.round(SLOW_SHUTTLE.span / Math.max(1e-3, dt)));
+    // this.past ends with the newest frame (c); b is the one before it.
+    const bi = this.past.length - 2;
+    if (bi - 2 * n < 0 || !this.mask || !this.background) return [];
+    for (let j = bi - 2 * n + 1; j <= this.past.length - 1; j++) if (!this.past[j].still) return [];
+    this.appear = appearMask(this.past[bi - 2 * n].g, this.past[bi - n].g, b, gw, gh, thr, SLOW_SHUTTLE.dotThr, edgeGain, this.mask, this.appear ?? undefined, SLOW_SHUTTLE.quiet, SLOW_SHUTTLE.oldDot, SLOW_SHUTTLE.oldDotBoth > 0);
+    const found = findBlobs(this.appear, gw, gh, b);
+    if (!found || !found.length) return [];
+    // Leave out blobs touching the ordinary motion (fragments of something it already has).
+    const m = this.mask;
+    // Analysis-frame pixel scale (as in shuttleCandidates); a slow shuttle is a small dot.
+    const k = Math.sqrt((gw * gh) / (640 * 360));
+    const fresh = found.filter((bl) => {
+      if (bl.area > SLOW_SHUTTLE.maxArea * k * k || bl.maxX - bl.minX + 1 > SLOW_SHUTTLE.maxSide * k || bl.maxY - bl.minY + 1 > SLOW_SHUTTLE.maxSide * k) return false;
+      for (let y = Math.max(0, bl.minY - 1); y <= Math.min(gh - 1, bl.maxY + 1); y++)
+        for (let x = Math.max(0, bl.minX - 1); x <= Math.min(gw - 1, bl.maxX + 1); x++) if (m[y * gw + x]) return false;
+      return true;
+    });
+    const near = 3 / scale;
+    return shuttleCandidates(fresh, scale, bodies, gw * gh, this.background, blobs)
+      .filter((c) => !have.some((o) => Math.abs(o.x - c.x) < near && Math.abs(o.y - c.y) < near))
+      .slice(0, SLOW_SHUTTLE.extra);
   }
 
   /**

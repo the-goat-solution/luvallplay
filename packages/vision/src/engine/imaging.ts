@@ -156,6 +156,71 @@ export function motionMask(
   return m;
 }
 
+/** Mean of 8 pixels on a ring of radius ~3 around pixel i. */
+function ringOf(f: Uint8Array, i: number, w: number): number {
+  return (f[i - 3 * w] + f[i + 3 * w] + f[i - 3] + f[i + 3] + f[i - 2 * w - 2] + f[i - 2 * w + 2] + f[i + 2 * w - 2] + f[i + 2 * w + 2]) / 8;
+}
+
+/**
+ * "Something small appeared here" against two EARLIER frames (no future frame, so no
+ * extra latency): pixels of f1 that differ from both p1 and p2 by more than the
+ * threshold, with the same sign, and stand out from their own ring (radius 3) with
+ * that sign too. It finds a shuttle that moves less than its own size per frame (near
+ * the top of a high shot, or flying along the line of sight), which the three-frame
+ * difference cannot see: there, f0, f1 and f2 all hold the shuttle at nearly the same
+ * spot. The ring test rejects ghosts (a place something left shows background, which
+ * rarely looks like a dot of the same polarity as the change), and the earlier frames must
+ * show no dot there (static texture: text, line pixels). The edge term uses the
+ * gradient of the earlier frames only, so a court line (in every frame) keeps its
+ * raised bar while the shuttle's own edges (absent from the earlier frames) do not
+ * raise it. The two earlier frames must agree at the pixel (within `quiet`): the shuttle
+ * arrived on a still background, where a slowly moving body changes between them.
+ * Pixels where `skip` is set (the ordinary motion mask) are left out.
+ */
+export function appearMask(
+  p2: Uint8Array,
+  p1: Uint8Array,
+  f1: Uint8Array,
+  w: number,
+  h: number,
+  thr: number,
+  dotThr: number,
+  edgeGain: number,
+  skip?: Uint8Array,
+  out?: Uint8Array,
+  quiet = thr / 2,
+  oldDot = dotThr / 2,
+  oldDotBoth = true,
+): Uint8Array {
+  const m = out && out.length === w * h ? out : new Uint8Array(w * h);
+  m.fill(0);
+  const R = 3;
+  for (let y = R; y < h - R; y++) {
+    for (let x = R; x < w - R; x++) {
+      const i = y * w + x;
+      if (skip && skip[i]) continue;
+      const v = f1[i];
+      const d1 = v - p1[i];
+      const d2 = v - p2[i];
+      if (Math.abs(d1) <= thr || Math.abs(d2) <= thr || (d1 > 0) !== (d2 > 0)) continue;
+      // The place was quiet before: both earlier frames agree there (a slowly moving body does not).
+      if (Math.abs(p1[i] - p2[i]) > quiet) continue;
+      const g1 = (Math.abs(p1[i + 1] - p1[i - 1]) + Math.abs(p1[i + w] - p1[i - w])) * 0.5;
+      const g2 = (Math.abs(p2[i + 1] - p2[i - 1]) + Math.abs(p2[i + w] - p2[i - w])) * 0.5;
+      const t = thr + edgeGain * Math.min(g1, g2);
+      if (Math.abs(d1) <= t || Math.abs(d2) <= t) continue;
+      const ring = ringOf(f1, i, w);
+      const dot = v - ring;
+      if (Math.abs(dot) <= dotThr || (dot > 0) !== (d1 > 0)) continue;
+      // …and it is a NEW dot: the earlier frames had no dot there (static texture, text
+      // and line pixels stand out from their ring in every frame).
+      if (Math.abs(p2[i] - ringOf(p2, i, w)) > oldDot || (oldDotBoth && Math.abs(p1[i] - ringOf(p1, i, w)) > oldDot)) continue;
+      m[i] = 1;
+    }
+  }
+  return m;
+}
+
 export type Blob = { x: number; y: number; area: number; minX: number; maxX: number; minY: number; maxY: number; bright: number };
 
 /**

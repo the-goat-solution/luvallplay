@@ -49,7 +49,7 @@ export type ShuttleOptions = {
  * head, where contacts happen. Crowded blobs (a body breaking into fragments
  * in the difference image) score low; a shuttle in flight is isolated.
  */
-export function shuttleCandidates(blobs: Blob[], scale: number, players: Box[], frameArea: number, background?: BackgroundActivity): Candidate[] {
+export function shuttleCandidates(blobs: Blob[], scale: number, players: Box[], frameArea: number, background?: BackgroundActivity, others?: Blob[]): Candidate[] {
   const maxArea = Math.max(6, frameArea * 0.00045);
   // Analysis-frame pixel scale (sizes below were set on a 640-wide frame).
   const k = Math.sqrt(frameArea / (640 * 360));
@@ -75,11 +75,14 @@ export function shuttleCandidates(blobs: Blob[], scale: number, players: Box[], 
     }
     if (onBody) continue;
     // Other motion nearby (in analysis pixels): fragments of a moving body or a waving net.
+    // (`others`: more motion to count as crowd, not candidates themselves: the ordinary
+    // motion blobs when these are the slow-shuttle blobs.)
     let crowd = 0;
-    for (const o of blobs) {
-      if (o === b || o.area < 3) continue; // single-pixel specks are sensor noise, not a body
-      if (Math.abs(o.x - b.x) < crowdR && Math.abs(o.y - b.y) < crowdR) crowd += o.area;
-    }
+    for (const list of others ? [blobs, others] : [blobs])
+      for (const o of list) {
+        if (o === b || o.area < 3) continue; // single-pixel specks are sensor noise, not a body
+        if (Math.abs(o.x - b.x) < crowdR && Math.abs(o.y - b.y) < crowdR) crowd += o.area;
+      }
     const isolation = crowd <= 2 * b.area ? 1 : crowd <= 8 * b.area ? 0.6 : 0.25;
     // Places that move all the time (crowd, LED boards, a fan, the next court) are background.
     const bg = background ? background.weight(b.x, b.y) : 1;

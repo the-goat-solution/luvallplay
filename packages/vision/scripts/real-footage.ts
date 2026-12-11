@@ -64,6 +64,9 @@
 //       candidate is a shuttle, every other candidate of that frame is not;
 //       "shuttle": null = none of them is. Frames not listed give nothing (no
 //       automatic negatives), and a clip with no labels file gives nothing.
+//       --cand-near=6: other candidates within this many px of the chosen one are
+//       left out rather than negatives (the shuttle often splits into 2–3 blobs a
+//       pixel or two apart); 0 = strictly every other candidate is a negative.
 //
 // Output: one set per clip (`sizes`), `conds` = 100 + the clip's index, and a
 // `real` table (cond → name, mode, labels) that train-checker reads to report
@@ -73,19 +76,28 @@
 // CANDIDATE REVIEW (human-grade labels: which candidate, if any, is the shuttle)
 //
 //   node packages/vision/scripts/real-footage.ts --review-out=dir clip.json
-//        [--review-times=times.json] [--review-budget=200] [--persons-dir=dir] [--step=N] [--seconds=N]
+//        [--review-times=times.json] [--review-budget=200] [--review-video=original] [--persons-dir=dir] [--step=N] [--seconds=N]
 //
 // Replays one clip as above, then decodes it a second time and writes, for each
-// review frame (an analysed frame with at least one candidate):
-//   dir/frames/k<frame>_t<time>_x<cropX>y<cropY>s<scale>.png  a zoomed crop (nearest
-//       neighbour) of the 640-px analysis frame, every candidate marked by four
-//       magenta ticks around it (the centre stays clear) and its index in yellow;
-//       the previous analysed frame's candidates as faint cyan diagonal ticks.
-//   dir/sheets/sheet-<n>.png  up to 6 consecutive review frames side by side, the
-//       same crop for all of them, to follow the shuttle's motion.
+// review frame (an analysed frame with at least one candidate). Candidates are spread
+// over the whole picture (other courts, spectators), so each sheet of up to 6 frames
+// gets zoom regions r0, r1, … (160×120 px of the 640-px frame shown at 3×) that between
+// them hold every candidate of its frames:
+//   dir/frames/k<frame>_t<time>.png  the whole frame shrunk with the regions outlined,
+//       then each region twice: marked (every candidate by four magenta ticks around
+//       it, the centre left clear, its index in yellow, a leader line when the number
+//       had to move away; the previous analysed frame's candidates as faint cyan
+//       diagonal ticks) and plain.
+//   dir/sheets/sheet-<n>.png  the sheet's frames as columns (overview on top, then one
+//       row per region, marked), to follow the shuttle's motion.
+//   --review-video=<original>: the region tiles from that file (e.g. the 4K original the
+//       proxy was made from: its frame nearest in time, scaled to 3× the analysis size)
+//       instead of enlarged proxy pixels; a 1–3 px shuttle becomes clearly visible.
+//       The run prints the mean grey difference to the proxy as an alignment check.
 //   dir/frames.json  { clip, version, analysis: [w, h], frames: [{ id (= frame index k),
-//       t, hash, group, why, crop: { x, y, w, h, scale }, png, sheet,
-//       candidates: [{ i, x, y, p, p0 }] }] }  (x, y in the 640-px frame; p = the
+//       t, hash, group, why, flight (the engine's confirmed flight points: a hint, often
+//       a racket or a head), scale, regions: [{ x, y, w, h }], png, sheet, column,
+//       candidates: [{ i, x, y, p, p0, r (region) }] }] }  (x, y in the 640-px frame; p = the
 //       session's checker at that moment (auto-training on, as the engine uses it),
 //       p0 = the bundled checker)
 //   dir/labels.template.json  { clip, version, frames: [{ t, k, hash, shuttle: "?" }] }:
@@ -147,12 +159,15 @@ const step = Math.max(1, Math.round(Number(arg("step", "1")) || 1));
 const reviewOut = arg("review-out", "");
 const reviewTimes = arg("review-times", "");
 const reviewBudget = Math.max(12, Number(arg("review-budget", "200")) || 200);
+const reviewVideo = arg("review-video", "");
 const candLabelFiles = arg("cand-labels", "").split(",").filter(Boolean);
+/** --cand-near: other candidates this close (px) to the chosen one are left out, not negatives (a blob split in two); 0 = every other one is a negative. */
+const candNear = Math.max(0, Number(arg("cand-near", "6")) || 0);
 const clipFiles = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 if ((!out && !printRoi && !reviewOut) || !clipFiles.length || (reviewOut && clipFiles.length !== 1)) {
   console.error(
     "usage: node packages/vision/scripts/real-footage.ts --out=cache-file clip.json [clip.json…] [--seconds=N] [--step=N] [--labels=auto|self] [--persons-dir=dir] [--cand-labels=file.json[,…]] [--print-roi]\n" +
-      "       node packages/vision/scripts/real-footage.ts --review-out=dir clip.json [--review-times=file.json] [--review-budget=200] [--persons-dir=dir] [--step=N] [--seconds=N]   (one clip)",
+      "       node packages/vision/scripts/real-footage.ts --review-out=dir clip.json [--review-times=file.json] [--review-budget=200] [--review-video=original] [--persons-dir=dir] [--step=N] [--seconds=N]   (one clip)",
   );
   process.exit(2);
 }
@@ -432,7 +447,7 @@ async function runClip(file: string, index: number) {
     console.log(`  vs ${hits.length} labelled hits (±0.25 s): recall ${sc.recall.toFixed(2)}, precision ${sc.precision.toFixed(2)}, right side ${sc.side.toFixed(2)}, right player ${sc.attribution.toFixed(2)} · ${hitsByCue} labels had a trajectory cue, ${hitsWithFlight} gave a positive`);
   }
   if (useCand) console.log(`  candidate labels: ${candReport}`);
-  console.log(`  dumped (${useCand ? "candidate labels" : useHits ? "labels from hits" : "self-labels"}): ${samples.length} candidates, ${pos} pos / ${samples.length - pos} neg`);
+  console.log(`  ${out ? "dumped" : "would dump (no --out)"} (${useCand ? "candidate labels" : useHits ? "labels from hits" : "self-labels"}): ${samples.length} candidates, ${pos} pos / ${samples.length - pos} neg`);
   return { name, mode, labels: useCand ? "cand" : useHits ? "hits" : "self", samples };
 }
 
@@ -449,7 +464,7 @@ function applyCandLabels(name: string, files: { file: string; data: CandLabels }
     console.warn(`  ${name}: no --cand-labels file for this clip: it contributes nothing`);
     return "no labels file for this clip";
   }
-  let used = 0, none = 0, undecided = 0, missing = 0, changed = 0, bad = 0, noHash = 0;
+  let used = 0, none = 0, undecided = 0, missing = 0, changed = 0, bad = 0, noHash = 0, near = 0;
   for (const { file, data } of files) {
     const v = data.version;
     if (!v) console.warn(`  !!! ${file}: no version recorded; relying on the per-frame hashes`);
@@ -485,7 +500,12 @@ function applyCandLabels(name: string, files: { file: string; data: CandLabels }
       }
       used++;
       if (fr.shuttle === null) none++;
-      list.forEach((c, i) => label.set(c, i === fr.shuttle ? 1 : 0));
+      const chosen = fr.shuttle === null ? null : list[fr.shuttle];
+      list.forEach((c, i) => {
+        if (i === fr.shuttle) label.set(c, 1);
+        else if (chosen && Math.hypot(c.x - chosen.x, c.y - chosen.y) <= candNear) near++;
+        else label.set(c, 0);
+      });
     }
   }
   const skipped = missing + changed + bad + noHash;
@@ -493,7 +513,7 @@ function applyCandLabels(name: string, files: { file: string; data: CandLabels }
     console.error(`  !!! ${name}: every labelled frame was skipped (${skipped}); the engine, persons file or settings differ from the review run`);
     process.exit(1);
   }
-  return `${used} frames used (${used - none} with a shuttle, ${none} without), ${undecided} undecided, skipped: ${changed} changed, ${missing} not found, ${noHash} without hash, ${bad} bad index`;
+  return `${used} frames used (${used - none} with a shuttle, ${none} without), ${undecided} undecided, skipped: ${changed} changed, ${missing} not found, ${noHash} without hash, ${bad} bad index; ${near} candidates within ${candNear} px of a chosen one left out`;
 }
 
 // ---- Review images: a tiny RGB canvas, a 5×7 font and a PNG writer (node:zlib only).
@@ -585,11 +605,15 @@ function pickReview(c: ReviewCtx): ReviewReq[] {
   const reqs: ReviewReq[] = c.hits.map((h) => ({ t0: h.t - 0.25, t1: h.t + 0.35, every, why: "hit" }));
   const hitCount = Math.ceil(nHit / every);
   // Stretches of consecutive analysed frames that satisfy `ok`, cut into sheet-sized chunks.
-  const chunks = (ok: (t: number) => boolean) => {
-    const out: { t0: number; t1: number }[] = [];
+  // Flights are short (a few tenths of a second): sampled denser, and a run's last 3–5 frames count too.
+  const chunks = (ok: (t: number) => boolean, ev: number, min: number) => {
+    const out: { t0: number; t1: number; every: number }[] = [];
     let run: number[] = [];
     const flush = () => {
-      for (let i = 0; i + 6 * every <= run.length; i += 6 * every) out.push({ t0: run[i], t1: run[i + 6 * every - 1] });
+      for (let i = 0; i < run.length; i += 6 * ev) {
+        const j = Math.min(run.length - 1, i + 6 * ev - 1);
+        if (Math.floor((j - i) / ev) + 1 >= min) out.push({ t0: run[i], t1: run[j], every: ev });
+      }
       run = [];
     };
     fr.forEach((f, i) => {
@@ -604,12 +628,12 @@ function pickReview(c: ReviewCtx): ReviewReq[] {
   };
   const hasFlight = (t: number) => c.flight.has(c.key(t));
   const flightNear = (t: number, w: number) => fr.some((f) => Math.abs(f.t - t) <= w && hasFlight(f.t));
-  const fl = chunks((t) => hasFlight(t) && !inHit(t, 0.5, 0.6));
-  const ng = chunks((t) => !inHit(t, 1, 1) && !flightNear(t, 0.5));
+  const fl = chunks((t) => hasFlight(t) && !inHit(t, 0.5, 0.6), Math.min(every, 2), 3);
+  const ng = chunks((t) => !inHit(t, 1, 1) && !flightNear(t, 0.5), every, 6);
   const left = Math.max(0, reviewBudget - hitCount);
   const nF = Math.min(fl.length, Math.round((c.hits.length ? 0.65 : 0.6) * left / 6));
   const nN = Math.min(ng.length, Math.round((left - nF * 6) / 6));
-  for (let i = 0; i < nF; i++) reqs.push({ ...fl[Math.floor(((i + 0.5) * fl.length) / nF)], every, why: "flight" });
+  for (let i = 0; i < nF; i++) reqs.push({ ...fl[Math.floor(((i + 0.5) * fl.length) / nF)], why: "flight" });
   // Seeded (mulberry32) so a re-run picks the same frames.
   let seed = 0x9e3779b9;
   const rnd = () => {
@@ -621,7 +645,7 @@ function pickReview(c: ReviewCtx): ReviewReq[] {
   const pool = ng.slice();
   const negs: typeof ng = [];
   while (negs.length < nN && pool.length) negs.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
-  for (const n of negs.sort((a, b) => a.t0 - b.t0)) reqs.push({ ...n, every, why: "negative" });
+  for (const n of negs.sort((a, b) => a.t0 - b.t0)) reqs.push({ ...n, why: "negative" });
   return reqs;
 }
 
@@ -662,49 +686,52 @@ async function writeReview(c: ReviewCtx) {
     if (r.t !== undefined && last && last.why === (r.why ?? "t") && sel[0].t - last.frames[last.frames.length - 1].t <= 0.1) last.frames.push(...sel);
     else groups.push({ why: r.why ?? (r.t !== undefined ? "t" : "range"), frames: sel });
   }
-  // Sheets of up to 6 frames; one crop per sheet so the motion reads across it.
-  type Sheet = { n: number; why: string; frames: { k: number; t: number }[]; crop: { x: number; y: number; w: number; h: number; scale: number } };
+  // Sheets of up to 6 consecutive frames. The candidates of a frame are spread over the
+  // whole picture (other courts, spectators), so instead of one crop each sheet gets a
+  // set of zoom regions (160×120 px of the 640-px frame at 3×) that between them hold
+  // every candidate of its frames; all frames of the sheet use the same regions.
+  type Region = { x: number; y: number; w: number; h: number };
+  type Sheet = { n: number; why: string; frames: { k: number; t: number }[]; regions: Region[] };
+  const RW = Math.min(160, c.aw), RH = Math.min(120, c.ah), IN = 12, Z = 3;
+  const inside = (p: { x: number; y: number }, r: Region, m = 0) => p.x >= r.x + m && p.x < r.x + r.w - m && p.y >= r.y + m && p.y < r.y + r.h - m;
   const sheets: Sheet[] = [];
-  const MAXW = 960, MAXH = 960, MARGIN = 22;
   for (const g of groups)
     for (let i = 0; i < g.frames.length; i += 6) {
       const frames = g.frames.slice(i, i + 6);
-      const pts = frames.flatMap((f) => c.candsAt.get(c.key(f.t)) ?? []);
-      let x0 = Math.min(...pts.map((p) => p.x)) - MARGIN, x1 = Math.max(...pts.map((p) => p.x)) + MARGIN;
-      let y0 = Math.min(...pts.map((p) => p.y)) - MARGIN, y1 = Math.max(...pts.map((p) => p.y)) + MARGIN;
-      const grow = (a: number, b: number, min: number) => (b - a < min ? [(a + b - min) / 2, (a + b + min) / 2] : [a, b]);
-      [x0, x1] = grow(x0, x1, 160);
-      [y0, y1] = grow(y0, y1, 120);
-      const x = Math.max(0, Math.floor(x0)), y = Math.max(0, Math.floor(y0));
-      const w = Math.min(c.aw, Math.ceil(x1)) - x, h = Math.min(c.ah, Math.ceil(y1)) - y;
-      const scale = [4, 3, 2].find((s) => w * s <= MAXW && h * s <= MAXH) ?? 1;
-      sheets.push({ n: sheets.length, why: g.why, frames, crop: { x, y, w, h, scale } });
+      const pts = frames.flatMap((f) => c.candsAt.get(c.key(f.t)) ?? []).sort((a, b) => a.y - b.y || a.x - b.x);
+      const regions: Region[] = [];
+      for (const p of pts) {
+        if (regions.some((r) => inside(p, r, IN))) continue;
+        const nb = pts.filter((q) => Math.abs(q.x - p.x) <= RW - 2 * IN && Math.abs(q.y - p.y) <= RH - 2 * IN && !regions.some((r) => inside(q, r, IN)));
+        const mx = nb.reduce((a, q) => a + q.x, 0) / nb.length, my = nb.reduce((a, q) => a + q.y, 0) / nb.length;
+        const cx = Math.min(p.x + RW / 2 - IN, Math.max(p.x - RW / 2 + IN, mx)), cy = Math.min(p.y + RH / 2 - IN, Math.max(p.y - RH / 2 + IN, my));
+        regions.push({ x: Math.max(0, Math.min(c.aw - RW, Math.round(cx - RW / 2))), y: Math.max(0, Math.min(c.ah - RH, Math.round(cy - RH / 2))), w: RW, h: RH });
+      }
+      regions.sort((a, b) => a.y - b.y || a.x - b.x);
+      sheets.push({ n: sheets.length, why: g.why, frames, regions });
     }
-  const need = new Map<number, Sheet>();
-  for (const s of sheets) for (const f of s.frames) need.set(f.k, s);
+  const need = new Set<number>();
+  for (const s of sheets) for (const f of s.frames) need.add(f.k);
 
-  // Second decode, the same frames as the replay: keep the crops that are needed.
-  const crops = new Map<number, Uint8Array>();
-  const args = ["-v", "error", "-i", c.video, "-an", "-vf", `scale=${c.aw}:${c.ah}`, "-fps_mode", "passthrough", "-pix_fmt", "rgba", "-f", "rawvideo"];
+  // Second decode, the same frames as the replay: keep the needed frames as RGB.
+  const rgbOf = new Map<number, Uint8Array>();
+  const args = ["-v", "error", "-i", c.video, "-an", "-vf", `scale=${c.aw}:${c.ah}`, "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo"];
   if (maxSeconds) args.push("-t", String(maxSeconds));
   const ff = spawn("ffmpeg", [...args, "pipe:1"], { stdio: ["ignore", "pipe", "inherit"] });
-  const size = c.aw * c.ah * 4;
-  const rgba = new Uint8Array(size);
+  const size = c.aw * c.ah * 3;
+  let buf = new Uint8Array(size);
   let fill = 0, k = 0;
   for await (const chunk of ff.stdout as AsyncIterable<Buffer>) {
     let at = 0;
     while (at < chunk.length) {
       const n = Math.min(size - fill, chunk.length - at);
-      rgba.set(chunk.subarray(at, at + n), fill);
+      buf.set(chunk.subarray(at, at + n), fill);
       fill += n;
       at += n;
       if (fill === size) {
-        const s = need.get(k);
-        if (s) {
-          const { x, y, w, h } = s.crop;
-          const cr = new Uint8Array(w * h * 3);
-          for (let r = 0; r < h; r++) for (let q = 0; q < w; q++) for (let j = 0; j < 3; j++) cr[(r * w + q) * 3 + j] = rgba[((y + r) * c.aw + x + q) * 4 + j];
-          crops.set(k, cr);
+        if (need.has(k)) {
+          rgbOf.set(k, buf);
+          buf = new Uint8Array(size);
         }
         fill = 0;
         k++;
@@ -712,74 +739,211 @@ async function writeReview(c: ReviewCtx) {
     }
   }
   await new Promise((r) => (ff.exitCode !== null ? r(ff.exitCode) : ff.on("close", r)));
+  const TW = RW * Z, TH = RH * Z;
 
+  // --review-video: the zoom tiles from the original (e.g. the 4K file the proxy was made
+  // from), its frame nearest in time, scaled to Z× the analysis size: real detail
+  // instead of enlarged proxy pixels. Candidates stay in analysis pixels.
+  const hiOf = new Map<string, Uint8Array>();
+  let hiNote = "";
+  if (reviewVideo) {
+    const hv = resolve(reviewVideo);
+    const hinfo = probe(hv);
+    const ht = frameTimes(hv, hinfo.start);
+    const HW = c.aw * Z, HH = c.ah * Z;
+    const want = new Map<number, { k: number; s: Sheet }[]>();
+    let far = 0;
+    for (const s of sheets)
+      for (const f of s.frames) {
+        let lo = 0, hi = ht.length - 1;
+        while (hi - lo > 1) {
+          const m = (lo + hi) >> 1;
+          if (ht[m] < f.t) lo = m;
+          else hi = m;
+        }
+        const j = Math.abs(ht[lo] - f.t) <= Math.abs(ht[hi] - f.t) ? lo : hi;
+        if (!ht.length || Math.abs(ht[j] - f.t) > 0.5 / hinfo.fps) {
+          far++;
+          continue;
+        }
+        want.set(j, [...(want.get(j) ?? []), { k: f.k, s }]);
+      }
+    const js = [...want.keys()].sort((a, b) => a - b);
+    const hargs = ["-v", "error", "-i", hv, "-an", "-vf", `select=${js.map((j) => `eq(n\\,${j})`).join("+")},scale=${HW}:${HH}`, "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo"];
+    if (maxSeconds) hargs.push("-t", String(maxSeconds));
+    const hf = spawn("ffmpeg", [...hargs, "pipe:1"], { stdio: ["ignore", "pipe", "inherit"] });
+    const hsize = HW * HH * 3;
+    const hbuf = new Uint8Array(hsize);
+    let hfill = 0, m = 0, mad = 0, madN = 0;
+    for await (const chunk of hf.stdout as AsyncIterable<Buffer>) {
+      let at = 0;
+      while (at < chunk.length) {
+        const n = Math.min(hsize - hfill, chunk.length - at);
+        hbuf.set(chunk.subarray(at, at + n), hfill);
+        hfill += n;
+        at += n;
+        if (hfill === hsize) {
+          for (const { k: kk, s } of want.get(js[m]) ?? []) {
+            const low = rgbOf.get(kk)!;
+            s.regions.forEach((g, ri) => {
+              const cr = new Uint8Array(TW * TH * 3);
+              for (let r = 0; r < TH; r++) cr.set(hbuf.subarray(((g.y * Z + r) * HW + g.x * Z) * 3, ((g.y * Z + r) * HW + g.x * Z + TW) * 3), r * TW * 3);
+              hiOf.set(`${kk}:${ri}`, cr);
+              // Alignment check: the tile shrunk back against the proxy's pixels (green channel).
+              for (let r = 0; r < RH; r += 4)
+                for (let q = 0; q < RW; q += 4) {
+                  let v = 0;
+                  for (let u = 0; u < Z; u++) for (let w = 0; w < Z; w++) v += cr[((r * Z + u) * TW + q * Z + w) * 3 + 1];
+                  mad += Math.abs(v / (Z * Z) - low[((g.y + r) * c.aw + g.x + q) * 3 + 1]);
+                  madN++;
+                }
+            });
+          }
+          hfill = 0;
+          m++;
+        }
+      }
+    }
+    await new Promise((r) => (hf.exitCode !== null ? r(hf.exitCode) : hf.on("close", r)));
+    hiNote = ` · tiles from ${hv} (${m}/${js.length} frames matched by time${far ? `, ${far} with no frame within half a frame: proxy pixels` : ""}; mean |difference| to the proxy ${(mad / Math.max(1, madN)).toFixed(1)} grey levels: a few = aligned, 15+ = check the frame offset)`;
+  }
+
+  // The previous analysed frame of each frame (its candidates are drawn faintly).
   const allK = [...c.tk.entries()].sort((a, b) => a[1] - b[1]);
   const prevOf = new Map<number, number>();
   allK.forEach(([, kk], i) => {
     if (i) prevOf.set(kk, allK[i - 1][0]);
   });
-  const tile = (f: { k: number; t: number }, s: Sheet): Img => {
-    const { x, y, w, h, scale: z } = s.crop;
-    const im = img(w * z, h * z);
-    const cr = crops.get(f.k)!;
-    for (let r = 0; r < h * z; r++)
-      for (let q = 0; q < w * z; q++) {
-        const o = (Math.floor(r / z) * w + Math.floor(q / z)) * 3, p = (r * w * z + q) * 3;
-        im.d[p] = cr[o];
-        im.d[p + 1] = cr[o + 1];
-        im.d[p + 2] = cr[o + 2];
+  // Whole frame, shrunk to the tile height, with the regions outlined and numbered.
+  const OZ = Math.min(TW / c.aw, TH / c.ah);
+  const OW = Math.round(c.aw * OZ), OH = Math.round(c.ah * OZ);
+  const overview = (f: { k: number; t: number }, s: Sheet): Img => {
+    const im = img(OW, OH);
+    const rgb = rgbOf.get(f.k)!;
+    for (let r = 0; r < OH; r++)
+      for (let q = 0; q < OW; q++) {
+        const o = (Math.min(c.ah - 1, Math.floor(r / OZ)) * c.aw + Math.min(c.aw - 1, Math.floor(q / OZ))) * 3;
+        im.d.set(rgb.subarray(o, o + 3), (r * OW + q) * 3);
       }
-    const at = (cx: number, cy: number) => [(cx - x + 0.5) * z, (cy - y + 0.5) * z];
-    const r1 = Math.max(5, 2 * z + 2), r2 = r1 + Math.max(4, 2 * z);
+    s.regions.forEach((g, j) => {
+      const x0 = Math.round(g.x * OZ), y0 = Math.round(g.y * OZ), x1 = Math.round((g.x + g.w) * OZ) - 1, y1 = Math.round((g.y + g.h) * OZ) - 1;
+      for (let q = x0; q <= x1; q++) {
+        px(im, q, y0, MARK);
+        px(im, q, y1, MARK);
+      }
+      for (let r = y0; r <= y1; r++) {
+        px(im, x0, r, MARK);
+        px(im, x1, r, MARK);
+      }
+      text(im, x0 + 2, y0 + 2, `r${j}`, NUM);
+    });
+    return im;
+  };
+  const tile = (f: { k: number; t: number }, g: Region, j: number, clean = false): Img => {
+    const im = img(TW, TH);
+    const hiTile = hiOf.get(`${f.k}:${j}`);
+    if (hiTile) im.d.set(hiTile);
+    else {
+      const rgb = rgbOf.get(f.k)!;
+      for (let r = 0; r < TH; r++)
+        for (let q = 0; q < TW; q++) {
+          const o = ((g.y + Math.floor(r / Z)) * c.aw + g.x + Math.floor(q / Z)) * 3;
+          im.d.set(rgb.subarray(o, o + 3), (r * TW + q) * 3);
+        }
+    }
+    if (clean) {
+      text(im, 3, TH - 10, `r${j} plain`, [200, 200, 200]);
+      return im;
+    }
+    const at = (cx: number, cy: number) => [(cx - g.x + 0.5) * Z, (cy - g.y + 0.5) * Z];
+    const r1 = 2 * Z + 2, r2 = r1 + 2 * Z;
     const list = c.candsAt.get(c.key(f.t)) ?? [];
     const pk = prevOf.get(f.k);
     for (const p of pk !== undefined ? c.candsAt.get(pk) ?? [] : []) {
-      if (list.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1.5)) continue;
+      if (!inside(p, g) || list.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1.5)) continue;
       const [X, Y] = at(p.x, p.y);
       for (let d = r1; d <= r2; d++) for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) px(im, X + (sx * d) / Math.SQRT2, Y + (sy * d) / Math.SQRT2, PREV, 0.45);
     }
-    const th = z >= 3 ? 2 : 1;
-    for (const p of list) {
+    const shown = list.map((p, i) => ({ p, i })).filter(({ p }) => inside(p, g));
+    for (const { p } of shown) {
       const [X, Y] = at(p.x, p.y);
       for (let d = r1; d <= r2; d++)
-        for (let e = 0; e < th; e++) {
-          px(im, X + d, Y + e - (th >> 1), MARK);
-          px(im, X - d, Y + e - (th >> 1), MARK);
-          px(im, X + e - (th >> 1), Y + d, MARK);
-          px(im, X + e - (th >> 1), Y - d, MARK);
+        for (const e of [-1, 0]) {
+          px(im, X + d, Y + e, MARK);
+          px(im, X - d, Y + e, MARK);
+          px(im, X + e, Y + d, MARK);
+          px(im, X + e, Y - d, MARK);
         }
     }
-    // Numbers last, so a neighbour's ticks never hide one.
-    const gz = z >= 3 ? 2 : 1;
-    list.forEach((p, i) => {
+    // Numbers last, so a neighbour's ticks never hide one. Each goes in the first free spot
+    // around its candidate (not over another number, not over another candidate's centre);
+    // one pushed further out gets a thin leader line.
+    const boxes: number[][] = [];
+    const centres = shown.map(({ p }) => at(p.x, p.y));
+    for (const { p, i } of [...shown].sort((a, b) => a.p.y - b.p.y || a.p.x - b.p.x)) {
       const [X, Y] = at(p.x, p.y);
-      text(im, Math.round(X + r1 * 0.7), Math.round(Y - r1 * 0.7 - 7 * gz), String(i), NUM, gz);
-    });
+      const w = String(i).length * 12 - 2, h = 14;
+      let best: { x: number; y: number; d: number; dx: number; dy: number } | null = null;
+      search: for (const d of [r1 * 0.75, r2 + 2, r2 + 14, r2 + 28, r2 + 44])
+        for (const [dx, dy] of [[1, -1], [1, 1], [-1, -1], [-1, 1], [0, -1], [0, 1], [1, 0], [-1, 0]]) {
+          const x = Math.round(X + dx * d - (dx < 0 ? w : dx === 0 ? w / 2 : 0)), y = Math.round(Y + dy * d - (dy < 0 ? h : dy === 0 ? h / 2 : 0));
+          if (x < 1 || y < 1 || x + w > TW - 1 || y + h > TH - 1) continue;
+          if (boxes.some(([a, b, cw, ch]) => x < a + cw + 3 && a < x + w + 3 && y < b + ch + 3 && b < y + h + 3)) continue;
+          if (centres.some(([cx, cy]) => cx > x - 2 * Z && cx < x + w + 2 * Z && cy > y - 2 * Z && cy < y + h + 2 * Z)) continue;
+          best = { x, y, d, dx, dy };
+          break search;
+        }
+      if (!best) best = { x: Math.round(X + r1 * 0.75), y: Math.round(Y - r1 * 0.75 - h), d: 0, dx: 1, dy: -1 };
+      if (best.d > r2 + 2) {
+        const x0 = X + best.dx * r2, y0 = Y + best.dy * r2, x1 = best.x + w / 2, y1 = best.y + h / 2;
+        const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+        for (let u = 0; u <= n; u++) px(im, x0 + ((x1 - x0) * u) / n, y0 + ((y1 - y0) * u) / n, NUM, 0.6);
+      }
+      boxes.push([best.x, best.y, w, h]);
+      text(im, best.x, best.y, String(i), NUM, 2);
+    }
+    text(im, 3, TH - 10, `r${j}`, [200, 200, 200]);
     return im;
+  };
+  const blit = (dst: Img, src: Img, ox: number, oy: number) => {
+    for (let r = 0; r < src.h && oy + r < dst.h; r++) dst.d.set(src.d.subarray(r * src.w * 3, (r + 1) * src.w * 3), ((oy + r) * dst.w + ox) * 3);
   };
   const fmtT = (t: number) => t.toFixed(3);
   const framesOut: unknown[] = [];
   const template: { t: number; k: number; hash: string; shuttle: string }[] = [];
+  const CAP = 16, GAP = 4;
   for (const s of sheets) {
-    const tiles = s.frames.map((f) => tile(f, s));
-    const { x, y, scale } = s.crop;
     const sheetName = `sheet-${String(s.n).padStart(3, "0")}.png`;
-    s.frames.forEach((f, i) => {
-      const pngName = `k${String(f.k).padStart(5, "0")}_t${fmtT(f.t)}_x${x}y${y}s${scale}.png`;
-      writeFileSync(join(dir, "frames", pngName), png(tiles[i]));
+    const R = s.regions.length;
+    // Sheet: one column per frame; the overview on top, then each region (rows line up across frames).
+    const sheet = img(s.frames.length * (TW + GAP) - GAP, CAP + (R + 1) * (TH + GAP), 40);
+    s.frames.forEach((f, col) => {
       const list = c.candsAt.get(c.key(f.t)) ?? [];
+      const ov = overview(f, s);
+      const tiles = s.regions.map((g, j) => tile(f, g, j));
+      const ox = col * (TW + GAP);
+      text(sheet, ox + 3, 5, `k${f.k} t${fmtT(f.t)} ${s.why}`, [230, 230, 230]);
+      blit(sheet, ov, ox + ((TW - OW) >> 1), CAP);
+      tiles.forEach((tl, j) => blit(sheet, tl, ox, CAP + (j + 1) * (TH + GAP)));
+      // The frame on its own: the overview, then each region marked and plain (markers can
+      // cover a shuttle in a dense cluster), two regions to a row.
+      const cols = R ? 4 : 1, rows = 1 + Math.ceil(R / 2);
+      const one = img(cols * (TW + GAP) - GAP, CAP + rows * (TH + GAP), 40);
+      text(one, 3, 5, `k${f.k} t${fmtT(f.t)} ${s.why}`, [230, 230, 230]);
+      blit(one, ov, (TW - OW) >> 1, CAP);
+      s.regions.forEach((g, j) => {
+        const ox2 = (j % 2) * 2 * (TW + GAP), oy2 = CAP + (1 + Math.floor(j / 2)) * (TH + GAP);
+        blit(one, tiles[j], ox2, oy2);
+        blit(one, tile(f, g, j, true), ox2 + TW + GAP, oy2);
+      });
+      const pngName = `k${String(f.k).padStart(5, "0")}_t${fmtT(f.t)}.png`;
+      writeFileSync(join(dir, "frames", pngName), png(one));
       const hash = candHash(list);
-      framesOut.push({ id: f.k, t: f.t, hash, group: s.n, why: s.why, crop: s.crop, png: `frames/${pngName}`, sheet: `sheets/${sheetName}`, candidates: list.map((p, j) => ({ i: j, x: +p.x.toFixed(2), y: +p.y.toFixed(2), p: +p.p.toFixed(3), p0: +p.p0.toFixed(3) })) });
+      framesOut.push({
+        id: f.k, t: f.t, hash, group: s.n, flight: c.flight.get(c.key(f.t)) ?? [], why: s.why, scale: Z, regions: s.regions, png: `frames/${pngName}`, sheet: `sheets/${sheetName}`, column: col,
+        candidates: list.map((p, j) => ({ i: j, x: +p.x.toFixed(2), y: +p.y.toFixed(2), p: +p.p.toFixed(3), p0: +p.p0.toFixed(3), r: Math.max(s.regions.findIndex((g) => inside(p, g, IN)), s.regions.findIndex((g) => inside(p, g))) })),
+      });
       template.push({ t: f.t, k: f.k, hash, shuttle: "?" });
-    });
-    const CAP = 20, GAP = 6;
-    const sw = tiles.reduce((a, t) => a + t.w, 0) + GAP * (tiles.length - 1), sh = CAP + tiles[0].h;
-    const sheet = img(sw, sh, 40);
-    let ox = 0;
-    tiles.forEach((t, i) => {
-      for (let r = 0; r < t.h; r++) sheet.d.set(t.d.subarray(r * t.w * 3, (r + 1) * t.w * 3), ((r + CAP) * sw + ox) * 3);
-      text(sheet, ox + 3, 6, `k${s.frames[i].k} t${fmtT(s.frames[i].t)} ${s.why}`.slice(0, Math.max(4, Math.floor(t.w / 6) - 1)), [230, 230, 230]);
-      ox += t.w + GAP;
     });
     writeFileSync(join(dir, "sheets", sheetName), png(sheet));
   }
@@ -788,7 +952,7 @@ async function writeReview(c: ReviewCtx) {
   const nC = template.reduce((a, f) => a + (c.candsAt.get(c.key(f.t))?.length ?? 0), 0);
   const byWhy = new Map<string, number>();
   for (const s of sheets) byWhy.set(s.why, (byWhy.get(s.why) ?? 0) + s.frames.length);
-  console.log(`  review: ${template.length} frames (${[...byWhy].map(([w, n]) => `${n} ${w}`).join(", ")}), ${nC} candidates (${(nC / Math.max(1, template.length)).toFixed(1)}/frame), ${sheets.length} sheets → ${dir}${unsnapped ? ` · ${unsnapped} requested times had no analysed frame with candidates` : ""}`);
+  console.log(`  review: ${template.length} frames (${[...byWhy].map(([w, n]) => `${n} ${w}`).join(", ")}), ${nC} candidates (${(nC / Math.max(1, template.length)).toFixed(1)}/frame), ${sheets.length} sheets → ${dir}${hiNote}${unsnapped ? ` · ${unsnapped} requested times had no analysed frame with candidates` : ""}`);
 }
 
 const sets: { f: Float32Array; y: 0 | 1; cond: number }[][] = [];

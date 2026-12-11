@@ -121,6 +121,17 @@ the blob nearest the racket and moving away) or by hand. The held-out score
 stays simulated, so check any new weights on held-out real clips too before
 shipping.
 
+By hand: `scripts/real-footage.ts --review-out=dir clip.json` replays a clip
+and writes zoomed, numbered pictures of every engine candidate for chosen
+frames (around labelled hits, in confirmed flights, and far from both), with
+`--review-video=` the tiles come from the original file instead of the
+640-px proxy. A person fills in `labels.template.json` (which candidate is
+the shuttle, or none) and `--cand-labels=` turns it into a cache: the chosen
+candidate is a positive, the others in that frame negatives, unlisted frames
+nothing. Each frame carries a hash of its candidate positions, so labels made
+before an engine change are skipped, not misapplied. Details in the script's
+header.
+
 ## What needs real footage to confirm
 
 | Number | Now | What is needed |

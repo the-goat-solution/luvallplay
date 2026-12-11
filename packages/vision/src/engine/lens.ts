@@ -113,8 +113,10 @@ export function fitCamera(taps: CourtTap[], w: number, h: number, lambdaPrior = 
   let best = lambdaPrior;
   let bestS = score(best);
   // Physically plausible range around the lens's own value (iPhone video is mostly
-  // corrected in the camera: barrel at most, never strong pincushion).
-  const lo = lambdaPrior - 0.25, hi = lambdaPrior + 0.05;
+  // corrected in the camera: barrel at most, never strong pincushion). The range always
+  // includes "no distortion": iOS often removes it completely from 0.5× video, and a
+  // window that stopped short of zero fitted such footage 1.3-5× worse (four real clips).
+  const lo = lambdaPrior - 0.25, hi = Math.max(lambdaPrior + 0.05, 0.05);
   for (let l = lo; l <= hi + 1e-9; l += 0.025) {
     const s = score(l);
     if (s < bestS) {

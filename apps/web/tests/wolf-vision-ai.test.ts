@@ -129,3 +129,12 @@ test("free trial: free through 28 Feb 2027 in New Zealand, paid from 1 March", a
   assert.equal(trialDaysLeft(Date.parse("2027-02-28T12:00:00+13:00")), 1);
   assert.equal(trialDaysLeft(Date.parse("2027-03-02T00:00:00+13:00")), 0);
 });
+
+// Taps from a real 0.5× iPhone clip (portrait 640x1138). iOS had already removed the distortion.
+const REAL_ULTRAWIDE_TAPS = [{"image": {"x": 395.0, "y": 959.7}, "court": {"x": 6.1, "y": 0.0}}, {"image": {"x": 449.7, "y": 900.7}, "court": {"x": 6.1, "y": 0.76}}, {"image": {"x": 114.5, "y": 833.5}, "court": {"x": 3.05, "y": 0.0}}, {"image": {"x": 181.1, "y": 809.1}, "court": {"x": 3.05, "y": 0.76}}, {"image": {"x": 392.2, "y": 881.2}, "court": {"x": 5.64, "y": 0.76}}, {"image": {"x": 265.8, "y": 720.7}, "court": {"x": 0.46, "y": 4.72}}, {"image": {"x": 376.5, "y": 736.9}, "court": {"x": 3.05, "y": 4.72}}, {"image": {"x": 537.6, "y": 760.1}, "court": {"x": 5.64, "y": 4.72}}, {"image": {"x": 574.3, "y": 765.2}, "court": {"x": 6.1, "y": 4.72}}, {"image": {"x": 469.2, "y": 702.3}, "court": {"x": 3.05, "y": 8.68}}, {"image": {"x": 593.9, "y": 712.8}, "court": {"x": 5.64, "y": 8.68}}, {"image": {"x": 620.3, "y": 714.9}, "court": {"x": 6.1, "y": 8.68}}, {"image": {"x": 438.3, "y": 678.4}, "court": {"x": 0.46, "y": 12.64}}, {"image": {"x": 521.2, "y": 683.0}, "court": {"x": 3.05, "y": 12.64}}, {"image": {"x": 622.7, "y": 688.7}, "court": {"x": 5.64, "y": 12.64}}];
+
+test("lens: real 0.5× footage on the ultra-wide preset fits as well as with no distortion (iOS corrects it)", () => {
+  const wide = fitCamera(REAL_ULTRAWIDE_TAPS, 640, 1138, LENS_PRIOR.wide)!;
+  const ultra = fitCamera(REAL_ULTRAWIDE_TAPS, 640, 1138, LENS_PRIOR.ultrawide)!;
+  assert.ok(ultra.rms <= wide.rms * 1.2 + 0.1, `ultra-wide prior fit ${ultra.rms} vs wide ${wide.rms}`);
+});

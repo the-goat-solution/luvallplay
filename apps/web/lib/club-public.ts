@@ -35,7 +35,7 @@ const OPEN_MODULE_IDS: string[] = MODULES.filter((m) => m.availability !== "hidd
 export const DEFAULT_PUBLIC_CLUB: PublicClub = {
   clock: DEFAULT_CLUB_CLOCK,
   currency: CLUB_CURRENCY,
-  brand: BUILT_IN_BRAND,
+  brand: { ...BUILT_IN_BRAND, bankAccountName: "", bankAccountNumber: "" },
   terms: {
     pointsName: CLUB_TERMS.pointsName, visionName: CLUB_TERMS.visionName, alphaName: CLUB_TERMS.alphaName, silverName: CLUB_TERMS.silverName,
     playerName: CLUB_TERMS.playerName, playersName: CLUB_TERMS.playersName, pairName: CLUB_TERMS.pairName,
@@ -66,6 +66,16 @@ export function publicClub(config: ClubConfig, enabled?: ReadonlySet<string>, ap
     modules: enabled ? [...enabled].sort() : OPEN_MODULE_IDS,
     app,
   };
+}
+
+/**
+ * What goes to the browser inside every page (the root layout's provider). The
+ * club's bank account is for the places that print it (emails, the payment
+ * pages that read it on the server), never for the page data every visitor,
+ * and every page of the platform's own hosts, receives.
+ */
+export function forBrowser(club: PublicClub): PublicClub {
+  return { ...club, brand: { ...club.brand, bankAccountName: "", bankAccountNumber: "" } };
 }
 
 /** "5PM", "9AM", "12PM": the cut-off hour as the booking messages say it. */

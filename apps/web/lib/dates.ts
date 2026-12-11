@@ -122,16 +122,21 @@ function bookingWindowDiffDays(sessionDate: Date, now: Date, timezone: string = 
   return (dateKeyToUTCms(sessionKey) - dateKeyToUTCms(club.dateKey)) / 86400000;
 }
 
-// Bookable from BOOKING_WINDOW_DAYS before the session up until
-// BOOKING_CUTOFF_HOUR (club local time) on the day of the session itself.
+// Bookable from BOOKING_WINDOW_DAYS before the session up until it starts on
+// the day itself. `startTime` is the play day's start (the calendar event's
+// start, an ISO string); a day with no start time on record falls back to the
+// BOOKING_CUTOFF_HOUR (club local time).
 export function isBookable(
   sessionDate: Date,
   today: Date = new Date(),
   clock: ClubClock = DEFAULT_CLUB_CLOCK,
+  startTime?: string | Date | null,
 ): boolean {
   const diffDays = bookingWindowDiffDays(sessionDate, today, clock.timezone);
   if (diffDays < 0 || diffDays > clock.bookingWindowDays) return false;
   if (diffDays === 0) {
+    const start = startTime ? new Date(startTime) : null;
+    if (start && !Number.isNaN(start.getTime())) return today.getTime() < start.getTime();
     return getClubNow(today, clock.timezone).hour < clock.bookingCutoffHour;
   }
   return true;
@@ -143,10 +148,11 @@ export function isWithinBookingLock(
   sessionDate: Date,
   today: Date = new Date(),
   clock: ClubClock = DEFAULT_CLUB_CLOCK,
+  startTime?: string | Date | null,
 ): boolean {
   const diffDays = bookingWindowDiffDays(sessionDate, today, clock.timezone);
   if (diffDays < 0) return false;
-  return !isBookable(sessionDate, today, clock);
+  return !isBookable(sessionDate, today, clock, startTime);
 }
 
 export function formatDateLong(d: Date, lang: "en" | "vi"): string {

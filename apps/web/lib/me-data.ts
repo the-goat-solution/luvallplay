@@ -46,7 +46,7 @@ export async function calendarFor(email: string, m: MemberView | null, pausedDay
       spots: spots[s.date] ?? 0,
       closed: Boolean(locked[s.date]),
       paused: isDatePaused(s.date, pausedDays),
-      bookable: isBookable(new Date(y, mo - 1, d), now, clock),
+      bookable: isBookable(new Date(y, mo - 1, d), now, clock, s.eventStartTime),
       included: covers(m, s.date),
       absent: absent.has(s.date),
       booked: booked.has(s.date),

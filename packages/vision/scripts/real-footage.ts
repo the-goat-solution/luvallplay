@@ -59,21 +59,61 @@
 //       kept (the online step trains on one in three; train-checker balances
 //       classes itself).
 //
+//   (c) --cand-labels=<file.json>[,file…]: a person's verdicts on chosen frames
+//       (see "Candidate review" below). For each listed frame only: the chosen
+//       candidate is a shuttle, every other candidate of that frame is not;
+//       "shuttle": null = none of them is. Frames not listed give nothing (no
+//       automatic negatives), and a clip with no labels file gives nothing.
+//
 // Output: one set per clip (`sizes`), `conds` = 100 + the clip's index, and a
 // `real` table (cond → name, mode, labels) that train-checker reads to report
 // these as "real <name>". train-checker keeps them out of the held-out score;
 // `--holdout-real=<name>` there holds one real clip out to measure transfer.
 //
+// CANDIDATE REVIEW (human-grade labels: which candidate, if any, is the shuttle)
+//
+//   node packages/vision/scripts/real-footage.ts --review-out=dir clip.json
+//        [--review-times=times.json] [--review-budget=200] [--persons-dir=dir] [--step=N] [--seconds=N]
+//
+// Replays one clip as above, then decodes it a second time and writes, for each
+// review frame (an analysed frame with at least one candidate):
+//   dir/frames/k<frame>_t<time>_x<cropX>y<cropY>s<scale>.png  a zoomed crop (nearest
+//       neighbour) of the 640-px analysis frame, every candidate marked by four
+//       magenta ticks around it (the centre stays clear) and its index in yellow;
+//       the previous analysed frame's candidates as faint cyan diagonal ticks.
+//   dir/sheets/sheet-<n>.png  up to 6 consecutive review frames side by side, the
+//       same crop for all of them, to follow the shuttle's motion.
+//   dir/frames.json  { clip, version, analysis: [w, h], frames: [{ id (= frame index k),
+//       t, hash, group, why, crop: { x, y, w, h, scale }, png, sheet,
+//       candidates: [{ i, x, y, p, p0 }] }] }  (x, y in the 640-px frame; p = the
+//       session's checker at that moment (auto-training on, as the engine uses it),
+//       p0 = the bundled checker)
+//   dir/labels.template.json  { clip, version, frames: [{ t, k, hash, shuttle: "?" }] }:
+//       copy it, set each "shuttle" to the candidate index or null, leave "?" for
+//       frames you cannot decide (they are skipped), pass it with --cand-labels.
+//   dir/review-times.json  the frames that were picked (re-usable as --review-times).
+// --review-times: { frames: [ { t } | { t0, t1, every?, why? } ] } (or the bare list),
+// snapped to analysed frames (a range takes every `every`-th one). Without it the
+// frames are picked from the clip: around each labelled hit (-0.25…+0.35 s), stretches
+// where the engine has a confirmed flight, and seeded-random stretches far from
+// hits and flights (hard negatives); about --review-budget frames in all.
+// Candidate indices are the engine's own order, stable for the same engine, persons
+// file, clip setup and --step/--seconds: each frame carries a hash of its (x, y)
+// list, and --cand-labels skips (loudly) every frame whose hash no longer matches.
+//
 // Intermediate files and caches belong outside the repository.
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { crc32, deflateSync } from "node:zlib";
 import { MatchEngine } from "../src/engine/engine.ts";
 import { fitCamera, LENS_PRIOR, type LensPreset } from "../src/engine/lens.ts";
 import { onsetsFromSamples, type Onset } from "../src/engine/audio.ts";
 import { partLooks, toGray } from "../src/engine/imaging.ts";
-import { N_FEATURES } from "../src/engine/checker.ts";
+import { N_FEATURES, ShuttleChecker } from "../src/engine/checker.ts";
+import { SHUTTLE_CHECKER } from "../src/engine/models/shuttle-checker.ts";
 import { fromCrop, mergeDetections } from "../src/engine/detections.ts";
 import { scoreHits } from "../src/engine/simrun.ts";
 import type { TrajCue } from "../src/engine/shuttle.ts";
@@ -94,7 +134,8 @@ type Clip = {
 };
 /** Person boxes per detector frame (640-px frame), the far pass in its 640×360 crop canvas. */
 type PersonsFile = { roi: [number, number, number, number] | null; crop?: [number, number]; frames: { k: number; full: Detection[]; far?: Detection[] }[] };
-type Cand = { t: number; x: number; y: number; f: Float32Array; id: number };
+/** p: the session's checker (as the engine has it at that frame), p0: the bundled one. */
+type Cand = { t: number; x: number; y: number; f: Float32Array; id: number; p: number; p0: number };
 
 const arg = (name: string, dflt: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? dflt;
 const out = arg("out", "");
@@ -103,11 +144,40 @@ const labelMode = arg("labels", "auto");
 const personsDir = arg("persons-dir", "");
 const printRoi = process.argv.includes("--print-roi");
 const step = Math.max(1, Math.round(Number(arg("step", "1")) || 1));
+const reviewOut = arg("review-out", "");
+const reviewTimes = arg("review-times", "");
+const reviewBudget = Math.max(12, Number(arg("review-budget", "200")) || 200);
+const candLabelFiles = arg("cand-labels", "").split(",").filter(Boolean);
 const clipFiles = process.argv.slice(2).filter((a) => !a.startsWith("--"));
-if ((!out && !printRoi) || !clipFiles.length) {
-  console.error("usage: node packages/vision/scripts/real-footage.ts --out=cache-file clip.json [clip.json…] [--seconds=N] [--step=N] [--labels=auto|self] [--persons-dir=dir] [--print-roi]");
+if ((!out && !printRoi && !reviewOut) || !clipFiles.length || (reviewOut && clipFiles.length !== 1)) {
+  console.error(
+    "usage: node packages/vision/scripts/real-footage.ts --out=cache-file clip.json [clip.json…] [--seconds=N] [--step=N] [--labels=auto|self] [--persons-dir=dir] [--cand-labels=file.json[,…]] [--print-roi]\n" +
+      "       node packages/vision/scripts/real-footage.ts --review-out=dir clip.json [--review-times=file.json] [--review-budget=200] [--persons-dir=dir] [--step=N] [--seconds=N]   (one clip)",
+  );
   process.exit(2);
 }
+
+/** A person's verdicts on review frames (labels.template.json filled in). */
+type CandLabels = { clip?: string; version?: Version; frames: { t: number; k?: number; hash?: string; shuttle: number | null | string }[] };
+const candLabels: { file: string; data: CandLabels }[] = candLabelFiles.map((file) => ({ file, data: JSON.parse(readFileSync(file, "utf8")) as CandLabels }));
+
+/** What the candidate list of a frame depends on; a label made under another version is checked frame by frame. */
+type Version = { engine: string; checker: string; persons: string | null; video: string; setup: string; git: string };
+const sha = (s: string | Buffer) => createHash("sha1").update(s).digest("hex").slice(0, 16);
+function treeHash(dir: string): string {
+  const h = createHash("sha1");
+  const walk = (d: string) => {
+    for (const e of readdirSync(d).sort()) {
+      const p = join(d, e);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (p.endsWith(".ts")) h.update(p.slice(dir.length)).update(readFileSync(p));
+    }
+  };
+  walk(dir);
+  return h.digest("hex").slice(0, 16);
+}
+/** Hash of a frame's candidate positions in the engine's order: what makes an index mean the same blob. */
+const candHash = (list: { x: number; y: number }[]) => sha(list.map((c) => `${c.x.toFixed(2)},${c.y.toFixed(2)}`).join(";"));
 
 function probe(video: string) {
   const r = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=index,codec_type,width,height,avg_frame_rate,sample_rate:stream_side_data=rotation:format=start_time,duration", "-of", "json", video], { encoding: "utf8" });
@@ -179,11 +249,22 @@ async function runClip(file: string, index: number) {
   // self-labels and trajectory cues, read straight after ShuttleTracker.update.
   const cands: Cand[] = [];
   let frameFirst = 0, frameT = NaN, frameN = 0;
+  const key = (t: number) => Math.round(t * 1000);
+  // Every analysed frame (frame index, time) and the candidate list of each, in the engine's order.
+  const analysedFrames: { k: number; t: number }[] = [];
+  const candsAt = new Map<number, Cand[]>();
   engine.onCandidates = (t, list) => {
     frameFirst = cands.length;
     frameT = t;
     frameN = list.length;
-    for (const c of list) cands.push({ t, x: c.x, y: c.y, f: Float32Array.from(c.f), id: -1 });
+    const at: Cand[] = [];
+    for (const c of list) {
+      const f = Float32Array.from(c.f);
+      const cd = { t, x: c.x, y: c.y, f, id: -1, p: engine.checker ? engine.checker.predict(f) : NaN, p0: bundled ? bundled.predict(f) : NaN };
+      cands.push(cd);
+      at.push(cd);
+    }
+    candsAt.set(key(t), at);
   };
   const byId = new Map<number, Cand>();
   const self = new Map<number, 0 | 1>();
@@ -227,6 +308,7 @@ async function runClip(file: string, index: number) {
       k++;
       return;
     }
+    analysedFrames.push({ k, t });
     // The detector runs on every other analysed frame (pipeline.ts: frameNo % detectEvery).
     const p = personsData && (k / step) % 2 === 0 ? persons.get(k) : undefined;
     const dets = p?.map((d) => ({ ...d, look: partLooks(rgba, aw, ah, d.box) }));
@@ -258,19 +340,30 @@ async function runClip(file: string, index: number) {
   const fin = engine.finish();
   for (const cue of cues) for (const p of [...cue.before, ...cue.after]) addFlight(p.t, p.x, p.y);
 
-  // Labels.
-  const key = (t: number) => Math.round(t * 1000);
-  const candsAt = new Map<number, Cand[]>();
-  for (const c of cands) {
-    const l = candsAt.get(key(c.t)) ?? [];
-    l.push(c);
-    candsAt.set(key(c.t), l);
-  }
+  const version: Version = {
+    engine: treeHash(resolve(import.meta.dirname, "../src/engine")),
+    checker: sha(JSON.stringify(SHUTTLE_CHECKER)),
+    persons: personsFile ? sha(readFileSync(personsFile)) : null,
+    video: sha(readFileSync(video)),
+    setup: sha(JSON.stringify({ taps: clip.taps, mode, lens, hfov: clip.hfov ?? null, step, seconds: maxSeconds, w: aw })),
+    git: spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: import.meta.dirname, encoding: "utf8" }).stdout.trim(),
+  };
   const hits = (clip.hits ?? []).filter((h) => !maxSeconds || h.t <= maxSeconds);
-  const useHits = labelMode !== "self" && hits.length > 0;
+
+  if (reviewOut) {
+    const tk = new Map(analysedFrames.map((a) => [key(a.t), a.k]));
+    await writeReview({ name, video, aw, ah, version, hits, flight, candsAt, analysedFrames: analysedFrames.filter((a) => candsAt.get(key(a.t))?.length), tk, key });
+  }
+
+  // Labels.
+  const cl = candLabels.filter((l) => l.data.clip === name || (!l.data.clip && clipFiles.length === 1));
+  const useCand = candLabels.length > 0;
+  const useHits = !useCand && labelMode !== "self" && hits.length > 0;
   const label = new Map<Cand, 0 | 1>();
   let hitsWithFlight = 0, hitsByCue = 0;
-  if (useHits) {
+  let candReport = "";
+  if (useCand) candReport = applyCandLabels(name, cl, version, candsAt, key, label);
+  else if (useHits) {
     const nearCand = (t: number, x: number, y: number, tol: number) => {
       let best: Cand | null = null, bd = tol;
       for (const c of candsAt.get(key(t)) ?? []) {
@@ -338,11 +431,371 @@ async function runClip(file: string, index: number) {
     const sc = scoreHits(hits.map((h) => ({ t: h.t, player: h.player ?? -1 })), engine.fusion.hits, 0.25, mode);
     console.log(`  vs ${hits.length} labelled hits (±0.25 s): recall ${sc.recall.toFixed(2)}, precision ${sc.precision.toFixed(2)}, right side ${sc.side.toFixed(2)}, right player ${sc.attribution.toFixed(2)} · ${hitsByCue} labels had a trajectory cue, ${hitsWithFlight} gave a positive`);
   }
-  console.log(`  dumped (${useHits ? "labels from hits" : "self-labels"}): ${samples.length} candidates, ${pos} pos / ${samples.length - pos} neg`);
-  return { name, mode, labels: useHits ? "hits" : "self", samples };
+  if (useCand) console.log(`  candidate labels: ${candReport}`);
+  console.log(`  dumped (${useCand ? "candidate labels" : useHits ? "labels from hits" : "self-labels"}): ${samples.length} candidates, ${pos} pos / ${samples.length - pos} neg`);
+  return { name, mode, labels: useCand ? "cand" : useHits ? "hits" : "self", samples };
+}
+
+const bundled = SHUTTLE_CHECKER ? new ShuttleChecker(SHUTTLE_CHECKER) : null;
+
+/**
+ * --cand-labels: the chosen candidate of each listed frame is a shuttle, the others of
+ * that frame are not. A frame is skipped (with a warning) when it is not an analysed
+ * frame of this run, its candidate list no longer hashes the same, or its index is out
+ * of range; "?" (undecided) frames are skipped quietly.
+ */
+function applyCandLabels(name: string, files: { file: string; data: CandLabels }[], version: Version, candsAt: Map<number, Cand[]>, key: (t: number) => number, label: Map<Cand, 0 | 1>): string {
+  if (!files.length) {
+    console.warn(`  ${name}: no --cand-labels file for this clip: it contributes nothing`);
+    return "no labels file for this clip";
+  }
+  let used = 0, none = 0, undecided = 0, missing = 0, changed = 0, bad = 0, noHash = 0;
+  for (const { file, data } of files) {
+    const v = data.version;
+    if (!v) console.warn(`  !!! ${file}: no version recorded; relying on the per-frame hashes`);
+    else {
+      const diff = (Object.keys(version) as (keyof Version)[]).filter((kk) => kk !== "git" && v[kk] !== version[kk]);
+      if (diff.length) console.warn(`  !!! ${file}: made with a different ${diff.join(", ")} (labels ${JSON.stringify(Object.fromEntries(diff.map((d) => [d, v[d]])))}, now ${JSON.stringify(Object.fromEntries(diff.map((d) => [d, version[d]])))}): frames whose candidates changed are skipped`);
+    }
+    for (const fr of data.frames) {
+      if (fr.shuttle !== null && typeof fr.shuttle !== "number") {
+        undecided++;
+        continue;
+      }
+      const list = candsAt.get(key(fr.t));
+      if (!list) {
+        missing++;
+        console.warn(`  ! ${name} t=${fr.t}: not an analysed frame with candidates in this run; skipped`);
+        continue;
+      }
+      if (!fr.hash) {
+        noHash++;
+        console.warn(`  ! ${name} t=${fr.t}: no candidate hash in the labels; skipped`);
+        continue;
+      }
+      if (fr.hash !== candHash(list)) {
+        changed++;
+        console.warn(`  ! ${name} t=${fr.t}: candidates changed since the review (hash ${fr.hash} → ${candHash(list)}); skipped`);
+        continue;
+      }
+      if (fr.shuttle !== null && (!Number.isInteger(fr.shuttle) || fr.shuttle < 0 || fr.shuttle >= list.length)) {
+        bad++;
+        console.warn(`  ! ${name} t=${fr.t}: shuttle index ${fr.shuttle} out of range (0…${list.length - 1}); skipped`);
+        continue;
+      }
+      used++;
+      if (fr.shuttle === null) none++;
+      list.forEach((c, i) => label.set(c, i === fr.shuttle ? 1 : 0));
+    }
+  }
+  const skipped = missing + changed + bad + noHash;
+  if (skipped && !used) {
+    console.error(`  !!! ${name}: every labelled frame was skipped (${skipped}); the engine, persons file or settings differ from the review run`);
+    process.exit(1);
+  }
+  return `${used} frames used (${used - none} with a shuttle, ${none} without), ${undecided} undecided, skipped: ${changed} changed, ${missing} not found, ${noHash} without hash, ${bad} bad index`;
+}
+
+// ---- Review images: a tiny RGB canvas, a 5×7 font and a PNG writer (node:zlib only).
+
+type Img = { w: number; h: number; d: Uint8Array };
+const img = (w: number, h: number, bg = 0): Img => ({ w, h, d: new Uint8Array(w * h * 3).fill(bg) });
+function px(im: Img, x: number, y: number, c: readonly number[], a = 1) {
+  x = Math.round(x);
+  y = Math.round(y);
+  if (x < 0 || y < 0 || x >= im.w || y >= im.h) return;
+  const o = (y * im.w + x) * 3;
+  for (let j = 0; j < 3; j++) im.d[o + j] = Math.round(im.d[o + j] * (1 - a) + c[j] * a);
+}
+const GLYPHS: Record<string, string> = {
+  "0": "01110100011001110101110011000101110", "1": "00100011000010000100001000010001110", "2": "01110100010000100010001000100011111",
+  "3": "11111000100010000010000011000101110", "4": "00010001100101010010111110001000010", "5": "11111100001111000001000011000101110",
+  "6": "00110010001000011110100011000101110", "7": "11111000010001000100010000100001000", "8": "01110100011000101110100011000101110",
+  "9": "01110100011000101111000010001001100", ".": "00000000000000000000000000110001100", "-": "00000000000000011111000000000000000",
+  t: "01000010001110001000010000100100110", k: "10000100001001010100110001010010010", h: "10000100001011011001100011000110001",
+  i: "00100000000110000100001000010001110", f: "00110010010100011100010000100001000", l: "01100001000010000100001000010001110",
+  g: "00000011111000110001011110000101110", n: "00000000001011011001100011000110001", e: "00000000000111010001111111000001110",
+  r: "00000000001011011001100001000010000", a: "00000000000111000001011111000101111", d: "00001000010110110011100011000101111",
+  o: "00000000000111010001100011000101110", s: "00000000000111110000011100000111110", p: "00000000001111010001111101000010000",
+  " ": "00000000000000000000000000000000000",
+};
+/** Text with a one-pixel dark outline, so it reads on any background. */
+function text(im: Img, x: number, y: number, s: string, c: readonly number[], z = 1) {
+  for (const pass of [0, 1])
+    [...s].forEach((ch, n) => {
+      const g = GLYPHS[ch] ?? GLYPHS[" "];
+      for (let r = 0; r < 7; r++)
+        for (let q = 0; q < 5; q++) {
+          if (g[r * 5 + q] !== "1") continue;
+          for (let u = 0; u < z; u++)
+            for (let v = 0; v < z; v++) {
+              const X = x + (n * 6 + q) * z + u, Y = y + r * z + v;
+              if (pass) px(im, X, Y, c);
+              else for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) px(im, X + dx, Y + dy, [0, 0, 0]);
+            }
+        }
+    });
+}
+function png(im: Img): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, "latin1"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(im.w, 0);
+  ihdr.writeUInt32BE(im.h, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  const raw = Buffer.alloc((im.w * 3 + 1) * im.h);
+  for (let y = 0; y < im.h; y++) raw.set(im.d.subarray(y * im.w * 3, (y + 1) * im.w * 3), y * (im.w * 3 + 1) + 1);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+const MARK = [255, 0, 255] as const, NUM = [255, 255, 0] as const, PREV = [0, 255, 255] as const;
+
+type ReviewReq = { t?: number; t0?: number; t1?: number; every?: number; why?: string };
+type ReviewCtx = {
+  name: string;
+  video: string;
+  aw: number;
+  ah: number;
+  version: Version;
+  hits: { t: number }[];
+  flight: Map<number, { x: number; y: number }[]>;
+  candsAt: Map<number, Cand[]>;
+  /** Analysed frames that have at least one candidate, in time order. */
+  analysedFrames: { k: number; t: number }[];
+  /** Every analysed frame: time key → frame index. */
+  tk: Map<number, number>;
+  key: (t: number) => number;
+};
+
+/** Frames worth a person's look: around labelled hits, inside confirmed flights, and far from both (hard negatives). */
+function pickReview(c: ReviewCtx): ReviewReq[] {
+  const fr = c.analysedFrames;
+  if (!fr.length) return [];
+  const gaps = fr.slice(1).map((f, i) => f.t - fr[i].t).sort((a, b) => a - b);
+  const dt = gaps[gaps.length >> 1] || 1 / 30;
+  const inHit = (t: number, before: number, after: number) => c.hits.some((h) => t >= h.t - before && t <= h.t + after);
+  const nHit = fr.filter((f) => inHit(f.t, 0.25, 0.35)).length;
+  // At 60 fps every frame of every hit window is far more than a person will label: thin evenly.
+  const every = nHit ? Math.max(1, Math.ceil(nHit / (0.55 * reviewBudget))) : Math.max(1, Math.round(1 / 30 / dt));
+  const reqs: ReviewReq[] = c.hits.map((h) => ({ t0: h.t - 0.25, t1: h.t + 0.35, every, why: "hit" }));
+  const hitCount = Math.ceil(nHit / every);
+  // Stretches of consecutive analysed frames that satisfy `ok`, cut into sheet-sized chunks.
+  const chunks = (ok: (t: number) => boolean) => {
+    const out: { t0: number; t1: number }[] = [];
+    let run: number[] = [];
+    const flush = () => {
+      for (let i = 0; i + 6 * every <= run.length; i += 6 * every) out.push({ t0: run[i], t1: run[i + 6 * every - 1] });
+      run = [];
+    };
+    fr.forEach((f, i) => {
+      if (ok(f.t) && (!run.length || f.t - fr[i - 1].t < 1.6 * dt * step)) run.push(f.t);
+      else {
+        flush();
+        if (ok(f.t)) run.push(f.t);
+      }
+    });
+    flush();
+    return out;
+  };
+  const hasFlight = (t: number) => c.flight.has(c.key(t));
+  const flightNear = (t: number, w: number) => fr.some((f) => Math.abs(f.t - t) <= w && hasFlight(f.t));
+  const fl = chunks((t) => hasFlight(t) && !inHit(t, 0.5, 0.6));
+  const ng = chunks((t) => !inHit(t, 1, 1) && !flightNear(t, 0.5));
+  const left = Math.max(0, reviewBudget - hitCount);
+  const nF = Math.min(fl.length, Math.round((c.hits.length ? 0.65 : 0.6) * left / 6));
+  const nN = Math.min(ng.length, Math.round((left - nF * 6) / 6));
+  for (let i = 0; i < nF; i++) reqs.push({ ...fl[Math.floor(((i + 0.5) * fl.length) / nF)], every, why: "flight" });
+  // Seeded (mulberry32) so a re-run picks the same frames.
+  let seed = 0x9e3779b9;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let z = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    z = (z + Math.imul(z ^ (z >>> 7), 61 | z)) ^ z;
+    return ((z ^ (z >>> 14)) >>> 0) / 4294967296;
+  };
+  const pool = ng.slice();
+  const negs: typeof ng = [];
+  while (negs.length < nN && pool.length) negs.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  for (const n of negs.sort((a, b) => a.t0 - b.t0)) reqs.push({ ...n, every, why: "negative" });
+  return reqs;
+}
+
+async function writeReview(c: ReviewCtx) {
+  const dir = resolve(reviewOut);
+  mkdirSync(join(dir, "frames"), { recursive: true });
+  mkdirSync(join(dir, "sheets"), { recursive: true });
+  const fr = c.analysedFrames;
+  let reqs: ReviewReq[];
+  if (reviewTimes) {
+    const j = JSON.parse(readFileSync(reviewTimes, "utf8")) as ReviewReq[] | { frames: ReviewReq[] };
+    reqs = Array.isArray(j) ? j : j.frames;
+  } else reqs = pickReview(c);
+  writeFileSync(join(dir, "review-times.json"), JSON.stringify({ clip: c.name, frames: reqs }, null, 1));
+
+  // Snap to analysed frames with candidates; a frame belongs to the first group that asks for it.
+  const gaps = fr.slice(1).map((f, i) => f.t - fr[i].t).sort((a, b) => a - b);
+  const dt = gaps[gaps.length >> 1] || 1 / 30;
+  const taken = new Set<number>();
+  const groups: { why: string; frames: { k: number; t: number }[] }[] = [];
+  let unsnapped = 0;
+  for (const r of reqs) {
+    let sel: { k: number; t: number }[] = [];
+    if (r.t0 !== undefined && r.t1 !== undefined) {
+      const inR = fr.filter((f) => f.t >= r.t0! - 1e-6 && f.t <= r.t1! + 1e-6);
+      sel = inR.filter((_, i) => i % Math.max(1, Math.round(r.every ?? 1)) === 0);
+    } else if (r.t !== undefined) {
+      let best = null as { k: number; t: number } | null;
+      for (const f of fr) if (!best || Math.abs(f.t - r.t) < Math.abs(best.t - r.t)) best = f;
+      if (best && Math.abs(best.t - r.t) <= Math.max(0.6 * dt, 0.02)) sel = [best];
+      else unsnapped++;
+    }
+    sel = sel.filter((f) => !taken.has(f.k));
+    sel.forEach((f) => taken.add(f.k));
+    if (!sel.length) continue;
+    const last = groups[groups.length - 1];
+    // Single times next to each other share a sheet.
+    if (r.t !== undefined && last && last.why === (r.why ?? "t") && sel[0].t - last.frames[last.frames.length - 1].t <= 0.1) last.frames.push(...sel);
+    else groups.push({ why: r.why ?? (r.t !== undefined ? "t" : "range"), frames: sel });
+  }
+  // Sheets of up to 6 frames; one crop per sheet so the motion reads across it.
+  type Sheet = { n: number; why: string; frames: { k: number; t: number }[]; crop: { x: number; y: number; w: number; h: number; scale: number } };
+  const sheets: Sheet[] = [];
+  const MAXW = 960, MAXH = 960, MARGIN = 22;
+  for (const g of groups)
+    for (let i = 0; i < g.frames.length; i += 6) {
+      const frames = g.frames.slice(i, i + 6);
+      const pts = frames.flatMap((f) => c.candsAt.get(c.key(f.t)) ?? []);
+      let x0 = Math.min(...pts.map((p) => p.x)) - MARGIN, x1 = Math.max(...pts.map((p) => p.x)) + MARGIN;
+      let y0 = Math.min(...pts.map((p) => p.y)) - MARGIN, y1 = Math.max(...pts.map((p) => p.y)) + MARGIN;
+      const grow = (a: number, b: number, min: number) => (b - a < min ? [(a + b - min) / 2, (a + b + min) / 2] : [a, b]);
+      [x0, x1] = grow(x0, x1, 160);
+      [y0, y1] = grow(y0, y1, 120);
+      const x = Math.max(0, Math.floor(x0)), y = Math.max(0, Math.floor(y0));
+      const w = Math.min(c.aw, Math.ceil(x1)) - x, h = Math.min(c.ah, Math.ceil(y1)) - y;
+      const scale = [4, 3, 2].find((s) => w * s <= MAXW && h * s <= MAXH) ?? 1;
+      sheets.push({ n: sheets.length, why: g.why, frames, crop: { x, y, w, h, scale } });
+    }
+  const need = new Map<number, Sheet>();
+  for (const s of sheets) for (const f of s.frames) need.set(f.k, s);
+
+  // Second decode, the same frames as the replay: keep the crops that are needed.
+  const crops = new Map<number, Uint8Array>();
+  const args = ["-v", "error", "-i", c.video, "-an", "-vf", `scale=${c.aw}:${c.ah}`, "-fps_mode", "passthrough", "-pix_fmt", "rgba", "-f", "rawvideo"];
+  if (maxSeconds) args.push("-t", String(maxSeconds));
+  const ff = spawn("ffmpeg", [...args, "pipe:1"], { stdio: ["ignore", "pipe", "inherit"] });
+  const size = c.aw * c.ah * 4;
+  const rgba = new Uint8Array(size);
+  let fill = 0, k = 0;
+  for await (const chunk of ff.stdout as AsyncIterable<Buffer>) {
+    let at = 0;
+    while (at < chunk.length) {
+      const n = Math.min(size - fill, chunk.length - at);
+      rgba.set(chunk.subarray(at, at + n), fill);
+      fill += n;
+      at += n;
+      if (fill === size) {
+        const s = need.get(k);
+        if (s) {
+          const { x, y, w, h } = s.crop;
+          const cr = new Uint8Array(w * h * 3);
+          for (let r = 0; r < h; r++) for (let q = 0; q < w; q++) for (let j = 0; j < 3; j++) cr[(r * w + q) * 3 + j] = rgba[((y + r) * c.aw + x + q) * 4 + j];
+          crops.set(k, cr);
+        }
+        fill = 0;
+        k++;
+      }
+    }
+  }
+  await new Promise((r) => (ff.exitCode !== null ? r(ff.exitCode) : ff.on("close", r)));
+
+  const allK = [...c.tk.entries()].sort((a, b) => a[1] - b[1]);
+  const prevOf = new Map<number, number>();
+  allK.forEach(([, kk], i) => {
+    if (i) prevOf.set(kk, allK[i - 1][0]);
+  });
+  const tile = (f: { k: number; t: number }, s: Sheet): Img => {
+    const { x, y, w, h, scale: z } = s.crop;
+    const im = img(w * z, h * z);
+    const cr = crops.get(f.k)!;
+    for (let r = 0; r < h * z; r++)
+      for (let q = 0; q < w * z; q++) {
+        const o = (Math.floor(r / z) * w + Math.floor(q / z)) * 3, p = (r * w * z + q) * 3;
+        im.d[p] = cr[o];
+        im.d[p + 1] = cr[o + 1];
+        im.d[p + 2] = cr[o + 2];
+      }
+    const at = (cx: number, cy: number) => [(cx - x + 0.5) * z, (cy - y + 0.5) * z];
+    const r1 = Math.max(5, 2 * z + 2), r2 = r1 + Math.max(4, 2 * z);
+    const list = c.candsAt.get(c.key(f.t)) ?? [];
+    const pk = prevOf.get(f.k);
+    for (const p of pk !== undefined ? c.candsAt.get(pk) ?? [] : []) {
+      if (list.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1.5)) continue;
+      const [X, Y] = at(p.x, p.y);
+      for (let d = r1; d <= r2; d++) for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) px(im, X + (sx * d) / Math.SQRT2, Y + (sy * d) / Math.SQRT2, PREV, 0.45);
+    }
+    const th = z >= 3 ? 2 : 1;
+    for (const p of list) {
+      const [X, Y] = at(p.x, p.y);
+      for (let d = r1; d <= r2; d++)
+        for (let e = 0; e < th; e++) {
+          px(im, X + d, Y + e - (th >> 1), MARK);
+          px(im, X - d, Y + e - (th >> 1), MARK);
+          px(im, X + e - (th >> 1), Y + d, MARK);
+          px(im, X + e - (th >> 1), Y - d, MARK);
+        }
+    }
+    // Numbers last, so a neighbour's ticks never hide one.
+    const gz = z >= 3 ? 2 : 1;
+    list.forEach((p, i) => {
+      const [X, Y] = at(p.x, p.y);
+      text(im, Math.round(X + r1 * 0.7), Math.round(Y - r1 * 0.7 - 7 * gz), String(i), NUM, gz);
+    });
+    return im;
+  };
+  const fmtT = (t: number) => t.toFixed(3);
+  const framesOut: unknown[] = [];
+  const template: { t: number; k: number; hash: string; shuttle: string }[] = [];
+  for (const s of sheets) {
+    const tiles = s.frames.map((f) => tile(f, s));
+    const { x, y, scale } = s.crop;
+    const sheetName = `sheet-${String(s.n).padStart(3, "0")}.png`;
+    s.frames.forEach((f, i) => {
+      const pngName = `k${String(f.k).padStart(5, "0")}_t${fmtT(f.t)}_x${x}y${y}s${scale}.png`;
+      writeFileSync(join(dir, "frames", pngName), png(tiles[i]));
+      const list = c.candsAt.get(c.key(f.t)) ?? [];
+      const hash = candHash(list);
+      framesOut.push({ id: f.k, t: f.t, hash, group: s.n, why: s.why, crop: s.crop, png: `frames/${pngName}`, sheet: `sheets/${sheetName}`, candidates: list.map((p, j) => ({ i: j, x: +p.x.toFixed(2), y: +p.y.toFixed(2), p: +p.p.toFixed(3), p0: +p.p0.toFixed(3) })) });
+      template.push({ t: f.t, k: f.k, hash, shuttle: "?" });
+    });
+    const CAP = 20, GAP = 6;
+    const sw = tiles.reduce((a, t) => a + t.w, 0) + GAP * (tiles.length - 1), sh = CAP + tiles[0].h;
+    const sheet = img(sw, sh, 40);
+    let ox = 0;
+    tiles.forEach((t, i) => {
+      for (let r = 0; r < t.h; r++) sheet.d.set(t.d.subarray(r * t.w * 3, (r + 1) * t.w * 3), ((r + CAP) * sw + ox) * 3);
+      text(sheet, ox + 3, 6, `k${s.frames[i].k} t${fmtT(s.frames[i].t)} ${s.why}`.slice(0, Math.max(4, Math.floor(t.w / 6) - 1)), [230, 230, 230]);
+      ox += t.w + GAP;
+    });
+    writeFileSync(join(dir, "sheets", sheetName), png(sheet));
+  }
+  writeFileSync(join(dir, "frames.json"), JSON.stringify({ clip: c.name, version: c.version, analysis: [c.aw, c.ah], frames: framesOut }, null, 1));
+  writeFileSync(join(dir, "labels.template.json"), JSON.stringify({ clip: c.name, version: c.version, frames: template }, null, 1));
+  const nC = template.reduce((a, f) => a + (c.candsAt.get(c.key(f.t))?.length ?? 0), 0);
+  const byWhy = new Map<string, number>();
+  for (const s of sheets) byWhy.set(s.why, (byWhy.get(s.why) ?? 0) + s.frames.length);
+  console.log(`  review: ${template.length} frames (${[...byWhy].map(([w, n]) => `${n} ${w}`).join(", ")}), ${nC} candidates (${(nC / Math.max(1, template.length)).toFixed(1)}/frame), ${sheets.length} sheets → ${dir}${unsnapped ? ` · ${unsnapped} requested times had no analysed frame with candidates` : ""}`);
 }
 
 const sets: { f: Float32Array; y: 0 | 1; cond: number }[][] = [];
+if (reviewOut && !out) {
+  await runClip(clipFiles[0], 0);
+  process.exit(0);
+}
 const real: Record<string, { name: string; mode: GameMode; labels: string }> = {};
 for (let i = 0; i < clipFiles.length; i++) {
   const r = await runClip(clipFiles[i], i);

@@ -68,7 +68,7 @@ function csp(env: Record<string, string>): Plugin {
         // Videos chosen on the device (the tracker and the labelling tool play them from a blob: address).
         "media-src 'self' blob:",
         // The tracker's detection models (Google's MediaPipe model storage); the club search's map.
-        `connect-src 'self' ${hosts} ${STRIPE.connect} ${RECAPTCHA.connect} ${MODELS} ${PHOTO_STORE}${map}${crash}${turnstile}`,
+        `connect-src 'self' ${hosts} ${STRIPE.connect} ${RECAPTCHA.connect} ${MODELS} ${PHOTO_STORE}${map}${crash}`,
         "worker-src 'self' blob:",
         // The API hosts' own page for the text-message check: the iPhone app
         // (capacitor://) solves reCAPTCHA there, on an https address (lib/recaptcha.ts).

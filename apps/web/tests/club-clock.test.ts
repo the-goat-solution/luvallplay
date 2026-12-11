@@ -100,3 +100,17 @@ test("the page data sent to every browser carries no bank account", async () => 
   assert.equal(sent.includes("SOME CLUB INC"), false);
   assert.equal(JSON.stringify(DEFAULT_PUBLIC_CLUB).includes("01-0798"), false);
 });
+
+// Same-day booking stays open until the play day starts (not a fixed hour).
+import { isBookable as isBookableUntilStart } from "../lib/dates.ts";
+test("same-day booking closes at the play day's start time, not the cutoff hour", () => {
+  const day = new Date(2031, 5, 6);
+  const start = "2031-06-06T09:00:00.000Z"; // 21:00 in Pacific/Auckland
+  const clock = { timezone: "Pacific/Auckland", bookingWindowDays: 30, bookingCutoffHour: 17 };
+  // 19:00 Auckland: past the 17:00 cutoff, but the day hasn't started.
+  assert.equal(isBookableUntilStart(day, new Date("2031-06-06T07:00:00.000Z"), clock, start), true);
+  // 21:30 Auckland: started.
+  assert.equal(isBookableUntilStart(day, new Date("2031-06-06T09:30:00.000Z"), clock, start), false);
+  // No start time on record: the old cutoff hour applies.
+  assert.equal(isBookableUntilStart(day, new Date("2031-06-06T07:00:00.000Z"), clock, null), false);
+});

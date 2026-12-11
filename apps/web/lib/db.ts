@@ -983,7 +983,7 @@ export async function getWaitlistForDate(
   return rows.map((r) => mapWaitlistRow(r as Parameters<typeof mapWaitlistRow>[0]));
 }
 
-// Oldest-first, capped at `limit` — used by notifyWaitlistIfSpotOpened so a
+// Oldest-first (first on the list is first emailed), capped at `limit` — used by notifyWaitlistIfSpotOpened so a
 // capacity increase of N spots only notifies (up to) N people at a time.
 export async function getUnnotifiedWaitlistForDate(
   date: string,
@@ -994,7 +994,13 @@ export async function getUnnotifiedWaitlistForDate(
     SELECT id, name, email, created_at, notified_at
     FROM waitlist
     WHERE session_date = ${date} AND notified_at IS NULL
-    ORDER BY created_at ASC
+      -- Already booked for that day: they have a spot, so don't tell them one opened.
+      AND NOT EXISTS (
+        SELECT 1 FROM bookings b
+        WHERE b.session_date = ${date} AND b.status = 'confirmed'
+          AND lower(trim(b.email)) = lower(trim(waitlist.email))
+      )
+    ORDER BY created_at ASC, id ASC
     LIMIT ${limit};
   `;
   return rows.map((r) => mapWaitlistRow(r as Parameters<typeof mapWaitlistRow>[0]));

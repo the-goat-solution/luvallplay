@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
 import { clubClock } from "./club";
 import { sql } from "./database";
-import { hourLabel } from "./club-public";
 import { isBookable, startOfDay } from "./dates";
-import { sessionExists } from "./db";
+import { listSessionsInRange, sessionExists } from "./db";
 import { isAdminApiRequest } from "./admin-access";
 
 // ---------------------------------------------------------------------------
@@ -176,9 +175,11 @@ export async function assertSessionBookable(sessionDate: string): Promise<void> 
   const [y, m, d] = sessionDate.split("-").map(Number);
   const date = new Date(y, m - 1, d);
   const clock = await clubClock();
-  if (!isBookable(date, new Date(), clock)) {
+  // On the day itself, booking stays open until the play day starts.
+  const [session] = process.env.POSTGRES_URL ? await listSessionsInRange(sessionDate, sessionDate) : [];
+  if (!isBookable(date, new Date(), clock, session?.eventStartTime)) {
     throw new Error(
-      `Booking is only open from ${clock.bookingWindowDays} days before the session until ${hourLabel(clock.bookingCutoffHour)} on the day of play`,
+      `Booking is only open from ${clock.bookingWindowDays} days before the session until it starts on the day of play`,
     );
   }
   if (process.env.POSTGRES_URL) {

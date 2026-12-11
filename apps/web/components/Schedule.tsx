@@ -105,8 +105,8 @@ export function Schedule({
     ? signedUpByDate[dateKey]
     : 0;
 
-  const withinLock = displayDate ? isWithinBookingLock(displayDate, now, club.clock) : false;
-  const bookable = displayDate ? isBookable(displayDate, now, club.clock) : false;
+  const withinLock = displayDate ? isWithinBookingLock(displayDate, now, club.clock, sessionInfo?.eventStartTime) : false;
+  const bookable = displayDate ? isBookable(displayDate, now, club.clock, sessionInfo?.eventStartTime) : false;
   const isFull = spotsAvail <= 0;
   // Closed early by an admin, whether or not the session has filled.
   const adminLocked = dateKey ? Boolean(lockedByDate[dateKey]) : false;
@@ -216,8 +216,8 @@ export function Schedule({
       if (isSessionDay && dateMs >= todayMs) {
         const isNext = dateMs === nextGameMs;
         const paused = isDatePaused(toDateKey(date), pausedDays);
-        const locked = isWithinBookingLock(date, now, club.clock);
-        const canBook = isBookable(date, now, club.clock);
+        const locked = isWithinBookingLock(date, now, club.clock, sessionDates[toDateKey(date)]?.eventStartTime);
+        const canBook = isBookable(date, now, club.clock, sessionDates[toDateKey(date)]?.eventStartTime);
         const isSel =
           schedulePick &&
           startOfDay(schedulePick).getTime() === dateMs;

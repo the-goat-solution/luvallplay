@@ -793,7 +793,7 @@ export default async function PlayDaysAdminPage({
 
           {awayMembers.length > 0 && (
             <Section title={t("play_away_title", { n: awayMembers.length })}>
-              <p className={kit.muted} style={{ fontSize: 13, marginTop: -4, maxWidth: 760 }}>
+              <p className={kit.muted}>
                 {t("play_away_intro")}
               </p>
               <div className={kit.tableWrap}>

@@ -118,8 +118,8 @@ export function SessionCalendarPicker() {
     const dateMs = startOfDay(date).getTime();
     const isSessionDay = Boolean(sessionDates[toDateKey(date)]);
     const isPast = dateMs < todayMs;
-    const locked = isSessionDay && !isPast && isWithinBookingLock(date, now, club.clock);
-    const open = isSessionDay && !isPast && isBookable(date, now, club.clock);
+    const locked = isSessionDay && !isPast && isWithinBookingLock(date, now, club.clock, sessionDates[toDateKey(date)]?.eventStartTime);
+    const open = isSessionDay && !isPast && isBookable(date, now, club.clock, sessionDates[toDateKey(date)]?.eventStartTime);
     const spots = isSessionDay
       ? (spotsByDate[toDateKey(date)] ?? club.sessionCapacity)
       : 0;

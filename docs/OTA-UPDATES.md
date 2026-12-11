@@ -90,7 +90,7 @@ used). Nothing is created new.
 - `.github/workflows/ota-publish.yml`: the workflow. `ios-release.yml` and `android-release.yml` hand the build `OTA_BASE_URL`.
 - Files in the store: `ota/<production|preview>/<ios|android>/latest.json` and `<version>.zip` (`<shell version>-ota.<run number>`).
   Old zips stay (a few MB each); delete the old ones from the store whenever you like, but never the one `latest.json` names.
-- Android: the plugin is in the Android shell too, but only iOS has a publish workflow for now.
+- Android: the plugin is in the Android shell too. `OTA publish` has a platform choice (ios or android); each platform has its own bundle and manifest.
 
 ## Making people update (the nudge and the gate)
 

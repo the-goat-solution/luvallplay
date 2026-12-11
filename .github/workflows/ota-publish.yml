@@ -13,9 +13,9 @@
 #
 # Secret (set by the owner): OTA_BLOB_TOKEN, the read-write token of the PUBLIC Blob store. Variable: OTA_BASE_URL, that
 # store's address (https://<id>.public.blob.vercel-storage.com), the same one the store builds are given.
-# Also, as in the iOS release: NATIVE_API_BASE, SENTRY_DSN_APP, GOOGLE_SERVICE_INFO_PLIST(_PREVIEW).
+# Also, as in the iOS release: NATIVE_API_BASE, SENTRY_DSN_APP, GOOGLE_SERVICE_INFO_PLIST(_PREVIEW); for Android, as in the Android release: GOOGLE_SERVICES_JSON.
 name: OTA publish
-run-name: OTA publish (${{ inputs.variant }}, ${{ github.ref_name }})
+run-name: OTA publish (${{ inputs.variant }}, ${{ inputs.platform }}, ${{ github.ref_name }})
 
 on:
   workflow_dispatch:
@@ -25,9 +25,14 @@ on:
         type: choice
         options: [preview, production]
         default: preview
+      platform:
+        description: "Which phones: ios or android (each has its own bundle: the push setting differs)"
+        type: choice
+        options: [ios, android]
+        default: ios
 
 concurrency:
-  group: ota-publish-${{ inputs.variant }}
+  group: ota-publish-${{ inputs.variant }}-${{ inputs.platform }}
   cancel-in-progress: false
 
 permissions:
@@ -68,12 +73,18 @@ jobs:
       - run: env -u NATIVE_VARIANT pnpm --filter native typecheck && env -u NATIVE_VARIANT pnpm --filter native test
       - run: pnpm --filter app test
       - name: The Firebase file (so the bundle has push on, as the store build does)
+        if: ${{ inputs.platform == 'ios' }}
         env:
           GOOGLE_SERVICE_INFO_PLIST: ${{ inputs.variant == 'preview' && secrets.GOOGLE_SERVICE_INFO_PLIST_PREVIEW || secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: pnpm --filter native google-service-info
+      - name: The Firebase file for Android (the same secret the Android release uses)
+        if: ${{ inputs.platform == 'android' }}
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: pnpm --filter native google-services
       - name: The players' app, built for the shell
         env:
-          NATIVE_PLATFORM: ios
+          NATIVE_PLATFORM: ${{ inputs.platform }}
           PRODUCTION_API_BASE: ${{ vars.NATIVE_API_BASE }}
           SENTRY_DSN_APP: ${{ vars.SENTRY_DSN_APP || 'https://58b0d7bc16bff49a23bed6ca3fb66f8f@o4512523692736512.ingest.us.sentry.io/4512528327704576' }}
           NATIVE_OTA_BASE: ${{ vars.OTA_BASE_URL }}
@@ -94,7 +105,7 @@ jobs:
         run: pnpm --filter native release:check --built-web
       - name: Zip it and publish it
         env:
-          NATIVE_PLATFORM: ios
+          NATIVE_PLATFORM: ${{ inputs.platform }}
           NATIVE_OTA_BASE: ${{ vars.OTA_BASE_URL }}
           OTA_BLOB_TOKEN: ${{ secrets.OTA_BLOB_TOKEN }}
         run: node apps/native/scripts/ota-publish.mjs

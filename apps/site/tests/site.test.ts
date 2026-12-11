@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { appStoreId, playStoreUrl } from "../lib/store.ts";
 import { availability } from "../content/availability.ts";
-import { appUrl, ctaTarget, fold, indexingAllowed, originFor, safetyContact } from "../lib/site.ts";
+import { appUrl, ctaTarget, fold, indexingAllowed, originFor, safetyContact, startUrl } from "../lib/site.ts";
 import { pickLang } from "../proxy.ts";
 import { parseSubmission, rateBucket } from "../lib/forms.ts";
 import { emailAllowed } from "../lib/email.ts";
@@ -34,6 +34,19 @@ test("launch mode flips the calls to action", () => {
   // Live without a wizard link yet: still the waitlist, never a dead link.
   assert.equal(ctaTarget("startClub", "en", { ...settings, launchMode: "live" }).href, "/en/waitlist");
   assert.equal(ctaTarget("walkthrough", "en", { ...settings, bookingUrl: "https://cal.example/x" }).external, true);
+});
+
+test("Start your club: the platform's application once NEXT_PUBLIC_START_URL is set, else as before", () => {
+  const soon = { ...settings, appStoreUrl: "" };
+  const env = { NEXT_PUBLIC_START_URL: "https://platform.example.test/start" };
+  assert.equal(startUrl({}), null);
+  assert.equal(startUrl({ NEXT_PUBLIC_START_URL: "  " }), null);
+  assert.equal(startUrl({ NEXT_PUBLIC_START_URL: "javascript:alert(1)" }), null);
+  assert.equal(startUrl({ NEXT_PUBLIC_START_URL: "http://platform.example.test/start" }), null, "https only");
+  assert.equal(startUrl(env), "https://platform.example.test/start");
+  assert.deepEqual(ctaTarget("startClub", "vi", soon, env), { href: "https://platform.example.test/start", external: true, soon: false });
+  assert.equal(ctaTarget("startClub", "en", soon, {}).href, "/en/waitlist", "unset: the waitlist, as before");
+  assert.equal(ctaTarget("getApp", "en", soon, env).href, "/en/get-the-app", "only Start your club moves");
 });
 
 test("search engines: only production, and only after go-live", () => {

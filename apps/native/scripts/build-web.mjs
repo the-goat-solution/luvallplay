@@ -87,6 +87,10 @@ try {
   process.exit(1);
 }
 console.log(ota ? `Updates over the air: on (${ota}).` : "Updates over the air: off (no OTA_BASE_URL).");
+// `npx vite build` skips the app's npm "prebuild" hook, which copies the tracker's WebAssembly runtime into
+// public/mediapipe. Without it the bundled app has no /mediapipe files and Wolf Vision says "The AI model could not load".
+const mediapipe = spawnSync("node", [path.resolve(import.meta.dirname, "..", "..", "..", "packages", "vision", "scripts", "copy-mediapipe.mjs"), "public"], { cwd: appDir, stdio: "inherit" });
+if (mediapipe.status !== 0) process.exit(mediapipe.status ?? 1);
 const build = spawnSync("npx", ["vite", "build", "--outDir", out, "--emptyOutDir"], {
   cwd: appDir,
   stdio: "inherit",

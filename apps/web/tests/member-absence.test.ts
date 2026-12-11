@@ -82,6 +82,15 @@ describe("a member's absence from a play day", { skip: !BASE_URL && !REQUIRE_DB 
     assert.deepEqual(await members(ALL_AWAY), []);
   });
 
+  test("the admin's away list is exactly the members the roster dropped", async () => {
+    const away = async (date: string) => (await lib.listAbsentMembersForDate(date)).map((m) => m.name).sort();
+    assert.deepEqual(await away(FRIDAY), ["Ana Member"]);
+    assert.deepEqual(await away(NOBODY_AWAY), []);
+    assert.deepEqual(await away(ALL_AWAY), ["Ana Member", "Ben Member", "Cy Member"]);
+    // Not a membership day: nobody to list.
+    assert.deepEqual(await away("2031-06-10"), []);
+  });
+
   test("the member headcount agrees with the roster", async () => {
     assert.equal(await lib.getActiveMemberCountForDate(FRIDAY), 2);
     assert.equal(await lib.getActiveMemberCountForDate(NOBODY_AWAY), 3);

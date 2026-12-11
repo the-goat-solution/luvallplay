@@ -235,6 +235,7 @@ function cases(): Case[] {
     { mod: "db", fn: "getUnnotifiedWaitlistForDate", args: () => [fx.nextWed, 5] },
     { mod: "db", fn: "getRosterForDate", args: () => [fx.nextFri] },
     { mod: "db", fn: "getRosterForDate", args: () => [fx.lastFri], label: "past" },
+    { mod: "db", fn: "listAbsentMembersForDate", args: () => [fx.nextFri] },
     { mod: "db", fn: "listMemberships" },
     { mod: "db", fn: "getMembershipById", args: [1] },
     { mod: "db", fn: "listActiveMembershipsByEmail", args: ["PLAYER4@golden.test"] },

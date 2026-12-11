@@ -1136,6 +1136,33 @@ export async function getRosterForDate(date: string): Promise<RosterEntry[]> {
   return [...casual, ...members];
 }
 
+/** A member who has given up one play day (see player_absences). */
+export type AbsentMember = { membershipId: number; name: string; email: string };
+
+/**
+ * Members who would be on this play day's roster but said they can't make it.
+ * They're left off the roster and headcount (see memberNotAbsentSql), so the
+ * admin page lists them separately, to undo a mistake. Same predicate as
+ * getRosterForDate, with the absence test flipped.
+ */
+export async function listAbsentMembersForDate(date: string): Promise<AbsentMember[]> {
+  const day = getMembershipDayForDate(date);
+  if (!day) return [];
+  const { rows } = await sql.query(
+    `SELECT id, first_name, last_name, email
+     FROM memberships
+     WHERE status IN ('active', 'expired') AND day = $2 AND ${membershipCoversDateSql("$1")}
+       AND NOT (${memberNotAbsentSql("$1::date")}) AND ${memberIsRealSql()}
+     ORDER BY created_at ASC;`,
+    [date, day],
+  );
+  return rows.map((r) => ({
+    membershipId: r.id as number,
+    name: `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim() || (r.email as string),
+    email: r.email as string,
+  }));
+}
+
 export type FillInTarget =
   | { membershipId: number; bookingId?: undefined }
   | { bookingId: number; membershipId?: undefined };

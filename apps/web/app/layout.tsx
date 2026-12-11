@@ -4,7 +4,7 @@ import { Providers } from "./providers";
 import { clubConfig } from "@/lib/club";
 import { enabledModules } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
-import { publicClub } from "@/lib/club-public";
+import { forBrowser, publicClub } from "@/lib/club-public";
 import { applyClubTerms } from "@/lib/club-terms";
 import { clubMeta } from "@/lib/club-meta";
 import { applyClubBrand } from "@/lib/club-brand";
@@ -36,7 +36,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body>
-        <Providers club={club}>{children}</Providers>
+        <Providers club={forBrowser(club)}>{children}</Providers>
         <Script src="https://js.stripe.com/v3/" strategy="lazyOnload" />
       </body>
     </html>

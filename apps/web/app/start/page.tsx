@@ -459,7 +459,7 @@ function LookStep({ t, o, lang, d, messages }: { t: T; o: O; lang: Lang; d: Draf
 function ReviewStep({ t, o, lang, d, email, messages }: { t: T; o: O; lang: Lang; d: Draft; email: string; messages: ReactNode }) {
   const c = d.club;
   const names = new Intl.DisplayNames([lang], { type: "region" });
-  const termsUrl = process.env.NEXT_PUBLIC_CLUB_TERMS_URL?.trim();
+  const termsUrl = process.env.NEXT_PUBLIC_CLUB_TERMS_URL?.trim() || "/start/terms";
   // What the answers already show is missing (submit checks again, with the addresses taken).
   const known = draftProblems({ ...d, owner: { ...d.owner, email } }).map((x) => x.key as OnboardingKey);
   if (!known.some((k) => k.startsWith("err_slug")) && RESERVED_SLUGS.has(c.slug)) known.push("err_slug_reserved");

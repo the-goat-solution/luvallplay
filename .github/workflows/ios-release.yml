@@ -138,6 +138,8 @@ jobs:
           NATIVE_TEST_CRASH: ${{ inputs.test_crash && '1' || '' }}
           PRODUCTION_API_BASE: ${{ vars.NATIVE_API_BASE }}
           SENTRY_DSN_APP: ${{ vars.SENTRY_DSN_APP || 'https://58b0d7bc16bff49a23bed6ca3fb66f8f@o4512523692736512.ingest.us.sentry.io/4512528327704576' }}
+          # The bot check on "send my code": the web API refuses without a token (public site key, not secret).
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY || '0x4AAAAAAGqICSs67aNpX582' }}
           # Updates over the air (docs/OTA-UPDATES.md): the public Blob store the app looks in. Unset: the app never looks.
           NATIVE_OTA_BASE: ${{ vars.OTA_BASE_URL }}
         run: |

@@ -116,7 +116,7 @@ exist yet have no club inbox):
 
 | Event | Who is told | How |
 |---|---|---|
-| An application is submitted | every platform admin (`platform_admins`, open accounts) | email: the club's name, sport, country and address, never the applicant's details (`tellStaffAboutApplication`, `lib/onboarding/notify.ts`, sent after the response) |
+| An application is submitted | every platform admin (`platform_admins`, open accounts) and the shared inbox hello@luvallplay.com (`START_ALERT_EMAIL` overrides it; `off` turns it off) | email: the club's name, sport, country and address, never the applicant's details (`tellStaffAboutApplication`, `lib/onboarding/notify.ts`, sent after the response) |
 | A platform admin approves it (the club is created) | the applicant, who is its owner | email: the club's sign-in link (`sendOwnerLink`) |
 | A platform admin declines it | the applicant | email: the platform admin's reason (`sendApplicantEmail`) |
 

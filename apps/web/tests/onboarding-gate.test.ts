@@ -22,7 +22,7 @@ import {
   type TickedGate,
 } from "../lib/onboarding/gate.ts";
 import { RESERVED_SLUGS, type Onboarding } from "../lib/onboarding/store.ts";
-import { applicationAlertText } from "../lib/onboarding/notify.ts";
+import { applicationAlertText, staffRecipients } from "../lib/onboarding/notify.ts";
 import { CLUB_SLUG } from "../lib/constants.ts";
 
 const tick = (gate: string, evidenceUrl = `https://docs.example/${gate}`): TickedGate => ({ gate, evidenceUrl, tickedBy: 1, tickedAt: "2026-12-10T00:00:00.000Z" });
@@ -172,4 +172,12 @@ test("the owner's waiver opens both gates with nothing ticked, and only when it 
   // It does not override the other conditions: the flag off, or before step 11.
   assert.equal(selfServeGate({ ...waived, SELF_SERVE_CLUBS: "" }, []).allowed, false);
   assert.equal(selfServeGate({ ...waived, TENANT_SCOPE: "" }, []).allowed, false);
+});
+
+test("staffRecipients: admins plus the hello inbox, once each; the env can change or silence it", () => {
+  assert.deepEqual(staffRecipients(["a@x.test"], {}), ["a@x.test", "hello@luvallplay.com"]);
+  assert.deepEqual(staffRecipients(["Hello@Luvallplay.com", "a@x.test"], {}), ["Hello@Luvallplay.com", "a@x.test"]);
+  assert.deepEqual(staffRecipients(["a@x.test"], { START_ALERT_EMAIL: "ops@x.test" }), ["a@x.test", "ops@x.test"]);
+  assert.deepEqual(staffRecipients(["a@x.test"], { START_ALERT_EMAIL: "off" }), ["a@x.test"]);
+  assert.deepEqual(staffRecipients([], {}), ["hello@luvallplay.com"]);
 });

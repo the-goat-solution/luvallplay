@@ -14,7 +14,7 @@ import { jsonLd } from "@/lib/meta";
 import { playStoreUrl, appStoreUrl } from "@/lib/store";
 import { ZH_LEGAL_APPROVED } from "@/lib/zh-flags";
 import { t } from "@/lib/messages";
-import { availabilityOf, ctaTarget, FORM_ASIDE, href, originFor, safetyContact, type LegalSlug } from "@/lib/site";
+import { availabilityOf, ctaTarget, FORM_ASIDE, href, originFor, safetyContact, startUrl, type LegalSlug } from "@/lib/site";
 import { htmlLang, LOCALES, pick, type AvailabilityItem, type Content, type Lang, type Page } from "@/lib/types";
 
 type P = { lang: Lang; content: Content };
@@ -206,6 +206,11 @@ export function FormPage({ lang, content, pageKey, kind }: P & { pageKey: string
       <div className="form-grid">
         <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
           <Head page={page} lang={lang} />
+          {kind === "waitlist" && startUrl() ? (
+            <div className="cta-row">
+              <a className="btn btn-primary btn-lg" href={ctaTarget("startClub", lang, content.settings).href}>{m.nav.startClub}</a>
+            </div>
+          ) : null}
           {kind === "app" ? <StoreButtons lang={lang} settings={content.settings} /> : null}
           {booking ? <p>{m.form.schedulingNote} <a className="btn btn-secondary btn-sm" href={booking} rel="noopener">{m.form.scheduling}</a></p> : null}
           {kind === "app" && appStoreUrl(content.settings) && playStoreUrl(content.settings) ? null : <SiteForm kind={kind} lang={lang} content={content} />}

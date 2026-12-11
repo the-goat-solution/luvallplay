@@ -45,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: st(lang, "meta_title"), description: st(lang, "intro_lead"), robots: { index: false }, appleWebApp: { capable: true, title: st(lang, "brand") } };
 }
 
-export const viewport: Viewport = { themeColor: "#0a2a20", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#0e6b4f", viewportFit: "cover" };
 
 type Search = { step?: string; e?: string; m?: string; p?: string };
 

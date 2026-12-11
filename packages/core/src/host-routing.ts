@@ -67,7 +67,7 @@ const PLATFORM_SUBDOMAINS: Record<string, PlatformHostKind> = { app: "app", admi
 
 /** Names a club can't take as a subdomain: the platform's own, and ones that would mislead. */
 export const RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
-  "www", "app", "admin", "api", "mail", "email", "status", "help", "support", "docs", "blog", "cdn", "static", "assets", "auth", "login", "id",
+  "www", "app", "admin", "api", "start", "mail", "email", "status", "help", "support", "docs", "blog", "cdn", "static", "assets", "auth", "login", "id",
 ]);
 
 /**

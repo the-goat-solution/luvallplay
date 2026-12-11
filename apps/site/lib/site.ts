@@ -117,6 +117,23 @@ export function appUrl(env: Env = process.env): string {
   return DEFAULT_APP_URL;
 }
 
+/**
+ * The platform's public "Start your club" application (apps/web /start on the
+ * platform host), from NEXT_PUBLIC_START_URL (read when the page is built):
+ * an https address, else null. While it is unset every "Start your club"
+ * button keeps leading where the launch mode says (the waitlist, or the
+ * Studio's wizard address).
+ */
+export function startUrl(env: Env = { NEXT_PUBLIC_START_URL: process.env.NEXT_PUBLIC_START_URL }): string | null {
+  try {
+    const u = new URL((env.NEXT_PUBLIC_START_URL ?? "").trim());
+    if (u.protocol === "https:" || u.hostname === "localhost") return u.toString();
+  } catch {
+    // not an address
+  }
+  return null;
+}
+
 export function href(lang: Lang, path: string): string {
   if (/^(https?:|mailto:|#)/.test(path)) return path;
   return `/${lang}${path === "/" ? "" : path.replace(/^\/#/, "#")}`;
@@ -128,15 +145,20 @@ export type CtaTarget = { href: string; external: boolean; soon: boolean };
 /**
  * Where a call to action leads. In `coming-soon` mode everything goes to the
  * waitlist forms; flipping launchMode to `live` in the Studio sends people to
- * the setup wizard and the stores, with no redeploy.
+ * the setup wizard and the stores, with no redeploy. "Start your club" goes to
+ * the platform's application when NEXT_PUBLIC_START_URL is set (startUrl).
  */
-export function ctaTarget(kind: CtaKind, lang: Lang, s: SiteSettings): CtaTarget {
+export function ctaTarget(kind: CtaKind, lang: Lang, s: SiteSettings, env?: Env): CtaTarget {
   const live = s.launchMode === "live";
   const internal = (path: string, soon = false): CtaTarget => ({ href: href(lang, path), external: false, soon });
   const external = (url: string): CtaTarget => ({ href: url, external: true, soon: false });
   switch (kind) {
-    case "startClub":
+    case "startClub": {
+      // The public application, once its address is set (startUrl), whatever the launch mode.
+      const start = startUrl(env);
+      if (start) return external(start);
       return live && s.wizardUrl ? external(s.wizardUrl) : internal("/waitlist");
+    }
     case "getApp":
       return internal("/get-the-app", !(appStoreUrl(s) || playStoreUrl(s)));
     case "appStore":

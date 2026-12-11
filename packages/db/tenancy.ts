@@ -112,7 +112,7 @@ export const PLATFORM_TABLES = [
   "admin_handoffs", // single-use sign-in handoff for an account
   "auth_codes", // sign-in codes
   "bug_reports", // a person's own bug or error report from inside the app (platform staff handle it; 0060)
-  "club_onboardings", // a new club being set up from the platform console (club_id once created, not tenant_id)
+  "club_onboardings", // a new club being set up from the platform console, or applying from the public page (club_id once created, not tenant_id; 0036, 0070)
   "link_previews", // link previews' cache: public pages' titles by normalised link; names no person, post or club (0064)
   "content_reports", // a report about a profile, post or comment (club_id, not tenant_id; the reporter's words sealed)
   "market_commitments", // a buyer's "I want to buy" on a listing
@@ -129,6 +129,7 @@ export const PLATFORM_TABLES = [
   "plans", // what Luvallplay offers, per country and sport
   "notify_channels", // how a person is notified: email and in-app messages (account-wide)
   "platform_admins",
+  "platform_readiness_gates", // the §11.3 readiness gates a platform admin ticked, with the evidence link (0070)
   "player_events", // account events (sign-in, install)
   "player_identities", // which Apple ID belongs to which account (the refresh token sealed)
   "player_sessions",

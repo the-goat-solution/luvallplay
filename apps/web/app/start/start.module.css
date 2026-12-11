@@ -1,0 +1,282 @@
+/* The public "Start your club" pages: the sign-in pages' frame and fields
+   (components/profile/profile.module.css) in Luvallplay's own colours, never
+   the host club's: the tokens those styles read are set here. */
+.page {
+  --navy: #0f3d2e;
+  --navy-dark: #0a2a20;
+  --navy-mid: #155a43;
+  --bronze: #0e6b4f;
+  --bronze-dark: #0a523c;
+  --bronze-light: #8fd9b6;
+  --primary: #0e6b4f;
+  --focus: #0e6b4f;
+}
+
+.card {
+  max-width: 560px;
+}
+
+.brand {
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: 15px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  margin-bottom: 22px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.langs {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.langBtn {
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: rgba(252, 251, 242, 0.6);
+  cursor: pointer;
+}
+
+.langBtn[aria-pressed="true"] {
+  color: var(--bronze-light);
+}
+
+.steps {
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px;
+}
+
+.steps li {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepLink {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-light);
+  text-decoration: none;
+}
+
+.stepLink::before {
+  content: "";
+  height: 4px;
+  border-radius: 2px;
+  background: #ddd8c6;
+}
+
+.stepDone::before,
+.stepNow::before {
+  background: var(--bronze);
+}
+
+.stepNow {
+  color: var(--navy);
+}
+
+.stepOf {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-light);
+  margin: 0 0 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.h1 {
+  font-family: var(--font-display);
+  color: var(--navy);
+  font-size: 24px;
+  line-height: 1.2;
+  margin: 0 0 8px;
+}
+
+.lead {
+  color: var(--text-mid);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0 0 18px;
+}
+
+.section {
+  font-size: 16px;
+  color: var(--navy);
+  margin: 22px 0 10px;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: 15px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 1px 0 0;
+  accent-color: var(--bronze);
+}
+
+.choices {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.choice {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  border: 1.5px solid #d6d0bd;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.choice:has(input:checked) {
+  border-color: var(--bronze);
+  box-shadow: 0 0 0 1px var(--bronze);
+}
+
+.choice input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 1px 0 0;
+  accent-color: var(--bronze);
+}
+
+.choiceText {
+  display: grid;
+  gap: 2px;
+}
+
+.choiceText span {
+  color: var(--text-light);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.buttons {
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.buttons > * {
+  flex: 1 1 160px;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr;
+  gap: 8px 14px;
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.summary dt {
+  color: var(--text-light);
+  font-size: 13.5px;
+  padding-top: 1px;
+}
+
+.summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-dark);
+}
+
+.editRow {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.editRow a,
+.textLink {
+  color: var(--bronze-dark);
+  font-weight: 600;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-underline-offset: 3px;
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13.5px;
+  color: var(--text-light);
+  border-top: 1px solid #e6e1d1;
+  margin-top: 22px;
+  padding-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.problems {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.reason {
+  white-space: pre-line;
+  background: #fff;
+  border: 1px solid #e6e1d1;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0 0 16px;
+}
+
+/* The look picker (shared with the console's wizard) at phone width. */
+.look :global(input[type="color"]) {
+  min-height: 44px;
+}
+
+/* A hint under a heading, before the next label. */
+.note {
+  margin: 0 0 14px;
+}
+
+.fieldError {
+  color: #a12a2a;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}

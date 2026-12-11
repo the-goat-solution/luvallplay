@@ -192,6 +192,8 @@ export async function forgetAccountData(db: TxDb, player: { id: number; email: s
         ? ["player_events", "player_sport_profiles", "rating_global_profiles", "rating_history", "ratings", "push_prefs", "notify_channels"]
         : ["player_events", "player_sport_profiles", "rating_global_profiles", "rating_history", "ratings"];
       for (const table of tables) add(table, await changed(tx, `DELETE FROM ${table} WHERE player_id = $1`, [player.id]));
+      // Club applications made from /start: a draft, a waiting or a declined one holds their name and email in its answers, so it goes with the account (nobody is left to answer it). One that became a club stays: that club exists and has its own record.
+      add("club_onboardings", await changed(tx, `DELETE FROM club_onboardings WHERE applicant_player_id = $1 AND status <> 'created'`, [player.id]));
     });
   } catch (e) {
     failures.push(e);

@@ -12,7 +12,7 @@ import { TERMS } from "./text";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Luvallplay club terms", robots: { index: false } };
-export const viewport: Viewport = { themeColor: "#0a2a20" };
+export const viewport: Viewport = { themeColor: "#0e6b4f" };
 
 export default async function TermsPage() {
   const lang = await startLang();

@@ -10,6 +10,9 @@
 //   declined   the applicant, by email, with the platform admin's reason
 //              (service.ts sendApplicantEmail).
 //
+// The Luvallplay inbox (hello@luvallplay.com, or START_ALERT_EMAIL; "off"
+// turns it off) is told as well, whether or not it is a platform admin.
+//
 // Staff emails are English, like the rest of the platform console's alerts.
 import { getOnboarding, type Db, type Onboarding } from "./store.ts";
 
@@ -33,13 +36,32 @@ export type StaffDeps = {
   host: (slug: string) => string;
 };
 
+/** The shared inbox told of every application (staffRecipients). */
+export const STAFF_INBOX = "hello@luvallplay.com";
+
+/** Admins plus the shared inbox, one of each address (pure; tested). */
+export function staffRecipients(admins: string[], env: Record<string, string | undefined> = process.env): string[] {
+  const raw = env.START_ALERT_EMAIL?.trim();
+  const inbox = raw === undefined || raw === "" ? STAFF_INBOX : raw.toLowerCase() === "off" ? "" : raw;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const e of [...admins, inbox]) {
+    const k = e.trim().toLowerCase();
+    if (k && !seen.has(k)) {
+      seen.add(k);
+      out.push(e.trim());
+    }
+  }
+  return out;
+}
+
 async function defaultDeps(): Promise<StaffDeps> {
   const [{ platformStaffEmails }, { sendPlayerNoticeEmail }, { clubHost }] = await Promise.all([import("../bug-reports"), import("../player-email"), import("./launch.ts")]);
-  return { staffEmails: platformStaffEmails, send: sendPlayerNoticeEmail, host: (slug) => clubHost(slug) };
+  return { staffEmails: async (db) => staffRecipients(await platformStaffEmails(db)), send: sendPlayerNoticeEmail, host: (slug) => clubHost(slug) };
 }
 
 /**
- * Emails every platform admin about a submitted application. One failing
+ * Emails every platform admin, and the shared inbox, about a submitted application. One failing
  * address never stops the rest; nothing is sent for a row that isn't waiting.
  * Returns how many were emailed.
  */

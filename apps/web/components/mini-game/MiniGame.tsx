@@ -3,6 +3,8 @@
 import { CLUB_TIME_ZONE } from "@/lib/constants";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useClub } from "@/context/ClubContext";
+import { ClubLogo } from "@/components/ClubLogo";
 import { ModalShell } from "@/components/modals/ModalShell";
 import type { Lang } from "@/lib/i18n";
 import {
@@ -220,6 +222,7 @@ function LockIcon({ size = 14 }: { size?: number }) {
 
 export function MiniGame() {
   const { lang, setLang } = useLanguage();
+  const { brand } = useClub();
   const c = COPY[lang];
   const [state, setState] = useState<MiniGameState | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -425,7 +428,7 @@ export function MiniGame() {
           </div>
         </div>
         <div className="mg-hero-content">
-          <img src="/uploads/three-wolves-logo-transparent.svg" alt="Three Wolves" className="mg-hero-logo" />
+          <ClubLogo className="mg-hero-logo" wordmark={false} />
           <div className="hero-eyebrow">{c.eyebrow}</div>
           <h1 className="mg-hero-title">{c.title}</h1>
           <p className="mg-hero-sub">{c.sub}</p>
@@ -631,7 +634,7 @@ export function MiniGame() {
 
       <footer className="mg-footer">
         <div className="container">
-          <span>Three Wolves Badminton Club</span>
+          <span>{brand.name}</span>
         </div>
       </footer>
 

@@ -1,6 +1,8 @@
 "use client";
 
 import { Trans } from "@/components/Trans";
+import { useClub } from "@/context/ClubContext";
+import { isThreeWolves } from "@/context/club-site";
 
 const REVIEWS = [
   {
@@ -33,6 +35,9 @@ export function Reviews({
 }) {
   const googleReviewUrl =
     cmsUrl || process.env.NEXT_PUBLIC_GOOGLE_REVIEW_URL || "#";
+  // These are Three Wolves' members' reviews: another club's site has none to show.
+  const { brand } = useClub();
+  if (!isThreeWolves(brand)) return null;
 
   return (
     <section className="section" id="reviews" data-screen-label="Reviews">

@@ -46,7 +46,7 @@ export async function POST(request: Request) {
         phone: body.phone ?? "",
       },
       receiptEmail: body.email,
-      description: "Donation — Three Wolves Badminton Club",
+      description: `Donation — ${club.name}`,
       idempotencyKey: `donation-${body.email}-${amountCents}-${Date.now()}`,
     });
 

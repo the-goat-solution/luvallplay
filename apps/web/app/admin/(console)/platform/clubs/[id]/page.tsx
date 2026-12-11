@@ -54,7 +54,8 @@ export default async function NewClubPage({ params, searchParams }: { params: Pr
   const { id: rawId } = await params;
   const { step: rawStep } = await searchParams;
   const o = await getOnboarding(platformDb, Number(rawId));
-  if (!o || o.status === "abandoned") notFound();
+  // An applicant's draft is theirs until they submit it (onboarding plan O-4).
+  if (!o || o.status === "abandoned" || (o.source === "self_serve" && o.status === "draft")) notFound();
   const { lang } = await adminText();
   const t: T = (key, vars) => ot(lang, key, vars);
   const step = Math.min(Math.max(Number(rawStep) || 1, 1), 4);
@@ -218,6 +219,10 @@ function LookStep({ o, t, lang, readOnly }: { o: Onboarding; t: T; lang: Lang; r
             <input type="checkbox" name="memberships" defaultChecked={setup.memberships} /> {t("f_memberships")}
           </label>
           <span className={kit.sub}>{t("f_memberships_hint")}</span>
+          <div className={s.grid}>
+            <TextField label={t("f_bank_name")} hint={t("f_bank_hint")} name="bankAccountName" defaultValue={setup.bankAccountName} maxLength={80} autoComplete="off" />
+            <TextField label={t("f_bank_number")} name="bankAccountNumber" defaultValue={setup.bankAccountNumber} maxLength={40} autoComplete="off" />
+          </div>
         </Section>
 
         <Section title={t("play_title")} id="play">
@@ -292,6 +297,8 @@ async function LaunchStep({ o, t }: { o: Onboarding; t: T }) {
   // A Create that stopped part way is pressed again to finish; a complete club has no button.
   const state = created && o.clubId ? await createdClubState(d.club.slug, o.clubId).catch(() => null) : null;
   const showCreate = !created || !state?.complete;
+  // A waiting or declined application is approved or declined from the list, never created here.
+  const application = o.source === "self_serve" && !created;
   const item = (children: ReactNode) => <li>{children}</li>;
   return (
     <>
@@ -308,7 +315,8 @@ async function LaunchStep({ o, t }: { o: Onboarding; t: T }) {
             {t("fix_first")} {problems.map((p) => t(p.key as OnboardingKey)).join(" ")}
           </Notice>
         )}
-        {showCreate && (
+        {application && <Notice>{o.status === "declined" ? `${t("status_declined")}: ${o.reviewNote ?? ""}` : t("err_is_application")}</Notice>}
+        {showCreate && !application && (
         <form action={createClubAction} className={s.actions}>
           <input type="hidden" name="id" value={o.id} />
           <SubmitButton className={kit.btn} loadingText={t("saving")} disabled={!gate.allowed || problems.length > 0} confirmMessage={created ? undefined : t("create_confirm", { club: d.club.name })}>

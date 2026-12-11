@@ -14,7 +14,7 @@ import { jersey, type JerseyKey } from "./jersey.ts";
 import { profile, type ProfileKey } from "./profile.ts";
 import { site, type SiteKey } from "./site.ts";
 
-export { ACCOUNT_LANGS, LANGS, NEUTRAL_TERMS, ZH_COMPLETE, currentTerms, format, serverLang, setTerms, type AccountLang, type Lang, type Messages, type Terms, type Vars } from "./format.ts";
+export { ACCOUNT_LANGS, LANGS, NEUTRAL_TERMS, ZH_COMPLETE, currentTerms, format, serverLang, setClubWords, setTerms, type AccountLang, type ClubWords, type Lang, type Messages, type Terms, type Vars } from "./format.ts";
 export type { ArenaKey, JerseyKey, ProfileKey, SiteKey };
 
 export const messages = { site, profile, arena, jersey };

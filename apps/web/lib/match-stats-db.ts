@@ -1,6 +1,7 @@
 import { sql } from "./database";
 import { z } from "zod";
 import { ArenaError, T, loadWorld, type World } from "./arena-db";
+import { playerWord } from "./club-terms";
 
 // Match Analyzer stats saved against an Arena challenge. One of the game's
 // players (four in doubles, two in singles) films it with Wolf Vision (/profile/wolf-vision), tags the
@@ -72,7 +73,7 @@ const RECORDABLE = new Set(["live", "awaiting", "disputed", "completed"]);
 function setupFrom(world: World, challengeId: number): MatchSetup {
   const c = world.challenges.find((x) => x.id === challengeId);
   if (!c || !c.acceptingPlayers) throw new ArenaError("not_found");
-  const player = (id: number): MatchPlayer => ({ id, name: world.players.get(id)?.name ?? "Wolf", avatarUrl: world.players.get(id)?.avatarUrl ?? null });
+  const player = (id: number): MatchPlayer => ({ id, name: world.players.get(id)?.name ?? playerWord(), avatarUrl: world.players.get(id)?.avatarUrl ?? null });
   const score = c.scorePosting != null || c.scoreAccepting != null ? { posting: c.scorePosting, accepting: c.scoreAccepting } : null;
   if (c.format === "singles") {
     // One player a side (the challenge row keeps p2 = p1; postingPlayers/acceptingPlayers already hold one id each).
@@ -82,7 +83,7 @@ function setupFrom(world: World, challengeId: number): MatchSetup {
   // Doubles: two teams of two.
   if (!c.acceptingPair || c.postingPair === null) throw new ArenaError("not_found");
   const pairName = (pairId: number, ids: readonly number[]) =>
-    world.pairs.get(pairId)?.name || ids.map((id) => world.players.get(id)?.firstName ?? "Wolf").join(" & ");
+    world.pairs.get(pairId)?.name || ids.map((id) => world.players.get(id)?.firstName ?? playerWord()).join(" & ");
   return {
     challengeId: c.id,
     status: c.status,
@@ -119,7 +120,7 @@ export async function saveMatchStats(recorder: { id: number }, input: SaveStatsI
 
   const saved: SavedMatchStats = {
     ...input,
-    recordedBy: { id: recorder.id, name: world.players.get(recorder.id)?.name ?? "Wolf" },
+    recordedBy: { id: recorder.id, name: world.players.get(recorder.id)?.name ?? playerWord() },
     recordedAt: new Date().toISOString(),
   };
   // A tracking row (heartbeats) becomes final; a final row is never replaced.

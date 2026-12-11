@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useApp } from "@/context/AppContext";
+import { useClub } from "@/context/ClubContext";
+import { isThreeWolves } from "@/context/club-site";
 import { Trans } from "@/components/Trans";
 import { FormError } from "@/components/FormError";
 import { ContactDetailsForm } from "@/components/forms/ContactDetailsForm";
@@ -21,6 +23,8 @@ import {
 
 export function BookingModal() {
   const { lang, tr } = useLanguage();
+  // The built-in venue is Three Wolves': another club's place stands in.
+  const club = useClub();
   const { openModal, setOpenModal, selectedSession, sessionDates } = useApp();
   const open = openModal === "booking";
   const [step, setStep] = useState(1);
@@ -293,7 +297,7 @@ export function BookingModal() {
               tr("ngc_time")
             )}
             <br />
-            📍 {sessionInfo?.eventLocation || "Graham Condon Recreation and Sport Centre"}
+            📍 {sessionInfo?.eventLocation || (isThreeWolves(club.brand) ? "Graham Condon Recreation and Sport Centre" : club.brand.place)}
           </div>
           {!signedIn && (
             <div className="success-detail" style={{ marginTop: 14, textAlign: "left" }}>

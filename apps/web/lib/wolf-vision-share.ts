@@ -1,5 +1,6 @@
-import { CLUB_TIME_ZONE } from "@/lib/constants";
 import { z } from "zod";
+import { clubBrand } from "@/lib/club";
+import type { ClubBrand } from "@/lib/club-brand";
 import { getResend } from "@/lib/email";
 import { getSiteUrl, withDisplayName } from "@/lib/email-layout";
 import { renderStatsEmail } from "@/lib/wolf-vision-email";
@@ -36,9 +37,10 @@ export const shareSchema = z.object({
     .refine((a) => a.length !== 3, "two or four players"),
 });
 
-function playedAt(): string {
-  return new Intl.DateTimeFormat("en-NZ", {
-    timeZone: CLUB_TIME_ZONE,
+/** Now, in the club's locale and time zone. */
+function playedAt(brand: ClubBrand): string {
+  return new Intl.DateTimeFormat(brand.locale, {
+    timeZone: brand.timeZone,
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -78,8 +80,9 @@ export async function shareStats(
   if (within.some((ok) => !ok)) return { status: 429, json: { error: "too_many" } };
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return { status: 503, json: { error: "email_off" } };
 
-  const recordedBy = `${sender.firstName} ${sender.lastName}`.trim() || "A Three Wolves player";
-  const when = playedAt();
+  const brand = await clubBrand();
+  const recordedBy = `${sender.firstName} ${sender.lastName}`.trim() || `A ${brand.shortName} player`;
+  const when = playedAt(brand);
   const sent: string[] = [];
   const failed: string[] = [];
   for (const r of unique) {

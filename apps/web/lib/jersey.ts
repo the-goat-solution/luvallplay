@@ -46,8 +46,9 @@ export const PRINT_CENTS = 500;
 // back to the pool for the next person.
 export const EARLY_BIRD_HOLD_HOURS = 48;
 
-export const BANK_ACCOUNT_NAME = "THREE WOLVES BADMINTON CLUB INC";
-export const BANK_ACCOUNT_NUMBER = "01-0798-0949150-00";
+// Three Wolves' account (the built-in bank details). Emails take the club's
+// own from its settings (lib/club-brand.ts clubBankAccount()), never these.
+export { CLUB_BANK_ACCOUNT_NAME as BANK_ACCOUNT_NAME, CLUB_BANK_ACCOUNT_NUMBER as BANK_ACCOUNT_NUMBER } from "./constants";
 
 export const SPONSOR_NAME = "House of Barber";
 export const SPONSOR_URL = "https://houseofbarber.co.nz";

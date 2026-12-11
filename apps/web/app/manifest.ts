@@ -1,12 +1,16 @@
 import type { MetadataRoute } from "next";
+import { clubConfig } from "@/lib/club";
+import { clubMeta } from "@/lib/club-meta";
 
 // Makes the profile installable ("Add to Home Screen"). Opens at the
 // Me page; scope "/" keeps the club site and gallery inside the app too.
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const c = await clubConfig();
+  const m = clubMeta(c);
   return {
-    name: "Three Wolves Badminton Club",
-    short_name: "3 Wolves",
-    description: "Your Three Wolves membership, play days, leaderboard and club shop.",
+    name: c.name,
+    short_name: c.slug === "three-wolves" ? "3 Wolves" : c.shortName || c.name,
+    description: m.manifestDescription,
     id: "/profile",
     start_url: "/profile?source=homescreen",
     scope: "/",

@@ -79,13 +79,28 @@ export function currentTerms(): Required<Terms> {
 }
 
 /**
- * Fill {name} placeholders: the caller's values, then the club's terms (in
- * `lang`'s own wording when the club has one). Placeholders without a value
- * are left as they are.
+ * The club's own name and town in the website's text: {clubName} (its short
+ * name, "Three Wolves") and {city} ("Christchurch"). Empty until the website
+ * sets them (setClubWords, from the club's settings); an empty one leaves its
+ * placeholder as it is.
+ */
+export type ClubWords = { clubName: string; city: string; currency?: string };
+let clubWords: ClubWords = { clubName: "", city: "", currency: "" };
+
+/** Use this club's name and town in every translated string from now on. */
+export function setClubWords(next: ClubWords): void {
+  clubWords = { clubName: next.clubName, city: next.city, currency: next.currency ?? "" };
+}
+
+/**
+ * Fill {name} placeholders: the caller's values, then the club's name and
+ * town, then the club's terms (in `lang`'s own wording when the club has
+ * one). Placeholders without a value are left as they are.
  */
 export function format(template: string, vars?: Vars, lang?: string): string {
   let s = template;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
+  for (const [k, v] of Object.entries(clubWords)) if (v && typeof v === "string" && s.includes(`{${k}}`)) s = s.split(`{${k}}`).join(v);
   const own = lang ? terms.localized?.[lang] : undefined;
   if (s.includes("{pointsName}")) s = s.split("{pointsName}").join(own?.pointsName ?? terms.pointsName);
   if (s.includes("{visionName}")) s = s.split("{visionName}").join(own?.visionName ?? terms.visionName);

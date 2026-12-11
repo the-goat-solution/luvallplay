@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { sql } from "./database";
 import { isAllowedWebhookUrl, postToPublicHost } from "./webhook-target";
+import { BUILT_IN_CLUB, DeploymentSettingsError, tenantSlugSetting } from "./tenant-settings";
 
 // Personal access tokens and outgoing webhooks, so habit trackers (q.buzz
 // once it has an API) and AI assistants (MCP) can read a player's activity
@@ -126,6 +127,37 @@ export function signPayload(secret: string, body: string, t = Math.floor(Date.no
   return `t=${t},v1=${crypto.createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")}`;
 }
 
+// The delivery headers. Three Wolves' consumers verify X-ThreeWolves-* (a
+// published contract: renaming it is a versioned API change), so the
+// built-in club keeps those names exactly. Every other club gets the same
+// headers under the platform's neutral name, X-Luvallplay-* (User-Agent
+// Luvallplay-Webhooks/1), and never Three Wolves' name.
+const HEADER_NAMES = {
+  builtIn: { agent: "ThreeWolves-Webhooks/1", event: "X-ThreeWolves-Event", delivery: "X-ThreeWolves-Delivery", signature: "X-ThreeWolves-Signature" },
+  other: { agent: "Luvallplay-Webhooks/1", event: "X-Luvallplay-Event", delivery: "X-Luvallplay-Delivery", signature: "X-Luvallplay-Signature" },
+} as const;
+
+/** The headers one delivery is sent with, for the club `slug` (this deployment's club by default). */
+export function webhookHeaders(event: string, deliveryId: number | string, signature: string, slug = deploymentSlug()): Record<string, string> {
+  const h = slug === BUILT_IN_CLUB ? HEADER_NAMES.builtIn : HEADER_NAMES.other;
+  return {
+    "Content-Type": "application/json",
+    "User-Agent": h.agent,
+    [h.event]: event,
+    [h.delivery]: String(deliveryId),
+    [h.signature]: signature,
+  };
+}
+
+function deploymentSlug(): string {
+  try {
+    return tenantSlugSetting();
+  } catch (err) {
+    if (err instanceof DeploymentSettingsError) return "";
+    throw err;
+  }
+}
+
 async function deliver(deliveryId: number): Promise<boolean> {
   const { rows } = await sql`
     SELECT d.id, d.event, d.payload, d.attempts, e.url, e.secret, e.id AS endpoint_id
@@ -139,13 +171,7 @@ async function deliver(deliveryId: number): Promise<boolean> {
   // kept about a failure is a fixed word, never the network's own message.
   const outcome = await postToPublicHost(
     d.url as string,
-    {
-      "Content-Type": "application/json",
-      "User-Agent": "ThreeWolves-Webhooks/1",
-      "X-ThreeWolves-Event": d.event as string,
-      "X-ThreeWolves-Delivery": String(d.id),
-      "X-ThreeWolves-Signature": signPayload(d.secret as string, body),
-    },
+    webhookHeaders(d.event as string, d.id as number, signPayload(d.secret as string, body)),
     body,
   );
   const ok = outcome.ok;

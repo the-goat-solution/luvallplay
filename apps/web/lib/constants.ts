@@ -20,6 +20,11 @@ export const CLUB_COUNTRY = "NZ";
 // Where the club is, as its emails' footers say it, and the inbox people can write to.
 export const CLUB_PLACE = "Christchurch, NZ";
 export const CLUB_CONTACT_EMAIL = "threewolvesbadminton@gmail.com";
+// The account members pay by bank transfer (the jersey email): the built-in
+// value of the club's bank details (tenants.bank_details account_name,
+// account_number). Another club's comes from its own settings, or none.
+export const CLUB_BANK_ACCOUNT_NAME = "THREE WOLVES BADMINTON CLUB INC";
+export const CLUB_BANK_ACCOUNT_NUMBER = "01-0798-0949150-00";
 // The club's logo files under /uploads, as emails link to them (the admin
 // shell and letterheads take the logo from the club's theme in step A3).
 export const CLUB_EMAIL_LOGO_PATH = "/uploads/Three%20wolves%20logo.png";
@@ -132,10 +137,11 @@ export const DONATION_MAX_CENTS = 500000;
 
 export type DonationFrequency = "once" | "monthly";
 
+// Three Wolves' own photos: its site only shows them (context/club-site.ts).
 export const GALLERY_IMAGES = [
   {
     src: "/uploads/705237516_122111863220852785_3866235625892853843_n.jpg",
-    alt: "Three Wolves — group photo",
+    alt: `${CLUB_SHORT_NAME} — group photo`,
   },
   {
     src: "/uploads/678602054_122107704008852785_8338718090885557850_n.jpg",
@@ -143,7 +149,7 @@ export const GALLERY_IMAGES = [
   },
   {
     src: "/uploads/656703917_122095036622852785_1698823098359580880_n.jpg",
-    alt: "Three Wolves members on court",
+    alt: `${CLUB_SHORT_NAME} members on court`,
   },
 ] as const;
 

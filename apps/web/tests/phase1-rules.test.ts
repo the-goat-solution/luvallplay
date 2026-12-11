@@ -147,7 +147,7 @@ test("redirects: every moved URL is permanent and lands on the new page", () => 
 
 test("redirects: the manifest opens on the Me page and no shortcut points at a moved URL", async () => {
   const { default: manifest } = await import("../app/manifest.ts");
-  const m = manifest();
+  const m = await manifest();
   assert.match(String(m.start_url), /^\/profile(\?|$)/);
   const moved = new Set(REDIRECTS.map((r) => r.source));
   for (const s of m.shortcuts ?? []) assert.ok(!moved.has(s.url.split("?")[0]), `shortcut ${s.url} is not a moved URL`);

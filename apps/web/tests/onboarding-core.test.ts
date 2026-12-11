@@ -120,6 +120,21 @@ describe("the rows a club is made of", () => {
     assert.deepEqual(config.memberships.days, ["tuesday", "thursday"]);
     assert.ok(!JSON.stringify(rows).match(/Wol(f|ves)/), "nothing of Three Wolves");
     assert.equal(rows.modules.length, MODULES.length, "one row per module, on or off");
+    // No bank account given: none at all, never the built-in club's.
+    assert.deepEqual(rows.tenant.bank_details, { cash_at_hall: true });
+    assert.deepEqual([config.bankAccountName, config.bankAccountNumber], ["", ""]);
+  });
+
+  test("the bank account given in the wizard is the club's account in its settings", () => {
+    const d = readDraft({ ...kea, setup: { ...kea.setup, bankAccountName: "  KEA SHUTTLERS INC <b> ", bankAccountNumber: "12-3456-7890123-00" } });
+    assert.equal(d.setup.bankAccountName, "KEA SHUTTLERS INC b");
+    const rows = buildClubRows(d, MODS, { today: "2026-12-01", theme: {} });
+    assert.deepEqual(rows.tenant.bank_details, { cash_at_hall: true, account_name: "KEA SHUTTLERS INC b", account_number: "12-3456-7890123-00" });
+    const { config, problems } = parseClubConfig({ id: 7, ...rows.tenant }, rows.modules, DEFAULT_CLUB_CONFIG);
+    assert.deepEqual(problems, []);
+    assert.deepEqual([config.bankAccountName, config.bankAccountNumber], ["KEA SHUTTLERS INC b", "12-3456-7890123-00"]);
+    // A free club takes no payments: no bank details stored.
+    assert.equal(buildClubRows(readDraft({ ...d, setup: { ...d.setup, paymentMode: "free", memberships: false } }), MODS, { today: "2026-12-01", theme: {} }).tenant.bank_details, null);
   });
 
   test("play days: the next eight weeks of the template, one per date, in the club's courts", () => {

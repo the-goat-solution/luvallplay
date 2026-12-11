@@ -52,6 +52,9 @@ export function DonateModal() {
   }, [open]);
 
   const club = useClub();
+  // The currency's own sign ("$" for New Zealand dollars, as the site always wrote it).
+  const symbol = new Intl.NumberFormat("en", { style: "currency", currency: club.currency, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((p) => p.type === "currency")?.value ?? "";
+  const shown = (minor: number) => `${symbol}${fromMinor(minor, club.currency).toLocaleString("en-US")}`;
   const parsedAmount = Number(amount);
   const amountCents = Number.isFinite(parsedAmount) ? roundToMinor(parsedAmount, club.currency) : NaN;
 
@@ -61,7 +64,7 @@ export function DonateModal() {
       amountCents < DONATION_MIN_CENTS ||
       amountCents > DONATION_MAX_CENTS
     ) {
-      setAmountError(tr("donate_amt_error"));
+      setAmountError(tr("donate_amt_error", { min: shown(DONATION_MIN_CENTS), max: shown(DONATION_MAX_CENTS) }));
       return false;
     }
     setAmountError(null);
@@ -114,7 +117,7 @@ export function DonateModal() {
     if (step > 1) setStep(step - 1);
   };
 
-  const amountLabel = `${tr("donate_pay_btn_pre")}${amount}${
+  const amountLabel = `${tr("donate_pay_btn_pre", { symbol })}${amount}${
     frequency === "monthly" ? tr("donate_per_month_suffix") : ""
   }`;
 
@@ -310,7 +313,7 @@ export function DonateModal() {
                 Donation
               </span>
               <span>
-                NZD ${amount}
+                {club.currency} {symbol}{amount}
                 {frequency === "monthly" ? tr("donate_per_month_suffix") : ""}
               </span>
             </div>

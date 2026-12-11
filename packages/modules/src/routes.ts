@@ -27,6 +27,8 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   // The iPhone app's text-message check page (apps/web/lib/recaptcha-frame.ts): sign-in, always on.
   ["/app-check/recaptcha", "account"],
   ["/profile", "account"],
+  // The public "Start your club" application (onboarding plan O-4): Luvallplay's own, never a club's module.
+  ["/start", "platform"],
   ["/profile/arena", "arena"],
   ["/profile/leaderboard", "arena"],
   ["/profile/wolf-vision", "vision"],

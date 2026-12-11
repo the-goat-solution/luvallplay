@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/LinkPending";
+import { useClub } from "@/context/ClubContext";
 import { useProfileT, type ProfileKey } from "@/lib/profile-i18n";
 import type { Period, PeriodRange } from "@/lib/stats-db";
 import type { PointsBoardRow, PointsSource } from "@/lib/arena-db";
@@ -75,6 +76,7 @@ export function LeaderboardView({
   basePath?: string;
 }) {
   const { tr, lang } = useProfileT();
+  const { brand } = useClub();
   const sep = basePath.includes("?") ? "&" : "?";
   const href = (src: PointsSource, p: Period, key?: string | null) =>
     `${basePath}${sep}source=${src}&period=${p}${key ? `&key=${encodeURIComponent(key)}` : ""}`;
@@ -159,7 +161,7 @@ export function LeaderboardView({
     <div className={`${s.page} ${s.embedded}`}>
       <header className={s.hero}>
         <div className={s.heroInner}>
-          <div className={s.eyebrow}>Three Wolves</div>
+          <div className={s.eyebrow}>{brand.shortName || brand.name}</div>
           <h1 className={s.title}>{tr("lb_title")}</h1>
           <p className={s.sub}>{tr("lb_sub")}</p>
           <nav className={s.metricToggle} aria-label={tr("lb_period")}>

@@ -3,7 +3,8 @@
 // Three parts, each safe to run again:
 //
 //   1. the club itself (tenants, status 'setup') and the link from its
-//      club_onboardings row, in ONE statement: both rows or neither. Platform
+//      club_onboardings row (a console draft, or a submitted application
+//      being approved), in ONE statement: both rows or neither. Platform
 //      tables only.
 //   2. the club's own rows (tenant_modules with every setting, the free plan
 //      where the country and sport have one, the play days for the next eight
@@ -40,7 +41,8 @@ export type CreateResult =
 const at = (date: string, hhmm: string, tz: string) => `${date} ${hhmm}:00 ${tz}`;
 
 export async function createClub(deps: CreateDeps, o: Onboarding, theme: Record<string, unknown>): Promise<CreateResult> {
-  if (o.status === "abandoned") return { ok: false, reason: "abandoned" };
+  // A console draft, or an application a platform admin approves ('submitted'); never a declined or abandoned one.
+  if (o.status === "abandoned" || o.status === "declined") return { ok: false, reason: "abandoned" };
   const d = o.draft;
   const rows = buildClubRows(d, deps.modules, { today: deps.today(d.club.timezone), theme });
   const t = rows.tenant;
@@ -53,12 +55,12 @@ export async function createClub(deps: CreateDeps, o: Onboarding, theme: Record<
       `WITH t AS (
          INSERT INTO tenants (slug, name, status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, stripe_status, bank_details, theme, terms)
          SELECT $2, $3, $4, $5, $6, $7, $8, $9::text[], $10::text[], $11, $12, $13, $14::jsonb, $15::jsonb, $16::jsonb
-         WHERE EXISTS (SELECT 1 FROM club_onboardings WHERE id = $1 AND status = 'draft')
+         WHERE EXISTS (SELECT 1 FROM club_onboardings WHERE id = $1 AND status IN ('draft', 'submitted'))
          ON CONFLICT (slug) DO NOTHING
          RETURNING id
        ), o AS (
          UPDATE club_onboardings SET status = 'created', club_id = (SELECT id FROM t), step = 4, updated_at = now()
-         WHERE id = $1 AND status = 'draft' AND EXISTS (SELECT 1 FROM t)
+         WHERE id = $1 AND status IN ('draft', 'submitted') AND EXISTS (SELECT 1 FROM t)
          RETURNING club_id
        )
        SELECT (SELECT id FROM t) AS tenant_id, (SELECT club_id FROM o) AS linked`,

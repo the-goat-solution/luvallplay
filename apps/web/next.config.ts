@@ -4,7 +4,7 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import { ingestOrigin } from "../../packages/core/src/crash-config";
 import { guardProductionKeys } from "./lib/crypto-health";
 import { applyDatabaseSwitch, guardPreviewDatabase } from "./lib/db-switch";
-import { REDIRECTS } from "./lib/redirects";
+import { deploymentRedirects, platformHostRedirects } from "./lib/redirects";
 
 // Pages built at deploy time read the same database as the running site.
 applyDatabaseSwitch();
@@ -74,7 +74,7 @@ const nextConfig: NextConfig = {
   // Every URL that moved (lib/redirects.ts): Wolf Vision, Account and
   // Membership (now Me), and the public leaderboard (now in the Arena).
   async redirects() {
-    return REDIRECTS;
+    return [...platformHostRedirects(), ...deploymentRedirects()];
   },
   async headers() {
     return [

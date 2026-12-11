@@ -9,6 +9,7 @@ import { Trans } from "@/components/Trans";
 import { LoadingIcon } from "@/components/LoadingIcon";
 import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 import { useClub } from "@/context/ClubContext";
+import { isThreeWolves } from "@/context/club-site";
 import { pickLocale } from "@/lib/sanity";
 import type { CmsScheduleSettings } from "@/lib/sanity-queries";
 import {
@@ -86,6 +87,7 @@ export function Schedule({
   const addressLabel = scheduleSettings?.address
     ? pickLocale(scheduleSettings.address, lang)
     : "";
+  const ownVenue = isThreeWolves(club.brand);
   const timeLabel = scheduleSettings?.timeLabel
     ? pickLocale(scheduleSettings.timeLabel, lang)
     : "";
@@ -103,8 +105,8 @@ export function Schedule({
     ? signedUpByDate[dateKey]
     : 0;
 
-  const withinLock = displayDate ? isWithinBookingLock(displayDate, now, club.clock) : false;
-  const bookable = displayDate ? isBookable(displayDate, now, club.clock) : false;
+  const withinLock = displayDate ? isWithinBookingLock(displayDate, now, club.clock, sessionInfo?.eventStartTime) : false;
+  const bookable = displayDate ? isBookable(displayDate, now, club.clock, sessionInfo?.eventStartTime) : false;
   const isFull = spotsAvail <= 0;
   // Closed early by an admin, whether or not the session has filled.
   const adminLocked = dateKey ? Boolean(lockedByDate[dateKey]) : false;
@@ -214,8 +216,8 @@ export function Schedule({
       if (isSessionDay && dateMs >= todayMs) {
         const isNext = dateMs === nextGameMs;
         const paused = isDatePaused(toDateKey(date), pausedDays);
-        const locked = isWithinBookingLock(date, now, club.clock);
-        const canBook = isBookable(date, now, club.clock);
+        const locked = isWithinBookingLock(date, now, club.clock, sessionDates[toDateKey(date)]?.eventStartTime);
+        const canBook = isBookable(date, now, club.clock, sessionDates[toDateKey(date)]?.eventStartTime);
         const isSel =
           schedulePick &&
           startOfDay(schedulePick).getTime() === dateMs;
@@ -432,11 +434,12 @@ export function Schedule({
                   <div>{displayLocation}</div>
                 ) : (
                   <div>
+                    {/* The built-in venue and address are Three Wolves': another club's place stands in. */}
                     <div>
-                      {venueLabel || <Trans k="ngc_venue" />}
+                      {venueLabel || (ownVenue ? <Trans k="ngc_venue" /> : club.brand.place)}
                     </div>
                     <div className="ngc-addr">
-                      {addressLabel || <Trans k="ngc_addr" />}
+                      {addressLabel || (ownVenue && <Trans k="ngc_addr" />)}
                     </div>
                   </div>
                 )}

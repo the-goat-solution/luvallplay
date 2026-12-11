@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_CLUB_CLOCK, clubDateKeyForInstant, formatEventTimeRange, getClubToday, isBookable, isWithinBookingLock, type ClubClock } from "../lib/dates.ts";
-import { DEFAULT_PUBLIC_CLUB, clockOf, hourLabel, publicClub } from "../lib/club-public.ts";
+import { DEFAULT_PUBLIC_CLUB, clockOf, forBrowser, hourLabel, publicClub } from "../lib/club-public.ts";
 import { DEFAULT_CLUB_CONFIG } from "../lib/club-config.ts";
 import { projectedPeriodEndSql } from "../lib/db.ts";
 
@@ -38,7 +38,7 @@ test("another club's clock gives another club's answers at the same instant", ()
 });
 
 test("the browser's copy of the settings matches the server's", () => {
-  assert.deepEqual(publicClub(DEFAULT_CLUB_CONFIG), DEFAULT_PUBLIC_CLUB);
+  assert.deepEqual(forBrowser(publicClub(DEFAULT_CLUB_CONFIG)), DEFAULT_PUBLIC_CLUB);
   assert.deepEqual(clockOf(DEFAULT_CLUB_CONFIG), DEFAULT_CLUB_CLOCK);
   assert.deepEqual([0, 9, 12, 17, 23].map(hourLabel), ["12AM", "9AM", "12PM", "5PM", "11PM"]);
 });
@@ -88,4 +88,29 @@ test("the last minute of a club day, in any time zone and across daylight saving
       assert.notEqual(clubDateKeyForInstant(new Date(end.getTime() + 60_000), tz), day, `${day} ${tz} + 1 min`);
     }
   }
+});
+
+test("the page data sent to every browser carries no bank account", async () => {
+  const { forBrowser, publicClub: pc } = await import("../lib/club-public.ts");
+  const { DEFAULT_CLUB_CONFIG } = await import("../lib/club-config.ts");
+  const full = pc({ ...DEFAULT_CLUB_CONFIG, bankAccountName: "SOME CLUB INC", bankAccountNumber: "12-3456-7890123-00" });
+  assert.equal(full.brand.bankAccountNumber, "12-3456-7890123-00");
+  const sent = JSON.stringify(forBrowser(full));
+  assert.equal(sent.includes("12-3456-7890123-00"), false);
+  assert.equal(sent.includes("SOME CLUB INC"), false);
+  assert.equal(JSON.stringify(DEFAULT_PUBLIC_CLUB).includes("01-0798"), false);
+});
+
+// Same-day booking stays open until the play day starts (not a fixed hour).
+import { isBookable as isBookableUntilStart } from "../lib/dates.ts";
+test("same-day booking closes at the play day's start time, not the cutoff hour", () => {
+  const day = new Date(2031, 5, 6);
+  const start = "2031-06-06T09:00:00.000Z"; // 21:00 in Pacific/Auckland
+  const clock = { timezone: "Pacific/Auckland", bookingWindowDays: 30, bookingCutoffHour: 17 };
+  // 19:00 Auckland: past the 17:00 cutoff, but the day hasn't started.
+  assert.equal(isBookableUntilStart(day, new Date("2031-06-06T07:00:00.000Z"), clock, start), true);
+  // 21:30 Auckland: started.
+  assert.equal(isBookableUntilStart(day, new Date("2031-06-06T09:30:00.000Z"), clock, start), false);
+  // No start time on record: the old cutoff hour applies.
+  assert.equal(isBookableUntilStart(day, new Date("2031-06-06T07:00:00.000Z"), clock, null), false);
 });

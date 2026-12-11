@@ -5,7 +5,7 @@ import { CLUB_TIME_ZONE } from "@/lib/constants";
 import { redirect } from "next/navigation";
 import { AdminLink } from "@/components/admin/AdminLink";
 import { revalidatePath } from "next/cache";
-import { deleteWaitlistEntry, getAvailableSpots, getCourtsForDate, getRosterForDate, getWaitlistForDate, isMiniGameDay, isRegistrationLocked, listAllSessionDates, listSessionsInRange, removeBooking, removeSessionFillIn, reserveBookingSlot, saveSessionFillIn, setCourtsForDate, setMiniGameDay, setRegistrationLocked, type FillInTarget } from "@/lib/db";
+import { deleteWaitlistEntry, getAvailableSpots, listAbsentMembersForDate, getCourtsForDate, getRosterForDate, getWaitlistForDate, isMiniGameDay, isRegistrationLocked, listAllSessionDates, listSessionsInRange, removeBooking, removeSessionFillIn, reserveBookingSlot, saveSessionFillIn, setCourtsForDate, setMiniGameDay, setRegistrationLocked, type FillInTarget } from "@/lib/db";
 import { Badge, EmptyState, FormPanel, InfoDisclosure, PageHeader, Section, StatGrid, StatTile, Tabs, Toolbar, kit } from "@/components/admin/kit";
 import { PlayDayPicker } from "@/components/admin/PlayDayPicker";
 import { notifyWaitlistIfSpotOpened } from "@/lib/waitlist-notify";
@@ -31,6 +31,7 @@ import { clubLocale, membershipDays } from "@/lib/club-brand";
 import { adminText } from "@/lib/admin-lang";
 import { navLabel, type AdminKey } from "@luvallplay/i18n/admin";
 import { audit, requireAdminActor } from "@/lib/admin-access";
+import { setAbsence } from "@/lib/stats-db";
 import { MAX_ROUNDS } from "@/lib/mini-game";
 import { activeDrawDate } from "@/lib/mini-game-db";
 import { MIN_PLAYERS, roundPlan, type Tier } from "@/lib/mini-game-roster";
@@ -125,6 +126,22 @@ async function removePlayer(date: string, bookingId: number) {
   await notifyWaitlistIfSpotOpened(date);
   revalidatePath("/admin/play-days");
   redirect(`/admin/play-days?date=${date}&removed=1`);
+}
+
+// A member who can't make this play day. Same effect as the member tapping
+// "Can't make it" in their own profile: they leave this day's roster and
+// headcount so the spot can go to a casual player, and the waitlist hears
+// about it. It's a one-day absence, so their membership and their other play
+// days are untouched — nothing is refunded and no extra day is added.
+async function setMemberAway(date: string, membershipId: number, email: string, name: string, away: boolean) {
+  "use server";
+  const { t } = await adminText();
+  const { ctx } = await requireAdminActor("/admin/play-days");
+  await setAbsence(date, email, away);
+  await audit(ctx, { action: away ? "play_day.member_away" : "play_day.member_back", target: `play_day:${date}`, meta: { membershipId } });
+  if (away) await notifyWaitlistIfSpotOpened(date).catch(() => 0);
+  revalidatePath("/admin/play-days");
+  redirect(`/admin/play-days?date=${date}&toast=${encodeURIComponent(t(away ? "play_away_done" : "play_back_done", { name }))}`);
 }
 
 async function updateCourts(date: string, formData: FormData) {
@@ -526,7 +543,8 @@ export default async function PlayDaysAdminPage({
     );
   }
 
-  const [roster, waitlist, casualSpotsRemaining, courts, registrationLocked, miniGame, [session]] = await Promise.all([
+  const [awayMembers, roster, waitlist, casualSpotsRemaining, courts, registrationLocked, miniGame, [session]] = await Promise.all([
+    listAbsentMembersForDate(selectedDate),
     getRosterForDate(selectedDate),
     getWaitlistForDate(selectedDate),
     // Shown ignoring the lock, so the admin still sees real capacity.
@@ -752,7 +770,17 @@ export default async function PlayDaysAdminPage({
                                   {t("play_remove")}
                                 </SubmitButton>
                               </form>
-                            ) : null}
+                            ) : (
+                              <form action={setMemberAway.bind(null, selectedDate, p.membershipId!, p.email, p.name, true)}>
+                                <SubmitButton
+                                  className={kit.btnSecondary}
+                                  loadingText={t("play_removing")}
+                                  confirmMessage={t("play_away_confirm", { name: p.name, date: dayLabel(selectedDate) })}
+                                >
+                                  {t("play_away")}
+                                </SubmitButton>
+                              </form>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -761,6 +789,46 @@ export default async function PlayDaysAdminPage({
                 </tbody>
               </table>
             </div>
+          )}
+
+          {awayMembers.length > 0 && (
+            <Section title={t("play_away_title", { n: awayMembers.length })}>
+              <p className={kit.muted}>
+                {t("play_away_intro")}
+              </p>
+              <div className={kit.tableWrap}>
+                <table className={kit.table}>
+                  <caption className={kit.srOnly}>{t("play_away_caption", { date: selectedDate })}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t("play_col_player")}</th>
+                      <th scope="col">
+                        <span className={kit.srOnly}>{t("play_col_actions")}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {awayMembers.map((m) => (
+                      <tr key={m.membershipId}>
+                        <td data-label={t("play_col_player")}>
+                          <div>
+                            {m.name}
+                            <span className={kit.sub}>{m.email}</span>
+                          </div>
+                        </td>
+                        <td data-label="">
+                          <form action={setMemberAway.bind(null, selectedDate, m.membershipId, m.email, m.name, false)}>
+                            <SubmitButton className={kit.btnSecondary} loadingText={t("common_saving")}>
+                              {t("play_back")}
+                            </SubmitButton>
+                          </form>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Section>
           )}
         </>
       )}

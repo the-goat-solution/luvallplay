@@ -73,7 +73,7 @@ export async function decideCash(db: Db, clubId: number, requestId: number, deci
       ...member,
       phone: member.phone ?? "",
       amountCents: req.amountCents,
-      description: membershipDescription(req.plan, req.day, renewalOf ? "renewal" : undefined),
+      description: await membershipDescription(req.plan, req.day, renewalOf ? "renewal" : undefined),
       metadata: {
         type: "membership",
         plan: req.plan,

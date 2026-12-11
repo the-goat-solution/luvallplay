@@ -107,6 +107,23 @@ It is not a `notifyPlayer` notice: staff are told by email only, nothing goes to
 is told nothing back (no reply feature yet). The email has the report's number, system, build, screen and their
 words, and goes only where email is set up (`RESEND_API_KEY`, `EMAIL_FROM`).
 
+## Platform staff and applicants: club applications
+
+A club can apply to start from the public "Start your club" page (onboarding plan O-4,
+`apps/web/lib/onboarding/store.ts`; off unless `SELF_SERVE_CLUBS=on` and the §11.3 readiness gates are
+ticked). Submitting writes no club. Email only, like bug reports (staff and an applicant whose club doesn't
+exist yet have no club inbox):
+
+| Event | Who is told | How |
+|---|---|---|
+| An application is submitted | every platform admin (`platform_admins`, open accounts) and the shared inbox hello@luvallplay.com (`START_ALERT_EMAIL` overrides it; `off` turns it off) | email: the club's name, sport, country and address, never the applicant's details (`tellStaffAboutApplication`, `lib/onboarding/notify.ts`, sent after the response) |
+| A platform admin approves it (the club is created) | the applicant, who is its owner | email: the club's sign-in link (`sendOwnerLink`) |
+| A platform admin declines it | the applicant | email: the platform admin's reason (`sendApplicantEmail`) |
+
+The applicant's address is the one their sign-in code went to: submitting makes it the owner's email,
+whatever the form said. A failing email never undoes the approval or the decline; the console says so, and
+the owner's link can be sent again from the club's Launch step.
+
 ### Tags (`mention`, build sheet items C4 and C5)
 
 Sent by `apps/web/lib/social/mentions.ts` (`tellAboutMentions`), after the answer,

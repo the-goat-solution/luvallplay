@@ -631,20 +631,32 @@ CREATE TABLE club_onboardings (
   created_by integer,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  source text DEFAULT 'console'::text NOT NULL,
+  applicant_player_id integer,
+  submitted_at timestamp with time zone,
+  terms_version text,
+  review_note text,
+  CONSTRAINT club_onboardings_applicant_check CHECK (((source = 'self_serve'::text) = (applicant_player_id IS NOT NULL))),
   CONSTRAINT club_onboardings_created_check CHECK (((status = 'created'::text) = (club_id IS NOT NULL))),
-  CONSTRAINT club_onboardings_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'created'::text, 'abandoned'::text]))),
+  CONSTRAINT club_onboardings_review_check CHECK ((((review_note IS NULL) OR (char_length(review_note) <= 1000)) AND ((terms_version IS NULL) OR ((char_length(terms_version) >= 1) AND (char_length(terms_version) <= 40))))),
+  CONSTRAINT club_onboardings_source_check CHECK ((source = ANY (ARRAY['console'::text, 'self_serve'::text]))),
+  CONSTRAINT club_onboardings_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'submitted'::text, 'created'::text, 'declined'::text, 'abandoned'::text]))),
   CONSTRAINT club_onboardings_step_check CHECK (((step >= 1) AND (step <= 4))),
+  CONSTRAINT club_onboardings_submitted_check CHECK (((status <> ALL (ARRAY['submitted'::text, 'declined'::text])) OR ((source = 'self_serve'::text) AND (submitted_at IS NOT NULL) AND (terms_version IS NOT NULL)))),
+  CONSTRAINT club_onboardings_applicant_player_id_fkey FOREIGN KEY (applicant_player_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT club_onboardings_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
   CONSTRAINT club_onboardings_created_by_fkey FOREIGN KEY (created_by) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT club_onboardings_answers_not_null NOT NULL answers,
   CONSTRAINT club_onboardings_created_at_not_null NOT NULL created_at,
   CONSTRAINT club_onboardings_id_not_null NOT NULL id,
+  CONSTRAINT club_onboardings_source_not_null NOT NULL source,
   CONSTRAINT club_onboardings_status_not_null NOT NULL status,
   CONSTRAINT club_onboardings_step_not_null NOT NULL step,
   CONSTRAINT club_onboardings_updated_at_not_null NOT NULL updated_at,
   CONSTRAINT club_onboardings_pkey PRIMARY KEY (id),
   CONSTRAINT club_onboardings_club_id_key UNIQUE (club_id)
 );
+CREATE UNIQUE INDEX club_onboardings_applicant_open_key ON public.club_onboardings USING btree (applicant_player_id) WHERE ((source = 'self_serve'::text) AND (status = ANY (ARRAY['draft'::text, 'submitted'::text])));
 
 CREATE TABLE club_plans (
   id integer DEFAULT nextval('club_plans_id_seq'::regclass) NOT NULL,
@@ -2080,6 +2092,20 @@ CREATE TABLE platform_admins (
   CONSTRAINT platform_admins_granted_at_not_null NOT NULL granted_at,
   CONSTRAINT platform_admins_player_id_not_null NOT NULL player_id,
   CONSTRAINT platform_admins_pkey PRIMARY KEY (player_id)
+);
+
+CREATE TABLE platform_readiness_gates (
+  gate text NOT NULL,
+  evidence_url text NOT NULL,
+  ticked_by integer,
+  ticked_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT platform_readiness_gates_evidence_url_check CHECK (((evidence_url ~ '^https://'::text) AND (char_length(evidence_url) <= 500))),
+  CONSTRAINT platform_readiness_gates_gate_check CHECK ((gate ~ '^[a-z0-9_]{1,60}$'::text)),
+  CONSTRAINT platform_readiness_gates_ticked_by_fkey FOREIGN KEY (ticked_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT platform_readiness_gates_evidence_url_not_null NOT NULL evidence_url,
+  CONSTRAINT platform_readiness_gates_gate_not_null NOT NULL gate,
+  CONSTRAINT platform_readiness_gates_ticked_at_not_null NOT NULL ticked_at,
+  CONSTRAINT platform_readiness_gates_pkey PRIMARY KEY (gate)
 );
 
 CREATE TABLE player_absences (

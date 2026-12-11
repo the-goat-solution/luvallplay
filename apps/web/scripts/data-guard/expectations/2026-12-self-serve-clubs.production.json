@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-self-serve-clubs (production run)",
+  "description": "Self-serve club applications and the readiness gates (migration 0070_self_serve_clubs, production run): club_onboardings gains source (NOT NULL, constant default 'console', so every existing row reads as 'console' with no row rewritten), applicant_player_id (with its foreign key, added NOT VALID then validated), submitted_at, terms_version and review_note (nullable); its status check also accepts 'submitted' and 'declined' (replaced, NOT VALID then validated; every existing row passes); four new checks every existing row passes; one partial unique index (one open application per applicant). One new, empty, platform-wide table with no tenant_id and no row-level security, platform_readiness_gates, with the app role's grants. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

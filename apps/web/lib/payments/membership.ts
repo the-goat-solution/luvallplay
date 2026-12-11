@@ -9,7 +9,8 @@
 // renewal reminders instead.
 //
 // tests/stripe-requests.test.ts pins what Stripe is sent, request by request.
-import { clubClock } from "../club";
+import { clubBrand, clubClock } from "../club";
+import { membershipDescription as clubMembershipDescription } from "../club-brand";
 import { CLUB_CURRENCY, MONTHLY_PRICE_CENTS, QUARTERLY_PRICE_CENTS, type MembershipDay, type MembershipTier } from "../constants";
 import { getPricingPlans } from "../business-config";
 import { getClubToday } from "../dates";
@@ -50,12 +51,10 @@ export function oneTimeMembershipPriceCents(plan: MembershipTier): number {
   return plan === "monthly" ? MONTHLY_PRICE_CENTS : QUARTERLY_PRICE_CENTS;
 }
 
-const TIER_LABEL: Record<MembershipTier, string> = { monthly: "Monthly", quarterly: "Quarterly" };
-const DAY_LABEL: Record<MembershipDay, string> = { friday: "Friday", wednesday: "Wednesday" };
-
-/** What the payer's statement and receipt say. The one place it is written. */
-export function membershipDescription(plan: MembershipTier, day: MembershipDay, kind?: "one-time" | "renewal"): string {
-  const label = `Three Wolves — ${TIER_LABEL[plan]} Membership (${DAY_LABEL[day]})`;
+/** What the payer's statement and receipt say, under the club's own short name (lib/club-brand.ts). */
+export async function membershipDescription(plan: MembershipTier, day: MembershipDay, kind?: "one-time" | "renewal"): Promise<string> {
+  await clubBrand();
+  const label = clubMembershipDescription(plan, day);
   return kind ? `${label} — ${kind}` : label;
 }
 
@@ -82,7 +81,7 @@ export async function createOneTimeMembershipPayment(input: MembershipPayer & { 
     currency: CLUB_CURRENCY,
     customerId,
     receiptEmail: input.email,
-    description: membershipDescription(input.plan, input.day, input.renewalOf ? "renewal" : "one-time"),
+    description: await membershipDescription(input.plan, input.day, input.renewalOf ? "renewal" : "one-time"),
     metadata: {
       type: "membership",
       plan: input.plan,
@@ -117,7 +116,7 @@ export async function createMembershipSubscription(input: MembershipPayer & { pl
   const started = await subscriptions.start({
     customerId,
     price: { priceId },
-    description: membershipDescription(input.plan, input.day),
+    description: await membershipDescription(input.plan, input.day),
     metadata: { plan: input.plan, day: input.day, firstName: input.firstName, lastName: input.lastName, email: input.email },
     receiptEmail: input.email,
   });

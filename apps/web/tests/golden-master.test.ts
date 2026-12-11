@@ -235,6 +235,7 @@ function cases(): Case[] {
     { mod: "db", fn: "getUnnotifiedWaitlistForDate", args: () => [fx.nextWed, 5] },
     { mod: "db", fn: "getRosterForDate", args: () => [fx.nextFri] },
     { mod: "db", fn: "getRosterForDate", args: () => [fx.lastFri], label: "past" },
+    { mod: "db", fn: "listAbsentMembersForDate", args: () => [fx.nextFri] },
     { mod: "db", fn: "listMemberships" },
     { mod: "db", fn: "getMembershipById", args: [1] },
     { mod: "db", fn: "listActiveMembershipsByEmail", args: ["PLAYER4@golden.test"] },
@@ -662,7 +663,7 @@ const NOT_COVERED: Partial<Record<ModName, Record<string, string>>> = {
   },
   "player-merge": { runMerge: "inner step of mergeMembers (covered, both dry run and apply)" },
   "wolf-vision-db": { labelsPayload: "pure shape of the labels column, no database call (tests/wolf-vision-singles.test.ts)" },
-  webhooks: { bearerFrom: "header parsing only", isAllowedWebhookUrl: "URL check only", signPayload: "HMAC helper" },
+  webhooks: { bearerFrom: "header parsing only", isAllowedWebhookUrl: "URL check only", signPayload: "HMAC helper", webhookHeaders: "header names only, no database" },
   "api-v1": { json: "response helper", parsePeriod: "string parsing only" },
   "admin-access": {
     decide: "pure permission decision (tests/phase1-rules.test.ts)",
@@ -678,6 +679,7 @@ const NOT_COVERED: Partial<Record<ModName, Record<string, string>>> = {
     lookupRecaptchaSiteKey: "Google API only",
     getRecaptchaSiteKey: "Google API only",
     sendSmsCode: "needs reCAPTCHA + Google Identity Toolkit (external)",
+    authorizedDomainsHint: "operator hint text only, no database",
   },
 };
 

@@ -2096,6 +2096,8 @@ describe("APP · the club shop", () => {
       await entry.click();
       await page.waitForURL(`${APP}/shop`);
       await page.waitForSelector(SHOP_READY);
+      // Opened from My profile, so Back says so (it used to say Home).
+      assert.equal(await page.locator(".shell-head").getByRole("link", { name: "Back to My profile" }).count(), 1);
       // Each product keeps its own anchor on the page (/shop#product-…).
       await page.locator(`article.product[aria-labelledby="product-${shop.product}"]`).waitFor();
       assert.equal(await page.title(), "Club shop · Three Wolves Badminton Club · Luvallplay");
@@ -2198,6 +2200,12 @@ describe("APP · Home, streamlined (docs/design/app-restructure; the look: docs/
       assert.equal(join.status, 200, await join.text());
       const miaPublic = (await db.query(`SELECT public_id FROM social_profiles WHERE player_id = $1`, [mia])).rows[0].public_id;
       await db.query(`INSERT INTO social_profiles (player_id, public_id, display_name, visibility, adult_confirmed_at, rules_version) VALUES ($1, 'OliviaOwnr67', 'Olivia O.', 'club', now(), '2026-12') ON CONFLICT (player_id) DO NOTHING`, [olivia]);
+      // Joined, nothing involves her yet: the section says that (and not the old "no games shared in your club").
+      await page.addInitScript(() => localStorage.removeItem("lp.cache"));
+      await page.reload();
+      await page.waitForSelector(ME_READY);
+      await highlights.getByText("Nothing involving you yet").waitFor();
+      assert.equal(await highlights.getByText("No games shared").count(), 0);
       // Oldest first: six of hers (the oldest won't fit in five), then Olivia's that tags her, then Olivia's own (the newest of all).
       const words = (n) => `Highlight ${n} ${stamp}`;
       for (let i = 1; i <= 6; i++) await db.query(`INSERT INTO social_posts (author_id, club_id, kind, body, created_at) VALUES ($1, 1, 'text', $2, now() - make_interval(mins => $3))`, [mia, words(i), 20 - i]);
@@ -6147,6 +6155,10 @@ describe("APP · the Marketplace", () => {
 
       const page = await context.newPage();
       const problems = watch(page);
+      // The old navigation has no Community tab: My profile's Club pages always lead to the Marketplace (Home's highlights show only when something is listed).
+      await page.goto(`${APP}/profile`);
+      await page.waitForSelector(PROFILE_READY);
+      assert.equal(await page.getByRole("region", { name: "Club pages" }).locator('[data-entry="market"]').getAttribute("href"), "/market");
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
       // Home's Marketplace highlights, the last of Home's highlights: Pete's listing, readable before joining.

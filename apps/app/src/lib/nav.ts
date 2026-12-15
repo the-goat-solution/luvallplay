@@ -59,9 +59,10 @@ export function backTarget(pathname: string): BackTarget | null {
   const p = pathname.replace(/\/+$/, "") || "/";
   if (p === "/community") return { to: "/home", parent: "nav_home" };
   if (/^\/community\/(join|rules|people\/[^/]+|posts\/[^/]+)$/.test(p)) return { to: "/community", parent: "nav_community" };
-  if (p === "/shop" || p === "/calendar" || /^\/day\/[^/]+$/.test(p)) return { to: "/home", parent: "nav_home" };
+  if (p === "/calendar" || /^\/day\/[^/]+$/.test(p)) return { to: "/home", parent: "nav_home" };
+  // The shop and the polls are club pages reached from My profile's "Club pages" (Home no longer has a strip or buttons for them).
+  if (p === "/shop" || p === "/polls") return { to: "/profile", parent: "nav_profile" };
   if (p === "/inbox") return { to: "/home", parent: "nav_home" };
-  if (p === "/polls") return { to: "/home", parent: "nav_home" };
   // Open matches (item 1.6) open from a card on the polls page: Back leads there too.
   if (/^\/(polls\/[^/]+|open-matches(\/[^/]+)?)$/.test(p)) return { to: "/polls", parent: "polls_title" };
   // Skill ratings (item 2.2): the board opens from a card on the leaderboard / My stats; a profile opens from the board.

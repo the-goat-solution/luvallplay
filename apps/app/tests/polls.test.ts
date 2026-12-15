@@ -20,9 +20,11 @@ test("a date and a time in the club's time zone, whatever the device's", () => {
   assert.match(instantDay("2026-12-12T06:00:00.000Z", "en-NZ", "America/Los_Angeles"), /^Fri,? 11 Dec$/);
 });
 
-test("the polls pages: reached from Home, each with Back, a title and a skeleton", () => {
+test("the polls pages: reached from My profile's Club pages, each with Back, a title and a skeleton", () => {
   for (const p of ["/polls", "/polls/new", "/polls/12"]) assert.equal(isFocusPath(p), true, p);
-  assert.deepEqual(backTarget("/polls"), { to: "/home", parent: "nav_home" });
+  assert.deepEqual(backTarget("/polls"), { to: "/profile", parent: "nav_profile" });
+  // The shop is reached the same way, so Back names where it was opened from.
+  assert.deepEqual(backTarget("/shop"), { to: "/profile", parent: "nav_profile" });
   assert.deepEqual(backTarget("/polls/new"), { to: "/polls", parent: "polls_title" });
   assert.deepEqual(backTarget("/polls/12"), { to: "/polls", parent: "polls_title" });
   assert.equal(titleKeyForPath("/polls"), "polls_title");

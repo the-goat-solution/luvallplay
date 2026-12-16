@@ -214,8 +214,9 @@ describe("setting the look and the listing", { skip: !BASE_URL && !REQUIRE_DB ? 
     assert.equal(resolveClubTheme(t, "one-day").scheme, "aurora");
   });
 
-  test("listing a club with no theme at all works, and the finder's own condition then holds", async () => {
-    await admin.query(`UPDATE tenants SET theme = NULL, status = 'active' WHERE id = $1`, [CLUB]);
+  test("listing a club whose theme is empty works, and the finder's own condition then holds", async () => {
+    // tenants.theme is NOT NULL (an empty object is "no look yet"), so the empty case is {}.
+    await admin.query(`UPDATE tenants SET theme = '{}'::jsonb, status = 'active' WHERE id = $1`, [CLUB]);
     assert.deepEqual(await setClubListing(admin, { clubId: CLUB, actorId: OLIVIA, listed: true, city: "  Hanoi " }), { ok: true });
     assert.deepEqual((await theme()).directory, { listed: true, city: "Hanoi" });
     // The condition lib/app-club-directory.ts lists by.

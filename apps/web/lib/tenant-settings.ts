@@ -10,6 +10,8 @@
 //   CLUB_SETTINGS_SOURCE   constants | shadow | database (lib/club-config.ts).
 //                          The built-in constants are Three Wolves' own, so
 //                          any other club must use "database".
+//   MULTI_CLUB             on | off (default off): several clubs per
+//                          deployment (step 11; multiClubSetting below).
 //
 // instrumentation.ts runs assertDeploymentSettings() when a server starts;
 // the readers below also refuse at first use. No extensionless relative
@@ -47,10 +49,68 @@ export function setClubContextReader(read: () => string | undefined): void {
 export function tenantSlugSetting(env: Env = process.env): string {
   const running = clubInContext?.();
   if (running) return running;
+  return deploymentSlugSetting(env);
+}
+
+/** The deployment's own club (TENANT_SLUG), whichever club a piece of work is running for. */
+export function deploymentSlugSetting(env: Env = process.env): string {
   const v = value(env, "TENANT_SLUG");
   if (v) return v;
   if (isProduction(env)) throw new DeploymentSettingsError("TENANT_SLUG is not set: production must name its club.");
   return BUILT_IN_CLUB;
+}
+
+// ── Several clubs per deployment (Phase 3 step 11, MULTI_CLUB) ──────────────
+//
+// MULTI_CLUB=on lets one deployment answer the players' app for every club of
+// its region (lib/app-api.ts), each request run as its own club (runAsClub).
+// It is an opening, so it fails closed: only the exact word "on" asks for it,
+// and it takes effect only where row-level security holds every statement to
+// the club it runs for:
+//
+//   - TENANT_SCOPE resolves to enforce (or the app's own login is set, which
+//     always enforces: lib/database.ts tenantScopeMode), and
+//   - on production, the app's own login (APP_DATABASE_URL) is set: the rule
+//     the seeds and the club wizard use (stepElevenLive, lib/onboarding/gate.ts).
+//
+// Anything else serves one club per deployment, exactly as before.
+
+export type MultiClubVerdict = { active: true } | { active: false; requested: boolean; reason: string };
+
+/** Whether this deployment serves several clubs, and if not, why. Reads settings only (no database). */
+export function multiClubSetting(env: Env = process.env): MultiClubVerdict {
+  const raw = value(env, "MULTI_CLUB")?.toLowerCase();
+  if (raw !== "on") return { active: false, requested: false, reason: raw ? `MULTI_CLUB is "${raw}": only "on" turns it on` : "MULTI_CLUB is off" };
+  const login = Boolean(value(env, "APP_DATABASE_URL") && value(env, "APP_DATABASE_URL") !== "undefined");
+  const scope = value(env, "TENANT_SCOPE")?.toLowerCase();
+  // As lib/database.ts reads it: the app's own login always enforces; an unknown word enforces.
+  const enforced = login || (scope !== undefined && scope !== "off" && scope !== "shadow");
+  if (!enforced) return { active: false, requested: true, reason: "MULTI_CLUB=on needs TENANT_SCOPE=enforce" };
+  if (isProduction(env) && !login) return { active: false, requested: true, reason: "MULTI_CLUB=on needs the app's own login (APP_DATABASE_URL) on production" };
+  return { active: true };
+}
+
+export function multiClubActive(env: Env = process.env): boolean {
+  return multiClubSetting(env).active;
+}
+
+/**
+ * The club a piece of work is running for (runAsClub), when that is not the
+ * deployment's own club and several clubs are served. Null otherwise, so
+ * everything that keeps one value per process (the brand, the terms, the
+ * site's address) keeps doing so for the deployment's own club, as before.
+ */
+export function otherClubInContext(env: Env = process.env): string | null {
+  const running = clubInContext?.();
+  if (!running || !multiClubActive(env)) return null;
+  let own: string | null;
+  try {
+    own = deploymentSlugSetting(env);
+  } catch (err) {
+    if (!(err instanceof DeploymentSettingsError)) throw err;
+    own = null;
+  }
+  return running === own ? null : running;
 }
 
 /**

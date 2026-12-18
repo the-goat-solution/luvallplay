@@ -1,6 +1,7 @@
 import { clubClock } from "./club";
 import crypto from "crypto";
 import { sql } from "./database";
+import { defaultTenantSlug } from "./tenant-members";
 import { MEMBERSHIP_DAY_TO_DOW } from "./constants";
 import { getPlayerSetting, setPlayerSetting } from "./player-db";
 import { getClubToday } from "./dates";
@@ -364,7 +365,8 @@ export async function recordRosterAttendance(): Promise<number> {
   return added ?? 0;
 }
 
-let rosterSyncedAt = 0;
+// Per club (the club a request runs as: several clubs per process with MULTI_CLUB, step 11).
+const rosterSyncedAt = new Map<string, number>();
 const HISTORY_BACKFILL_KEY = "stats_history_backfilled_at";
 
 /** Starts the roster sync after the response is sent, so the page doesn't wait for it. */
@@ -385,8 +387,10 @@ function syncRosterAttendanceLater(): void {
  * points sync, lib/arena-db.ts syncPoints).
  */
 export async function syncRosterAttendance(force = false): Promise<void> {
-  if (!force && Date.now() - rosterSyncedAt < 60 * 60 * 1000) return;
-  rosterSyncedAt = Date.now();
+  const club = defaultTenantSlug();
+  if (!force && Date.now() - (rosterSyncedAt.get(club) ?? 0) < 60 * 60 * 1000) return;
+  if (rosterSyncedAt.size >= 1000) rosterSyncedAt.clear();
+  rosterSyncedAt.set(club, Date.now());
   try {
     if (!(await getPlayerSetting(HISTORY_BACKFILL_KEY))) {
       await runStatsBackfill();
@@ -395,7 +399,7 @@ export async function syncRosterAttendance(force = false): Promise<void> {
       await recordRosterAttendance();
     }
   } catch (err) {
-    rosterSyncedAt = 0;
+    rosterSyncedAt.delete(club);
     console.error("[stats] play-day history sync failed:", err);
   }
 }

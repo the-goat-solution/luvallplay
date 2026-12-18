@@ -73,13 +73,15 @@ const ttlMs = () => {
   const v = Number(process.env.MODULES_CACHE_MS);
   return process.env.MODULES_CACHE_MS && Number.isFinite(v) && v >= 0 ? v : 60_000;
 };
-// Keyed by the club, so a cached answer is never another club's (audit C7).
-let cached: { at: number; slug: string; enabled: Set<string> } | null = null;
+// Keyed by the club, so a cached answer is never another club's (audit C7),
+// one per club (several clubs per process: MULTI_CLUB, step 11).
+const cached = new Map<string, { at: number; enabled: Set<string> }>();
+const CACHE_MAX_CLUBS = 1000;
 let lastError = "";
 
 /** After a switch is changed, and for tests. */
 export function resetClubModulesCache(): void {
-  cached = null;
+  cached.clear();
   lastError = "";
 }
 
@@ -87,7 +89,8 @@ export function resetClubModulesCache(): void {
 export async function enabledModules(db: Db, now = Date.now()): Promise<Set<string>> {
   if (!moduleEnforcementOn()) return everyModule();
   const slug = defaultTenantSlug();
-  if (cached && cached.slug === slug && now - cached.at < ttlMs()) return cached.enabled;
+  const hit = cached.get(slug);
+  if (hit && now - hit.at < ttlMs()) return hit.enabled;
   let enabled: Set<string>;
   try {
     const { clubId, rows } = await readClubModules(db, slug);
@@ -101,7 +104,8 @@ export async function enabledModules(db: Db, now = Date.now()): Promise<Set<stri
     }
     enabled = everyModule();
   }
-  cached = { at: now, slug, enabled };
+  if (cached.size >= CACHE_MAX_CLUBS) cached.clear();
+  cached.set(slug, { at: now, enabled });
   return enabled;
 }
 

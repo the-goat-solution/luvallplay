@@ -274,11 +274,21 @@ export type World = {
 
 const ACTIVE: ChallengeStatus[] = ["accepted", "live", "awaiting", "disputed"];
 
+// The per-process memos below are kept per club (the club a request runs as:
+// several clubs per process with MULTI_CLUB, step 11), so one club's board is
+// never served to another and one club's housekeeping never stands in for
+// another's.
+const perClub = <T>(memo: Map<string, T>, value: T): T => {
+  if (memo.size >= 1000) memo.clear();
+  memo.set(defaultTenantSlug(), value);
+  return value;
+};
+
 /** Expire, lapse and auto-confirm on the way in (no cron needed). */
-let lastTick = 0;
+const lastTick = new Map<string, number>();
 export async function tick(force = false): Promise<void> {
-  if (!force && Date.now() - lastTick < 15_000) return;
-  lastTick = Date.now();
+  if (!force && Date.now() - (lastTick.get(defaultTenantSlug()) ?? 0) < 15_000) return;
+  perClub(lastTick, Date.now());
   // Independent housekeeping updates: one round trip together.
   const [, , , confirmed] = await Promise.all([
     sql.query(`UPDATE ${T.challenges} SET status = 'expired' WHERE status = 'open' AND available_until < NOW();`),
@@ -295,11 +305,11 @@ export async function tick(force = false): Promise<void> {
   if (rowCount) refresh();
 }
 
-let cachedWorld: { at: number; world: Promise<World> } | null = null;
+const cachedWorld = new Map<string, { at: number; world: Promise<World> }>();
 
 /** Drops the cached snapshot (after any change). */
 export function invalidateWorld(): void {
-  cachedWorld = null;
+  cachedWorld.clear();
 }
 
 /**
@@ -307,11 +317,13 @@ export function invalidateWorld(): void {
  * polling every 5 s); every action loads fresh.
  */
 export function loadWorldCached(maxAgeMs: number): Promise<World> {
-  if (cachedWorld && Date.now() - cachedWorld.at < maxAgeMs) return cachedWorld.world;
+  const slug = defaultTenantSlug();
+  const hit = cachedWorld.get(slug);
+  if (hit && Date.now() - hit.at < maxAgeMs) return hit.world;
   const world = loadWorld();
-  cachedWorld = { at: Date.now(), world };
+  perClub(cachedWorld, { at: Date.now(), world });
   world.catch(() => {
-    if (cachedWorld?.world === world) cachedWorld = null;
+    if (cachedWorld.get(slug)?.world === world) cachedWorld.delete(slug);
   });
   return world;
 }
@@ -323,7 +335,7 @@ export function loadWorldCached(maxAgeMs: number): Promise<World> {
 // Bump to recalculate everyone once more (each environment's ranks are kept
 // separately, so production and previews each run it once).
 const RECALC_KEY = `points_recalc_2026_12_achievement_wp${PREFIX ? `:${PREFIX}` : ""}`;
-let pointsSyncedAt = 0;
+const pointsSyncedAt = new Map<string, number>();
 
 /**
  * Play days from the sign-up list, hourly per server instance; the first
@@ -331,8 +343,8 @@ let pointsSyncedAt = 0;
  * response, so nobody waits for it.
  */
 export async function syncPoints(): Promise<void> {
-  if (!process.env.POSTGRES_URL || Date.now() - pointsSyncedAt < 60 * 60 * 1000) return;
-  pointsSyncedAt = Date.now();
+  if (!process.env.POSTGRES_URL || Date.now() - (pointsSyncedAt.get(defaultTenantSlug()) ?? 0) < 60 * 60 * 1000) return;
+  perClub(pointsSyncedAt, Date.now());
   try {
     if (!(await getPlayerSetting(RECALC_KEY))) {
       await recalculateAllPoints();
@@ -342,13 +354,13 @@ export async function syncPoints(): Promise<void> {
     }
     invalidateWorld();
   } catch (err) {
-    pointsSyncedAt = 0;
+    pointsSyncedAt.delete(defaultTenantSlug());
     console.error("[arena] points sync failed:", err);
   }
 }
 
 function syncPointsLater(): void {
-  if (Date.now() - pointsSyncedAt < 60 * 60 * 1000) return;
+  if (Date.now() - (pointsSyncedAt.get(defaultTenantSlug()) ?? 0) < 60 * 60 * 1000) return;
   try {
     after(() => syncPoints());
   } catch {

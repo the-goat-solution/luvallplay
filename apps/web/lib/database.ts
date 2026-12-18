@@ -180,39 +180,42 @@ export function unscopedPool(): PoolLike {
   return rawPool();
 }
 
-// The club this deployment serves, looked up once: as the connection's own
+// The club a statement runs for (the deployment's, or the one a request or
+// job runs as: runAsClub), looked up once per club: as the connection's own
 // role, or, with the app's own login (which has no rights of its own), as
 // the app's role with no club named. The clubs table is a platform table.
-// Remembered with its slug, so a changed TENANT_SLUG is never answered
-// with the previous club's id (audit C7).
-let tenantIdPromise: Promise<number> | null = null;
-let tenantIdSlug: string | null = null;
-/** Whether that lookup has answered (so asking again needs no connection). */
-let tenantIdKnown = false;
+// Remembered BY SLUG, so one club's id is never answered for another (audit
+// C7), and several clubs served by one process (MULTI_CLUB, step 11) don't
+// push each other out.
+const tenantIds = new Map<string, Promise<number>>();
+/** The slugs whose lookup has answered (so asking again needs no connection). */
+const tenantIdsKnown = new Set<string>();
+/** More clubs than this in one process is a bug or an attack: the memo starts again rather than grow. */
+const TENANT_ID_MEMO_MAX = 1000;
 function scopeTenantId(): Promise<number> {
   const slug = defaultTenantSlug();
-  if (tenantIdPromise && tenantIdSlug !== slug) {
-    tenantIdPromise = null;
-    tenantIdKnown = false;
+  const hit = tenantIds.get(slug);
+  if (hit) return hit;
+  if (tenantIds.size >= TENANT_ID_MEMO_MAX) {
+    tenantIds.clear();
+    tenantIdsKnown.clear();
   }
-  if (!tenantIdPromise) {
-    tenantIdSlug = slug;
-    const text = `SELECT id FROM tenants WHERE slug = $1`;
-    const found = (appLogin() ? readScoped(rawPool(), null, text, [slug]) : rawPool().query(text, [slug])) as Promise<{ rows: { id: number }[] }>;
-    const lookup = found
-      .then((r: { rows: { id: number }[] }) => {
-        if (!r.rows[0]) throw new Error(`No club "${slug}" in tenants.`);
-        if (tenantIdPromise === lookup) tenantIdKnown = true;
-        return r.rows[0].id;
-      });
-    // A failed lookup isn't remembered: the next query asks again.
-    lookup.catch(() => {
-      if (tenantIdPromise === lookup) tenantIdPromise = null;
-    });
-    tenantIdPromise = lookup;
-  }
-  return tenantIdPromise;
+  const text = `SELECT id FROM tenants WHERE slug = $1`;
+  const found = (appLogin() ? readScoped(rawPool(), null, text, [slug]) : rawPool().query(text, [slug])) as Promise<{ rows: { id: number }[] }>;
+  const lookup = found.then((r: { rows: { id: number }[] }) => {
+    if (!r.rows[0]) throw new Error(`No club "${slug}" in tenants.`);
+    if (tenantIds.get(slug) === lookup) tenantIdsKnown.add(slug);
+    return r.rows[0].id;
+  });
+  // A failed lookup isn't remembered: the next query asks again.
+  lookup.catch(() => {
+    if (tenantIds.get(slug) === lookup) tenantIds.delete(slug);
+  });
+  tenantIds.set(slug, lookup);
+  return lookup;
 }
+/** Whether the club this statement runs for has had its id looked up already. */
+const tenantIdKnown = (): boolean => tenantIdsKnown.has(defaultTenantSlug());
 
 // Scoped views of the pool, made once per pool.
 let scopedPool: { of: PoolLike; scoped: PoolLike } | null = null;
@@ -269,7 +272,7 @@ async function shadowRead(text: string, params: unknown[] | undefined, sample: n
     const pool = rawPool();
     const spare = () => !held || hasSpareConnection(pool);
     // The club's id is looked up once, and that lookup needs a connection too.
-    if (!tenantIdKnown && !spare()) return;
+    if (!tenantIdKnown() && !spare()) return;
     const id = await scopeTenantId();
     // Compared as a set of rows: without an ORDER BY, the two roles may get
     // the same rows in a different order (their query plans differ), and
@@ -434,8 +437,8 @@ export async function closeDatabase(): Promise<void> {
   scopedOrm = null;
   shadowOrm = null;
   scopedPool = null;
-  tenantIdPromise = null;
-  tenantIdKnown = false;
+  tenantIds.clear();
+  tenantIdsKnown.clear();
   shadowReported.clear();
   const tcp = pgDatabase;
   pgDatabase = null;

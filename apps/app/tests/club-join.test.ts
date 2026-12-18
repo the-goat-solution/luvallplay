@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clubJoin } from "@luvallplay/i18n/club-join";
-import { JOIN_ERRORS, inviteCodeFrom, inviteStep, joinErrorKey, noteLength } from "../src/screens/club/join-logic.ts";
+import { JOIN_ERRORS, clubSiteUrl, nameFromSlug, inviteCodeFrom, isNotHere, inviteStep, joinErrorKey, noteLength } from "../src/screens/club/join-logic.ts";
 
 test("Signed out: the invite asks them to sign in, as before", () => {
   assert.equal(inviteStep({ signedIn: false, slug: "harbour" }), "signin");
@@ -62,4 +62,19 @@ test("Every joining sentence is in Vietnamese too, without an empty one, and no 
       assert.ok(!/\p{Extended_Pictographic}/u.test(String(v)), `${lang}.${k} has an emoji`);
     }
   }
+});
+
+test("A club this app's API doesn't serve (404): its own website, never a silent bounce to Home", () => {
+  assert.equal(inviteStep({ signedIn: true, slug: "one-day-or-day-one", failed: true, notHere: true }), "elsewhere");
+  assert.equal(inviteStep({ signedIn: true, slug: null, failed: true, notHere: true }), "enter");
+  assert.equal(inviteStep({ signedIn: false, slug: "one-day-or-day-one", notHere: true }), "signin");
+  assert.equal(isNotHere({ status: 404, code: "club_not_found" }), true);
+  assert.equal(isNotHere({ status: 0, code: "network" }), false);
+  assert.equal(isNotHere(null), false);
+  assert.equal(clubSiteUrl("one-day-or-day-one"), "https://one-day-or-day-one.luvallplay.com");
+});
+
+test("A club known only by its address is named in words", () => {
+  assert.equal(nameFromSlug("one-day-or-day-one"), "One day or day one");
+  assert.equal(nameFromSlug("harbour"), "Harbour");
 });

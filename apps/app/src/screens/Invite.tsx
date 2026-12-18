@@ -11,7 +11,8 @@ import { Icon } from "../components/Icon.tsx";
 import { navV2Enabled } from "../lib/nav-flag.ts";
 import { SignInForm, SignedOutPage } from "./SignIn.tsx";
 import { useJoinState, useJoinT } from "./club/join-data.ts";
-import { inviteCodeFrom, inviteStep } from "./club/join-logic.ts";
+import { clubSiteUrl, nameFromSlug, inviteCodeFrom, inviteStep, isNotHere } from "./club/join-logic.ts";
+import { OutsideLink } from "../components/OutsideLink.tsx";
 import "../styles/club.css";
 
 const JoinPanel = lazy(() => import("./club/JoinPanel.tsx"));
@@ -45,7 +46,10 @@ function SignedInInvite({ slug, invite, club }: { slug: string | null; invite: s
   const router = useRouter();
   const back = useCanGoBack() && navV2Enabled();
   const words = useT(club);
-  const step = inviteStep({ signedIn: true, slug, action: state.data?.action ?? null, failed: state.isError && !state.data });
+  const joinWords = useJoinT();
+  // The server says it has no such club (404): this app's API serves one club per deployment, so it's elsewhere.
+  const notHere = !state.data && isNotHere(state.error);
+  const step = inviteStep({ signedIn: true, slug, action: state.data?.action ?? null, failed: state.isError && !state.data, notHere });
   const enter = () => {
     if (slug) store.set({ club: slug });
     void navigate({ to: "/home", replace: true });
@@ -55,6 +59,29 @@ function SignedInInvite({ slug, invite, club }: { slug: string | null; invite: s
     if (step === "enter") enter();
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (step === "elsewhere" && slug) {
+    // This club's players use its own website for now (the app serves one club per deployment): say so, with the way there.
+    const name = club?.club.name ?? nameFromSlug(slug);
+    return (
+      <>
+        {back && (
+          <button type="button" className="button button-small signed-out-back" onClick={() => router.history.back()}>
+            <Icon name="chevronLeft" size={18} />
+            {words("nav_back")}
+          </button>
+        )}
+        <SignedOutPage club={club}>
+          <div className="card stack" data-join="elsewhere">
+            <h2>{joinWords("elsewhere_title", { club: name })}</h2>
+            <p>{joinWords("elsewhere_body", { club: name })}</p>
+            <div className="actions">
+              <OutsideLink href={clubSiteUrl(slug)} className="button button-primary">{joinWords("elsewhere_open", { club: name })}</OutsideLink>
+            </div>
+          </div>
+        </SignedOutPage>
+      </>
+    );
+  }
   if (step === "enter" || step === "loading" || !state.data || !slug) return <Splash />;
   return (
     <>

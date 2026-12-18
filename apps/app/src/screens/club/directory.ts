@@ -2,7 +2,7 @@
 // distances, sports and cities are worked out here. Used by Find a club (FindClubs.tsx) and the Clubs tab's own search.
 import { useEffect } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { api } from "../../app.ts";
+import { api, withClubApis } from "../../app.ts";
 import { useWho } from "../../hooks.tsx";
 
 export const DIRECTORY_PAGE = 30;
@@ -15,7 +15,7 @@ export function useEveryClub(wanted = true) {
     queryKey: ["club-directory", who, "every"],
     enabled: !!who && wanted,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => api.clubs.directory({ limit: DIRECTORY_PAGE, cursor: pageParam }, { signal }),
+    queryFn: async ({ pageParam, signal }) => withClubApis(await api.clubs.directory({ limit: DIRECTORY_PAGE, cursor: pageParam }, { signal })),
     getNextPageParam: (last, pages) => (pages.length < MOST_PAGES ? (last.nextCursor ?? undefined) : undefined),
     staleTime: 60_000,
   });

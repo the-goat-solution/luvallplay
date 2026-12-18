@@ -4,7 +4,7 @@ import { createContext, createElement, useContext, useEffect, useMemo, useSyncEx
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import type { ResponseOf } from "@luvallplay/api/contract";
-import { api, apiForClub, storage, store } from "./app.ts";
+import { api, apiForClub, storage, store, withClubApis } from "./app.ts";
 import { ownerOf } from "./lib/offline.ts";
 import { langs, loadLang, pickLang, translator, type Lang, type T, type UiLang } from "./lib/messages.ts";
 import type { Prefs } from "./lib/store.ts";
@@ -38,7 +38,7 @@ export function useSession() {
 
 export function useClubs() {
   const who = useWho();
-  return useQuery({ queryKey: ["clubs", who], queryFn: ({ signal }) => api.clubs.list({ signal }), enabled: !!who, staleTime: 60_000 });
+  return useQuery({ queryKey: ["clubs", who], queryFn: async ({ signal }) => withClubApis(await api.clubs.list({ signal })), enabled: !!who, staleTime: 60_000 });
 }
 
 /** The last config seen for a club, so its look is there at once on the next start. */

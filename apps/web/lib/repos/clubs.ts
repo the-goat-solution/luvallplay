@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { orm, schema } from "../database.ts";
+import { orm, schema, sql } from "../database.ts";
 
 const { tenants, club_members } = schema;
 
@@ -29,4 +29,28 @@ export async function getClubPresentation(slug: string): Promise<ClubPresentatio
     .where(eq(tenants.slug, slug))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/**
+ * Every club a person belongs to, across clubs (MULTI_CLUB, Phase 3 step 11):
+ * under TENANT_SCOPE=enforce club_members shows only the club a statement
+ * runs as, so this asks the database's player_clubs_of() (migration 0071,
+ * SECURITY DEFINER, the app's role only), which answers for this one account
+ * only. Null when the function isn't there yet (the migration hasn't run):
+ * the caller then lists as before.
+ */
+export async function listAllClubsForPlayer(playerId: number): Promise<ClubMembershipRow[] | null> {
+  try {
+    const { rows } = await sql.query<ClubMembershipRow>(
+      `SELECT t.slug, t.name, t.region, m.role, m.status, t.theme
+       FROM player_clubs_of($1) m JOIN tenants t ON t.id = m.club_id
+       ORDER BY t.name, t.id`,
+      [playerId],
+    );
+    return rows;
+  } catch (err) {
+    // 42883: no such function (before migration 0071).
+    if ((err as { code?: string })?.code === "42883") return null;
+    throw err;
+  }
 }

@@ -4225,6 +4225,19 @@ BEGIN
   GET DIAGNOSTICS changed = ROW_COUNT;
   RETURN changed > 0;
 END $function$;
+CREATE OR REPLACE FUNCTION public.player_clubs_of(p_player_id integer)
+ RETURNS TABLE(club_id integer, role text, status text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT cm.tenant_id, cm.role, cm.status
+  FROM club_members cm
+  JOIN tenants t ON t.id = cm.tenant_id
+  JOIN players p ON p.id = cm.user_id AND p.deleted_at IS NULL
+  WHERE cm.user_id = p_player_id AND t.status = 'active'
+  ORDER BY cm.tenant_id
+$function$;
 CREATE OR REPLACE FUNCTION public.player_photos_purpose_is_fixed()
  RETURNS trigger
  LANGUAGE plpgsql

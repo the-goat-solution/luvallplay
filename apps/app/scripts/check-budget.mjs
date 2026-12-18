@@ -52,7 +52,10 @@ import path from "node:path";
 // Marketplace v2 screens' shared styles and the Vietnamese cut-off fixes; the 3.0.0 build measured 18.9 KB.
 // js: 164 (was 162.9; owner decision 10 Dec 2026) for Home's "posts that involve me" highlights and the Community/Marketplace
 // routes in the shared client and router (the 3.0.0 build measured 163.9 KB); the screens themselves stay in lazy chunks.
-const BUDGET_KB = { js: 164, css: 19, fonts: 150 };
+// js: 164.1 (was 164; owner decision 18 Dec 2026) for the per-club words and terms hook in the shared words code
+// (packages/i18n/src/format.ts: a server serving several clubs answers for the club its work runs as; the app never
+// sets it). About 0.04 KB gzipped on the first screen; the app's own club-API memory is in a lazy chunk.
+const BUDGET_KB = { js: 164.1, css: 19, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

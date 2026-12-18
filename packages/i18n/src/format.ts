@@ -66,7 +66,25 @@ let terms: Required<Terms> = { ...NEUTRAL_TERMS, localized: {} };
 
 /** Use this club's names in every translated string from now on. */
 export function setTerms(next: Terms): void {
-  terms = {
+  terms = fullTerms(next);
+}
+/**
+ * The terms (and, below, the club words) are one value per process: the
+ * deployment's club. A server that runs work for several clubs (Phase 3
+ * step 11, MULTI_CLUB) answers for the club the work runs as through this
+ * hook; it returns undefined to keep the process's own value (the client,
+ * and any work for the deployment's own club).
+ */
+let termsResolver: (() => Required<Terms> | undefined) | null = null;
+let wordsResolver: (() => ClubWords | undefined) | null = null;
+export function setClubResolvers(resolvers: { terms?: () => Required<Terms> | undefined; words?: () => ClubWords | undefined }): void {
+  termsResolver = resolvers.terms ?? null;
+  wordsResolver = resolvers.words ?? null;
+}
+
+/** A club's terms as setTerms() would store them (the neutral name where it has none). */
+export function fullTerms(next: Terms): Required<Terms> {
+  return {
     pointsName: next.pointsName || NEUTRAL_TERMS.pointsName,
     visionName: next.visionName || NEUTRAL_TERMS.visionName,
     alphaName: next.alphaName || NEUTRAL_TERMS.alphaName,
@@ -74,8 +92,9 @@ export function setTerms(next: Terms): void {
     localized: next.localized ?? {},
   };
 }
+
 export function currentTerms(): Required<Terms> {
-  return terms;
+  return termsResolver?.() ?? terms;
 }
 
 /**
@@ -100,7 +119,9 @@ export function setClubWords(next: ClubWords): void {
 export function format(template: string, vars?: Vars, lang?: string): string {
   let s = template;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
-  for (const [k, v] of Object.entries(clubWords)) if (v && typeof v === "string" && s.includes(`{${k}}`)) s = s.split(`{${k}}`).join(v);
+  const words = wordsResolver?.() ?? clubWords;
+  for (const [k, v] of Object.entries(words)) if (v && typeof v === "string" && s.includes(`{${k}}`)) s = s.split(`{${k}}`).join(v);
+  const terms = currentTerms();
   const own = lang ? terms.localized?.[lang] : undefined;
   if (s.includes("{pointsName}")) s = s.split("{pointsName}").join(own?.pointsName ?? terms.pointsName);
   if (s.includes("{visionName}")) s = s.split("{visionName}").join(own?.visionName ?? terms.visionName);

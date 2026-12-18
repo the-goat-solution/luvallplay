@@ -14,7 +14,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { routeOwner } from "@luvallplay/modules";
 import { enabledModules } from "./club-modules.ts";
 import { deploymentRegion } from "./tenant-routing.ts";
-import { setClubContextReader, tenantSlugSetting } from "./tenant-settings.ts";
+import { otherClubInContext, setClubContextReader, tenantSlugSetting } from "./tenant-settings.ts";
 
 const running = new AsyncLocalStorage<string>();
 setClubContextReader(() => running.getStore());
@@ -65,6 +65,8 @@ export async function forEachClub<T>(db: Db, path: string, job: (club: string) =
       await runAsClub(club, async (): Promise<ClubRun<T>> => {
         try {
           if (owner && owner !== "core" && !(await enabledModules(db)).has(owner)) return { club, ran: false, skipped: `${owner} is off` };
+          // Several clubs per deployment (MULTI_CLUB): another club's emails carry its own name and links (lib/club-context.ts).
+          if (otherClubInContext()) await (await import("./club-context.ts")).enterOtherClub(db);
           return { club, ran: true, result: await job(club) };
         } catch (err) {
           console.error(`[cron] ${path} failed for ${club}:`, err);

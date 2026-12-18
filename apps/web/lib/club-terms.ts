@@ -7,9 +7,9 @@
 //
 // One club per deployment (until step 11 gives each request its club), so
 // one set of names per server process is correct today.
-import { currentTerms, format, setTerms, type Terms } from "@luvallplay/i18n";
+import { NEUTRAL_TERMS, currentTerms, format, fullTerms, setClubResolvers, setTerms, type ClubWords, type Terms } from "@luvallplay/i18n";
 import { CLUB_TERMS } from "./constants.ts";
-import { BUILT_IN_CLUB, DeploymentSettingsError, tenantSlugSetting } from "./tenant-settings.ts";
+import { BUILT_IN_CLUB, DeploymentSettingsError, otherClubInContext, tenantSlugSetting } from "./tenant-settings.ts";
 
 // Three Wolves' names only on Three Wolves' deployment (audit C7). Any other
 // club starts from the neutral names ("Points", "Vision") until its settings
@@ -25,9 +25,43 @@ function builtInClub(): boolean {
 }
 if (builtInClub()) setTerms(CLUB_TERMS);
 
+// Several clubs per deployment (MULTI_CLUB, Phase 3 step 11): work running as
+// a club other than the deployment's own (otherClubInContext) reads that
+// club's names and words, kept here per club, never the process's one set
+// (which stays the deployment's club's). Before a club's names are applied
+// in this process it gets the neutral ones, never another club's.
+const otherTerms = new Map<string, Required<Terms>>();
+const otherWords = new Map<string, ClubWords>();
+const NEUTRAL: Required<Terms> = { ...NEUTRAL_TERMS, localized: {} };
+const NO_WORDS: ClubWords = { clubName: "", city: "", currency: "" };
+setClubResolvers({
+  terms: () => {
+    const other = otherClubInContext();
+    return other ? (otherTerms.get(other) ?? (other === BUILT_IN_CLUB ? fullTerms(CLUB_TERMS) : NEUTRAL)) : undefined;
+  },
+  words: () => {
+    const other = otherClubInContext();
+    return other ? (otherWords.get(other) ?? NO_WORDS) : undefined;
+  },
+});
+
 /** Use the club's names from its settings. */
 export function applyClubTerms(terms: Terms): void {
+  const other = otherClubInContext();
+  if (other) {
+    if (otherTerms.size >= 1000) otherTerms.clear();
+    otherTerms.set(other, fullTerms(terms));
+    return;
+  }
   setTerms(terms);
+}
+
+/** The club's name and town for the website's words ({clubName}, {city}), for work running as another club (server only). */
+export function applyOtherClubWords(words: ClubWords): void {
+  const other = otherClubInContext();
+  if (!other) return;
+  if (otherWords.size >= 1000) otherWords.clear();
+  otherWords.set(other, words);
 }
 
 /** The club's name for its points ("Wolf Points" at Three Wolves), in `lang`'s own wording when it has one. */

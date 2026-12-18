@@ -5,7 +5,8 @@
 import { lazy, Suspense, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCanGoBack, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router";
-import { api, clubApis, store, withClubApis } from "../app.ts";
+import { api, store } from "../app.ts";
+import { clubApis, withClubApis } from "../lib/club-apis.ts";
 import { Notice, Splash } from "../Frame.tsx";
 import { useClubConfig, usePrefs, useT, useWho, type ClubConfig } from "../hooks.tsx";
 import { Icon } from "../components/Icon.tsx";

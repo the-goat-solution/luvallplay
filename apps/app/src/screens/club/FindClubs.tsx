@@ -6,7 +6,8 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { api, withClubApis } from "../../app.ts";
+import { api } from "../../app.ts";
+import { withClubApis } from "../../lib/club-apis.ts";
 import { useClubConfigs, useClubs, useLang, useT, useWho } from "../../hooks.tsx";
 import { useClubLook, type LookSource } from "../../components/club-look.ts";
 import { ClubBadge } from "../../components/ClubTag.tsx";

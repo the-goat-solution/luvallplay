@@ -2,7 +2,8 @@
 // distances, sports and cities are worked out here. Used by Find a club (FindClubs.tsx) and the Clubs tab's own search.
 import { useEffect } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { api, withClubApis } from "../../app.ts";
+import { api } from "../../app.ts";
+import { withClubApis } from "../../lib/club-apis.ts";
 import { useWho } from "../../hooks.tsx";
 
 export const DIRECTORY_PAGE = 30;

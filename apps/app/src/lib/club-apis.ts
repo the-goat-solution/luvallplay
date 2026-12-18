@@ -25,3 +25,12 @@ export function clubApiBases(max = 500): ClubApiBases {
     of: (slug) => (slug ? known.get(slug) : undefined),
   };
 }
+
+/** Where each club's API is, as the club list and the directory last said. Lives here, not in app.ts, so the first screen doesn't carry it. */
+export const clubApis = clubApiBases();
+
+/** Remembers the clubs' API bases from a server's answer (clubs.list, clubs.directory), and gives the answer back. */
+export function withClubApis<R extends { clubs: readonly { slug: string; apiBase?: string | null }[] }>(answer: R): R {
+  clubApis.remember(answer.clubs);
+  return answer;
+}

@@ -3,7 +3,6 @@ import { createTransport } from "@luvallplay/api/client";
 import { createApi, type Api } from "@luvallplay/api/client.gen";
 import { API_PREFIX } from "@luvallplay/api/routes";
 import { trustedHost } from "./lib/api-host.ts";
-import { clubApiBases } from "./lib/club-apis.ts";
 import { nativeSecrets } from "./lib/native/secure-storage.ts";
 import { browserStorage } from "./lib/storage.ts";
 import { createStore } from "./lib/store.ts";
@@ -50,13 +49,4 @@ export function apiForClub(apiBase: string | undefined): Api {
 /** The host a club's API calls go to ("" for this page's own origin). */
 export function clubHost(apiBase: string | undefined): string {
   return trustedHost(apiBase, API_PREFIX, HOME_HOST, globalThis.location?.origin ?? "", TRUSTED_HOSTS);
-}
-
-/** Where each club's API is, as the club list and the directory last said (lib/club-apis.ts). */
-export const clubApis = clubApiBases();
-
-/** Remembers the clubs' API bases from a server's answer (clubs.list, clubs.directory), and gives the answer back. */
-export function withClubApis<R extends { clubs: readonly { slug: string; apiBase?: string | null }[] }>(answer: R): R {
-  clubApis.remember(answer.clubs);
-  return answer;
 }

@@ -124,13 +124,16 @@ export async function compareClubConfig(db: Db, slug = defaultTenantSlug()): Pro
 // One answer per server instance per minute: settings are read on most
 // requests and change a few times a year.
 const TTL_MS = 60_000;
-// Keyed by the club, so a cached answer is never another club's (audit C7).
-let cached: { at: number; slug: string; config: ClubConfig } | null = null;
+// Keyed by the club, so a cached answer is never another club's (audit C7),
+// and one per club, so several clubs served by one process (MULTI_CLUB,
+// step 11) each keep theirs.
+const cached = new Map<string, { at: number; config: ClubConfig }>();
+const CACHE_MAX_CLUBS = 1000;
 let lastLogged = "";
 
 /** For tests, and after an admin saves settings. */
 export function resetClubConfigCache(): void {
-  cached = null;
+  cached.clear();
   lastLogged = "";
 }
 
@@ -163,7 +166,8 @@ export async function getClubConfig(db: Db, now = Date.now()): Promise<ClubConfi
   const builtIn = slug === BUILT_IN_CLUB;
   const source = builtIn ? settingsSource() : "database";
   if (source === "constants") return DEFAULT_CLUB_CONFIG;
-  if (cached && cached.slug === slug && now - cached.at < TTL_MS) return cached.config;
+  const hit = cached.get(slug);
+  if (hit && now - hit.at < TTL_MS) return hit.config;
   let config = DEFAULT_CLUB_CONFIG;
   try {
     const stored = await loadClubConfigFromDb(db, slug);
@@ -182,6 +186,7 @@ export async function getClubConfig(db: Db, now = Date.now()): Promise<ClubConfi
     if (!builtIn) throw err;
     logOnce("unreadable", [String((err as Error)?.message ?? err).slice(0, 200)]);
   }
-  cached = { at: now, slug, config };
+  if (cached.size >= CACHE_MAX_CLUBS) cached.clear();
+  cached.set(slug, { at: now, config });
   return config;
 }

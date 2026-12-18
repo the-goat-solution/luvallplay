@@ -25,7 +25,7 @@ export const DIRECTORY_MIN_MEMBERS = 5;
 /** A shown count is rounded down to a multiple of this. */
 export const DIRECTORY_COUNT_STEP = 5;
 
-export type DirectoryClub = { slug: string; name: string; logoUrl: string | null; sports: string[]; city: string | null; memberCount: number | null; latitude: number | null; longitude: number | null; country: string | null; theme: ResolvedClubTheme };
+export type DirectoryClub = { slug: string; name: string; logoUrl: string | null; sports: string[]; city: string | null; memberCount: number | null; latitude: number | null; longitude: number | null; country: string | null; theme: ResolvedClubTheme; apiBase: string | null };
 export type DirectoryPage = { clubs: DirectoryClub[]; nextCursor: string | null };
 
 export function directoryMemberCount(n: number): number | null {
@@ -72,10 +72,16 @@ function directoryOf(theme: unknown): Pick<DirectoryClub, "city" | "logoUrl" | "
 export type DirectoryInput = { q?: string; limit?: number; cursor?: string };
 
 /**
+ * Where a listed club's API is, for the app (MULTI_CLUB, Phase 3 step 11): given the club's slug and region, the API
+ * base that serves it, or null when this deployment can't say one does (the app then asks its own host, as before).
+ */
+export type ApiBaseFor = (club: { slug: string; region: string }) => string | null;
+
+/**
  * One page of listed clubs, by folded name then id. Null when the cursor is not one this endpoint made. `origin`: the
  * address the app reached us by, for a look's files (lib/app-club-look.ts).
  */
-export async function listDirectory(input: DirectoryInput, origin = ""): Promise<DirectoryPage | null> {
+export async function listDirectory(input: DirectoryInput, origin = "", apiBaseFor: ApiBaseFor = () => null): Promise<DirectoryPage | null> {
   const limit = Math.min(Math.max(Math.trunc(input.limit ?? 20), 1), DIRECTORY_MAX_LIMIT);
   const after = input.cursor ? decodeDirectoryCursor(input.cursor) : null;
   if (input.cursor && !after) return null;
@@ -97,8 +103,8 @@ export async function listDirectory(input: DirectoryInput, origin = ""): Promise
   }
   params.push(limit + 1);
   const text = `
-    SELECT id, slug, name, sports, theme, country, fname FROM (
-      SELECT id, slug, name, sports, theme, country, status, privacy_level,
+    SELECT id, slug, name, sports, theme, country, region, fname FROM (
+      SELECT id, slug, name, sports, theme, country, region, status, privacy_level,
              ${sqlFold("name")} AS fname,
              ${sqlFold("city_text")} AS fcity
       FROM (SELECT tenants.*, COALESCE(theme #>> '{directory,city}', '') AS city_text, COALESCE(to_jsonb(tenants) ->> 'privacy', 'public') AS privacy_level FROM tenants) x
@@ -106,7 +112,7 @@ export async function listDirectory(input: DirectoryInput, origin = ""): Promise
     WHERE ${where.join(" AND ")}
     ORDER BY fname, id
     LIMIT $${params.length}`;
-  const rows = (await sql.query<{ id: number; slug: string; name: string; sports: string[]; theme: unknown; country: string | null; fname: string }>(text, params)).rows;
+  const rows = (await sql.query<{ id: number; slug: string; name: string; sports: string[]; theme: unknown; country: string | null; region: string; fname: string }>(text, params)).rows;
 
   const page = rows.slice(0, limit);
   const counts = new Map<number, number>();
@@ -133,6 +139,7 @@ export async function listDirectory(input: DirectoryInput, origin = ""): Promise
       longitude: d.longitude,
       country: typeof r.country === "string" && /^[A-Z]{2}$/.test(r.country) ? r.country : null,
       theme: appClubTheme(r.theme, r.slug, origin),
+      apiBase: apiBaseFor({ slug: r.slug, region: r.region }),
     };
   });
   const last = page[page.length - 1];

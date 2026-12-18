@@ -19,11 +19,16 @@
 // cached for a minute), then the tenants table. A host neither knows is
 // unknown. If neither can answer, nothing is served.
 //
-// Until reads are tenant-aware (step 11) a deployment holds one club's
-// data, so a host that resolves to a different club in the same region is
-// refused too.
+// One club per deployment (the default): a host that resolves to a different
+// club in the same region is refused too. With MULTI_CLUB active (step 11;
+// lib/tenant-settings.ts) such a host is served for the players' app API
+// only (/api/v1/app/…), where the club is named in the path and every request
+// runs as that club (lib/app-api.ts). Its website pages and every other route
+// stay refused: a page is rendered for the deployment's club, and nothing
+// yet carries another club from the host into a page.
 import { classifyHost, decideHost, hostKey, normalizeHost, refusalStatus, type HostDecision, type LookupResult, type RoutingOptions } from "@luvallplay/core/host-routing";
 import { defaultTenantSlug } from "./tenant-members.ts";
+import { multiClubActive } from "./tenant-settings.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 
@@ -132,15 +137,39 @@ export function hostLookup(db: Db, options: RoutingOptions, now: () => number = 
 // ── The decision for a request ──────────────────────────────────────────────
 
 export type RouteVerdict =
-  | { serve: true; decision: HostDecision }
+  /** `appApiOnly`: another club of this region, served for the players' app API only (MULTI_CLUB). */
+  | { serve: true; decision: HostDecision; appApiOnly?: true }
   | { serve: false; decision: HostDecision; status: number; reason: string };
 
+/** The players' app API, where a request names its club in the path and runs as it (lib/app-api.ts). */
+export const APP_API_PREFIX = "/api/v1/app/";
+
+/**
+ * The verdict for one path: another club's host (MULTI_CLUB) is served for
+ * the players' app API only; its pages and every other route are refused,
+ * as one club per deployment refuses them.
+ */
+export function verdictForPath(verdict: RouteVerdict, path: string): RouteVerdict {
+  if (verdict.serve && verdict.appApiOnly && !path.startsWith(APP_API_PREFIX)) return { serve: false, decision: verdict.decision, status: 404, reason: "another-club" };
+  return verdict;
+}
+
 /** Whether this deployment serves the host, and if not, with which status. */
-export async function routeHost(db: Db, rawHost: string | null | undefined, options: RoutingOptions = routingOptions(), lookup = hostLookup(db, options)): Promise<RouteVerdict> {
+export async function routeHost(
+  db: Db,
+  rawHost: string | null | undefined,
+  options: RoutingOptions = routingOptions(),
+  lookup = hostLookup(db, options),
+  multiClub = multiClubActive(),
+): Promise<RouteVerdict> {
   const decision = await decideHost(rawHost, lookup, options);
   if (decision.action === "serve") {
-    // One club per deployment until reads are tenant-aware (step 11).
-    if (decision.tenant !== options.deploymentTenant) return { serve: false, decision, status: 404, reason: "another-club" };
+    if (decision.tenant !== options.deploymentTenant) {
+      // decideHost has already refused another region's club (421): this is one of ours.
+      if (multiClub) return { serve: true, decision, appApiOnly: true };
+      // One club per deployment.
+      return { serve: false, decision, status: 404, reason: "another-club" };
+    }
     return { serve: true, decision };
   }
   if (decision.action === "platform") {

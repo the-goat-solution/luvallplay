@@ -86,6 +86,11 @@ export const directoryClubSchema = z.object({
   theme: clubThemeSchema.optional(),
   /** The club's country, two capital letters (ISO 3166-1), so "NZ" or "New Zealand" finds it (absent from an older server). */
   country: z.string().regex(/^[A-Z]{2}$/).nullable().optional(),
+  /**
+   * Where this club's API lives (ending in /api/v1/app) when the server that answered can say: the club is served there
+   * (its own club, or any club of its region once it serves several). Null or absent: ask the app's own API host.
+   */
+  apiBase: z.string().nullable().optional(),
 });
 export const directoryResponse = z.object({
   clubs: z.array(directoryClubSchema),

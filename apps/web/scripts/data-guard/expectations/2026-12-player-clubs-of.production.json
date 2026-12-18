@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-player-clubs-of (production run)",
+  "description": "One account's clubs across clubs (migration 0071_player_clubs_of, production run): one new function, player_clubs_of(integer), SECURITY DEFINER, STABLE, search_path public, pg_temp, EXECUTE revoked from PUBLIC and granted to luvallplay_app only. No table, column, index, policy, row, account, email, phone, session, role or membership changes. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

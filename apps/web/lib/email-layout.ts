@@ -1,5 +1,6 @@
 import { clubContactEmail, clubEmailLogoPath, clubName, clubPlace, currentClubBrand } from "./club-brand";
 import { emailStoreLinksHtml } from "./store-links";
+import { otherClubSiteUrl } from "./club-site-url.ts";
 // Shared branded HTML shell for every transactional email the app sends
 // (via lib/email.ts and lib/notify.ts). Table-based layout with inline
 // styles only — the safe subset that survives Gmail/Outlook/Apple Mail
@@ -72,6 +73,9 @@ export function contactFooterNoteText(): string {
 // URL (rather than a base64 data: URI) is what actually renders across
 // Outlook/Gmail/Apple Mail, so this must resolve to a real deployed origin.
 export function getSiteUrl(): string {
+  // Work running as a club other than the deployment's own (MULTI_CLUB): that club's own address, never this one's.
+  const other = otherClubSiteUrl();
+  if (other) return other;
   const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
   if (explicit) return explicit;
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;

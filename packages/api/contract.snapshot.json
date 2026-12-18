@@ -4067,6 +4067,11 @@
             "of": {
               "t": "object",
               "fields": {
+                "apiBase": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
                 "city": {
                   "t": "string",
                   "nullable": true

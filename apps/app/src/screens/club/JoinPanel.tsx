@@ -9,10 +9,10 @@ import { joinErrorKey, noteLength } from "./join-logic.ts";
 
 const NOTE_MAX = 300;
 
-export default function JoinPanel({ slug, clubName, invite, state, onJoined }: { slug: string; clubName: string; invite: string | undefined; state: JoinState; onJoined: () => void }) {
+export default function JoinPanel({ slug, clubName, invite, state, onJoined, apiBase }: { slug: string; clubName: string; invite: string | undefined; state: JoinState; onJoined: () => void; apiBase?: string }) {
   const t = useJoinT();
   const id = useId();
-  const { join, withdraw } = useJoinActions(slug, invite);
+  const { join, withdraw } = useJoinActions(slug, invite, apiBase);
   const [note, setNote] = useState("");
   const failure = [join, withdraw].find((m) => m.isError)?.error;
   const busy = join.isPending || withdraw.isPending;

@@ -34,7 +34,7 @@ import {
   MEMBERSHIP_ACCESS_DAYS,
   type MembershipDay,
 } from "./constants.ts";
-import { BUILT_IN_CLUB, DeploymentSettingsError, tenantSlugSetting } from "./tenant-settings.ts";
+import { BUILT_IN_CLUB, DeploymentSettingsError, otherClubInContext, tenantSlugSetting } from "./tenant-settings.ts";
 
 /** The colours and type an email is drawn in (lib/email-layout.ts). */
 export type EmailPalette = {
@@ -205,92 +205,115 @@ function startingBrand(): ClubBrand {
     if (!(err instanceof DeploymentSettingsError)) throw err;
     slug = "";
   }
+  return neutralBrand(slug);
+}
+
+/** A club's brand before its settings are applied: its slug for a name, and nothing of Three Wolves' but for Three Wolves. */
+function neutralBrand(slug: string): ClubBrand {
   if (slug === BUILT_IN_CLUB) return BUILT_IN_BRAND;
   return { ...BUILT_IN_BRAND, slug, name: slug, shortName: slug, place: "", contactEmail: "", bankAccountName: "", bankAccountNumber: "", emailLogoPath: "", emailLogoDarkPath: "", email: emailPaletteOf(null, slug) };
 }
 
 let current: ClubBrand = startingBrand();
 
+// Several clubs per deployment (MULTI_CLUB, Phase 3 step 11): work running as
+// a club other than the deployment's own (otherClubInContext) reads and
+// applies that club's brand here, never `current`, which stays the
+// deployment's club's. A club whose brand hasn't been applied in this
+// process gets its neutral brand: never another club's name, inbox or bank
+// account.
+const others = new Map<string, ClubBrand>();
+
 /** Use this club's brand from now on (one club per deployment; see the top of the file). */
 export function applyClubBrand(brand: ClubBrand): void {
+  const other = otherClubInContext();
+  if (other) {
+    // Only the brand of the club the work runs as is kept for it.
+    if (brand.slug !== other) return;
+    if (others.size >= 1000) others.clear();
+    others.set(other, brand);
+    return;
+  }
   current = brand;
 }
 
 /** The brand the helpers below answer with. */
 export function currentClubBrand(): ClubBrand {
+  const other = otherClubInContext();
+  if (other) return others.get(other) ?? neutralBrand(other);
   return current;
 }
 
 /** The club's full name ("… Badminton Club"): letterheads, report headers, file authors. */
 export function clubName(): string {
-  return current.name;
+  return currentClubBrand().name;
 }
 
 /** The club's short name: the admin's top-left corner, email subjects, payment descriptions. */
 export function clubShortName(): string {
-  return current.shortName;
+  return currentClubBrand().shortName;
 }
 
 /** Where the club is, as an email footer says it ("Christchurch, NZ"). */
 export function clubPlace(): string {
-  return current.place;
+  return currentClubBrand().place;
 }
 
 /** The club's public inbox: shown to members, and where alerts go when no other address is set. */
 export function clubContactEmail(): string {
-  return current.contactEmail;
+  return currentClubBrand().contactEmail;
 }
 
 /** The account members pay by bank transfer, or null when the club hasn't given both its name and number. */
 export function clubBankAccount(): { name: string; number: string } | null {
-  return current.bankAccountName && current.bankAccountNumber ? { name: current.bankAccountName, number: current.bankAccountNumber } : null;
+  return currentClubBrand().bankAccountName && currentClubBrand().bankAccountNumber ? { name: currentClubBrand().bankAccountName, number: currentClubBrand().bankAccountNumber } : null;
 }
 
 /** The club's logo for emails, as a path under the site ("/uploads/…"); `dark` is the one for dark backgrounds. */
 export function clubEmailLogoPath(dark = false): string {
-  return dark ? current.emailLogoDarkPath : current.emailLogoPath;
+  return dark ? currentClubBrand().emailLogoDarkPath : currentClubBrand().emailLogoPath;
 }
 
 /** An amount in major units with the currency code, as receipts and emails write it: "NZD $33.00". */
 export function clubAmountWithCode(major: number): string {
-  return `${current.currency} ${new Intl.NumberFormat(clubLocale(), { style: "currency", currency: current.currency }).format(major)}`;
+  return `${currentClubBrand().currency} ${new Intl.NumberFormat(clubLocale(), { style: "currency", currency: currentClubBrand().currency }).format(major)}`;
 }
 
 /** The club's slug, for file names ("<slug>-financials.xlsx"). */
 export function clubSlug(): string {
-  return current.slug;
+  return currentClubBrand().slug;
 }
 
 /** The locale the club's dates and numbers are written in. */
 export function clubLocale(): string {
-  return current.locale;
+  return currentClubBrand().locale;
 }
 
 /** The club's currency code as people read it ("NZD"), for field labels. */
 export function clubCurrencyCode(): string {
-  return current.currency;
+  return currentClubBrand().currency;
 }
 
 /** A round amount in major units, written for a sentence: "$0", "$1,000,000". */
 export function clubRoundAmount(major: number): string {
-  return new Intl.NumberFormat(clubLocale(), { style: "currency", currency: current.currency, maximumFractionDigits: 0 }).format(major);
+  return new Intl.NumberFormat(clubLocale(), { style: "currency", currency: currentClubBrand().currency, maximumFractionDigits: 0 }).format(major);
 }
 
 /** A date in the club's locale. Pass `timeZone: "UTC"` for a calendar day key, nothing for an instant (the club's time zone). */
 export function clubDate(value: Date | string | number, options: Intl.DateTimeFormatOptions = {}): string {
-  return new Date(value).toLocaleDateString(clubLocale(), { timeZone: current.timeZone, ...options });
+  return new Date(value).toLocaleDateString(clubLocale(), { timeZone: currentClubBrand().timeZone, ...options });
 }
 
 /** A date and time in the club's locale and time zone. */
 export function clubDateTime(value: Date | string | number, options: Intl.DateTimeFormatOptions = {}): string {
-  return new Date(value).toLocaleString(clubLocale(), { timeZone: current.timeZone, ...options });
+  return new Date(value).toLocaleString(clubLocale(), { timeZone: currentClubBrand().timeZone, ...options });
 }
 
 // ── Membership days ─────────────────────────────────────────────────────────
 
 /** The weekdays a membership can be for, in the club's order. */
 export function membershipDays(): MembershipDay[] {
-  return [...current.membershipDays];
+  return [...currentClubBrand().membershipDays];
 }
 
 /** A posted value as one of the club's membership days (the first one when it isn't). */

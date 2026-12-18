@@ -32,6 +32,10 @@ const en = {
   invite_only_body: "Ask someone at {club} for its invite link, then open it on this device.",
   blocked_body: "You can't join {club} right now. Ask the club if you think this is a mistake.",
   go_home: "Go to Home",
+  // A club the app can't open yet: its players use its website.
+  elsewhere_title: "{club} is on its own website",
+  elsewhere_body: "{club} isn't in the app yet. Its play days, sign-in and bookings are on the club's website.",
+  elsewhere_open: "Open {club}'s website",
   // The owners' and admins' part.
   admin_title: "Joining {club}",
   admin_sub: "Who can join, your invite link, and requests waiting for an answer.",
@@ -108,6 +112,9 @@ const vi: Messages<ClubJoinKey> = {
   invite_only_body: "Hãy xin một người ở {club} đường dẫn mời, rồi mở đường dẫn đó trên thiết bị này.",
   blocked_body: "Hiện bạn không thể tham gia {club}. Nếu bạn nghĩ đây là nhầm lẫn, hãy hỏi câu lạc bộ.",
   go_home: "Về trang chủ",
+  elsewhere_title: "{club} có trang web riêng",
+  elsewhere_body: "{club} chưa có trong ứng dụng. Buổi chơi, đăng nhập và đặt chỗ nằm trên trang web của câu lạc bộ.",
+  elsewhere_open: "Mở trang web của {club}",
   admin_title: "Tham gia {club}",
   admin_sub: "Ai có thể tham gia, đường dẫn mời của bạn và các yêu cầu đang chờ trả lời.",
   level_legend: "Ai có thể tham gia",

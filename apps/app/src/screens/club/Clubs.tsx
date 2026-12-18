@@ -7,6 +7,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api, apiForClub } from "../../app.ts";
+import { withClubApis } from "../../lib/club-apis.ts";
 import { useClubConfigs, useClubs, useLang, useUiLang, useT, useWho, type Club, type ClubConfig } from "../../hooks.tsx";
 import { useClubLook, type LookSource } from "../../components/club-look.ts";
 import { ClubBadge } from "../../components/ClubTag.tsx";
@@ -98,7 +99,7 @@ export default function ClubsScreen() {
     queryKey: ["club-directory", who, "discover"],
     enabled: !!who,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => api.clubs.directory({ limit: PAGE, cursor: pageParam }, { signal }),
+    queryFn: async ({ pageParam, signal }) => withClubApis(await api.clubs.directory({ limit: PAGE, cursor: pageParam }, { signal })),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     staleTime: 60_000,
   });

@@ -4,7 +4,8 @@ import { apiBaseForRegion, appRoute, deploymentClub, fail, requestOrigin } from 
 import { appClubTheme } from "@/lib/app-club-look";
 import { privacyBySlug } from "@/lib/club-join/guard";
 import { sql } from "@/lib/database";
-import { getClubPresentation, listClubsForPlayer } from "@/lib/repos/clubs";
+import { getClubPresentation, listAllClubsForPlayer, listClubsForPlayer } from "@/lib/repos/clubs";
+import { multiClubActive } from "@/lib/tenant-settings";
 
 const ROLES = new Set(["owner", "admin", "coach", "member", "guest"]);
 
@@ -14,10 +15,15 @@ const route = appRoute("clubs.list", async ({ player, request }) => {
   const here = await deploymentClub();
   if (!here) return fail(503, "unavailable");
   const access = await getAccess(sql, player.id, player.email);
-  const rows = await listClubsForPlayer(player.id).catch((err) => {
-    console.error("[app-api] could not list clubs:", err);
-    return [];
-  });
+  // Several clubs per deployment (MULTI_CLUB): every club the person is in, each
+  // answered by this deployment (lib/app-api.ts clubForPath). Else, or before
+  // migration 0071, the clubs the connection can see, as before.
+  const rows = await (multiClubActive() ? listAllClubsForPlayer(player.id) : Promise.resolve(null))
+    .then((all) => all ?? listClubsForPlayer(player.id))
+    .catch((err) => {
+      console.error("[app-api] could not list clubs:", err);
+      return [];
+    });
   const clubs = rows.flatMap((r) => {
     const apiBase = apiBaseForRegion(r.region, request);
     if (!apiBase) return []; // A club in a region this deployment can't point to.
@@ -25,11 +31,14 @@ const route = appRoute("clubs.list", async ({ player, request }) => {
     return [{
       slug: r.slug,
       name: r.name,
-      // club_roles is still the source for this club's roles (Phase 3 step 11 switches reads).
+      // club_roles is still the source for this club's roles (Phase 3 step 11 switches reads). Another club's (MULTI_CLUB)
+      // is its club_members row, which mirrors its club_roles; what the person may do there is asked of that club's own
+      // roles on every request (getAccess, run as that club).
       role: (mine && access.role ? access.role : ROLES.has(r.role) ? r.role : "member") as "owner" | "admin" | "coach" | "member" | "guest",
       status: (r.status === "disabled" ? "disabled" : "active") as "active" | "disabled",
       region: r.region,
       apiBase,
+      // The web admin here is this deployment's club's only: never another club's, whatever its role there.
       canOpenAdmin: mine && hasAdminAccess(access),
       theme: appClubTheme(r.theme, r.slug, requestOrigin(request)),
     }];

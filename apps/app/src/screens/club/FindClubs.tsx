@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type React
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../../app.ts";
+import { withClubApis } from "../../lib/club-apis.ts";
 import { useClubConfigs, useClubs, useLang, useT, useWho } from "../../hooks.tsx";
 import { useClubLook, type LookSource } from "../../components/club-look.ts";
 import { ClubBadge } from "../../components/ClubTag.tsx";
@@ -65,7 +66,7 @@ export default function FindClubs() {
   const asked = useQuery({
     queryKey: ["club-directory", who, "words", settled],
     enabled: !!who && directory.capped && settled !== "",
-    queryFn: ({ signal }) => api.clubs.directory({ q: settled, limit: DIRECTORY_PAGE }, { signal }),
+    queryFn: async ({ signal }) => withClubApis(await api.clubs.directory({ q: settled, limit: DIRECTORY_PAGE }, { signal })),
     staleTime: 60_000,
   });
 

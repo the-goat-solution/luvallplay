@@ -21,17 +21,21 @@ export function billingEnabled(): boolean {
 }
 
 const TTL_MS = 60_000;
-// Keyed by the club, so a cached answer is never another club's (audit C7).
-let cached: { at: number; slug: string; plan: Plan | null; tenantId: number | null } | null = null;
+// Keyed by the club, so a cached answer is never another club's (audit C7),
+// one per club (several clubs per process: MULTI_CLUB, step 11).
+type Entry = { at: number; slug: string; plan: Plan | null; tenantId: number | null };
+const cached = new Map<string, Entry>();
+const CACHE_MAX_CLUBS = 1000;
 
 /** For tests, and after a club's plan changes. */
 export function resetEntitlementsCache(): void {
-  cached = null;
+  cached.clear();
 }
 
 async function load(db: Db, now: number): Promise<{ plan: Plan | null; tenantId: number | null }> {
   const slug = defaultTenantSlug();
-  if (cached && cached.slug === slug && now - cached.at < TTL_MS) return cached;
+  const hit = cached.get(slug);
+  if (hit && now - hit.at < TTL_MS) return hit;
   const { rows } = await db.query(
     `SELECT t.id AS tenant_id, p.id AS plan_id, p.tiers, p.limits, cp.status
      FROM tenants t
@@ -44,8 +48,10 @@ async function load(db: Db, now: number): Promise<{ plan: Plan | null; tenantId:
   const plan: Plan | null = r?.plan_id
     ? { id: r.plan_id as string, tiers: (r.tiers as string[]) ?? [], limits: parseLimits(r.limits), status: r.status as Plan["status"] }
     : null;
-  cached = { at: now, slug, plan, tenantId: (r?.tenant_id as number | undefined) ?? null };
-  return cached;
+  const entry: Entry = { at: now, slug, plan, tenantId: (r?.tenant_id as number | undefined) ?? null };
+  if (cached.size >= CACHE_MAX_CLUBS) cached.clear();
+  cached.set(slug, entry);
+  return entry;
 }
 
 /** The club's current plan, or null when it has none. */

@@ -5,19 +5,40 @@ import type { ClubJoinKey } from "@luvallplay/i18n/club-join";
 /** What the server says the invite offers (clubs.joinState's `action`). */
 export type JoinAction = "member" | "join" | "request" | "pending" | "invite_only" | "blocked";
 
-/** What the invite screen does: sign in; wait; go into the club (today's flow); or show what the club offers. */
-export type InviteStep = "signin" | "loading" | "enter" | Exclude<JoinAction, "member">;
+/**
+ * What the invite screen does: sign in; wait; go into the club (today's flow); show what the club offers; or, for a club
+ * this app's API doesn't serve yet ("elsewhere": one club per deployment, onboarding plan R6), point to the club's website.
+ */
+export type InviteStep = "signin" | "loading" | "enter" | "elsewhere" | Exclude<JoinAction, "member">;
 
 /**
  * The invite's step. Signed out: sign in (a new account then comes back here). Signed in: a member goes straight in,
  * as an invite always did; so does everyone when the answer can't be had (an older server, no connection), which is
  * today's flow. Someone not in the club sees what it offers: join, ask, their open request, invite only, or why not.
  */
-export function inviteStep(o: { signedIn: boolean; slug: string | null; action?: JoinAction | null; failed?: boolean }): InviteStep {
+export function inviteStep(o: { signedIn: boolean; slug: string | null; action?: JoinAction | null; failed?: boolean; notHere?: boolean }): InviteStep {
   if (!o.signedIn) return "signin";
+  // The server answered "no such club here": sending them Home would look like a link that does nothing.
+  if (o.slug && o.notHere) return "elsewhere";
   if (!o.slug || o.failed) return "enter";
   if (!o.action) return "loading";
   return o.action === "member" ? "enter" : o.action;
+}
+
+/** Where a club the app can't open yet lives: its own website (https://<slug>.luvallplay.com), where its players sign in and book. */
+export function clubSiteUrl(slug: string): string {
+  return `https://${slug}.luvallplay.com`;
+}
+
+/** A club's name read from its address when nothing better is known: "one-day-or-day-one" is "One day or day one". */
+export function nameFromSlug(slug: string): string {
+  const words = slug.replace(/-+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Whether a failed call was the server saying this club isn't served here (404), as opposed to no connection or a fault. */
+export function isNotHere(err: unknown): boolean {
+  return (err as { status?: number } | null)?.status === 404;
 }
 
 /** The invite link's code (/c/<club>?invite=<code>), as the server takes it; undefined when there is none. */

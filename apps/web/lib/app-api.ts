@@ -17,9 +17,13 @@ import { NextResponse } from "next/server";
 import { ENDPOINTS, type BodyOf, type Endpoint, type EndpointId, type ParamsOf, type QueryOf, type ResponseOf } from "@luvallplay/api/contract";
 import { clubConfig } from "./club";
 import { loadClubConfigFromDb, type ClubConfig } from "./club-config";
+import { enterOtherClub } from "./club-context.ts";
 import { enabledModules } from "./club-modules";
 import { clubOpenTo } from "./club-join/guard.ts";
+import { mayUseClub } from "./club-join/store.ts";
 import { sql } from "./database";
+import { runAsClub } from "./tenant-context.ts";
+import { deploymentSlugSetting, multiClubSetting } from "./tenant-settings.ts";
 import { PLAYER_COOKIE, PLAYER_SESSION_DAYS, sessionForToken, sha256 } from "./player-auth";
 import type { Player } from "./player-db";
 import { slideSession } from "./repos/sessions";
@@ -170,7 +174,25 @@ export function requestOrigin(request: Request): string {
   return `${proto}://${host}`;
 }
 
-let storedClub: { at: number; slug: string; config: ClubConfig } | null = null;
+// Clubs' stored settings, a minute each, BY SLUG: one club's settings are
+// never answered for another (several clubs per process with MULTI_CLUB).
+const storedClubs = new Map<string, { at: number; config: ClubConfig }>();
+const STORED_TTL_MS = 60_000;
+
+/** For tests. */
+export function forgetStoredClubs(): void {
+  storedClubs.clear();
+}
+
+async function storedClub(slug: string, now: number): Promise<ClubConfig | null> {
+  const hit = storedClubs.get(slug);
+  if (hit && now - hit.at < STORED_TTL_MS) return hit.config;
+  const stored = await loadClubConfigFromDb(sql, slug);
+  if (!stored) return null;
+  if (storedClubs.size >= 1000) storedClubs.clear();
+  storedClubs.set(slug, { at: now, config: stored.config });
+  return stored.config;
+}
 
 /**
  * The club this deployment serves, by its slug (TENANT_SLUG), or null when
@@ -182,11 +204,47 @@ export async function deploymentClub(now = Date.now()): Promise<ClubConfig | nul
   const slug = defaultTenantSlug();
   const config = await clubConfig();
   if (config.slug === slug) return config;
-  if (storedClub && storedClub.slug === slug && now - storedClub.at < 60_000) return storedClub.config;
-  const stored = await loadClubConfigFromDb(sql, slug);
-  if (!stored) return null;
-  storedClub = { at: now, slug, config: stored.config };
-  return stored.config;
+  return storedClub(slug, now);
+}
+
+let saidWhyOneClub = "";
+
+/**
+ * The club a "club" endpoint's path names, or null when this deployment
+ * doesn't serve it (the wrapper answers 404 club_not_found, the same body
+ * whatever the reason, so nothing about another club is told).
+ *
+ * - The deployment's own club: always, exactly as before.
+ * - Any other club: only with MULTI_CLUB active (lib/tenant-settings.ts:
+ *   "on", and row-level security enforced). Then a club of THIS region whose
+ *   status is `active`, or `setup` for someone who is already its member, holds
+ *   a role in it, or is a platform admin (onboarding plan R4: a club being
+ *   set up is open to its own people, not to the public). Suspended, closed,
+ *   unknown and other regions' clubs: null.
+ *
+ * The slug is the only thing taken from the request; the club's id and
+ * settings come from the tenants table.
+ */
+export async function clubForPath(slug: string, playerId: number | null, now = Date.now()): Promise<ClubConfig | null> {
+  const here = await deploymentClub(now);
+  if (here && slug === here.slug) return here;
+  const multi = multiClubSetting();
+  if (!multi.active) {
+    if (multi.requested && saidWhyOneClub !== multi.reason) {
+      saidWhyOneClub = multi.reason;
+      console.warn(`[app-api] serving one club per deployment: ${multi.reason}`);
+    }
+    return null;
+  }
+  const row = (await sql.query(`SELECT id, status, region FROM tenants WHERE slug = $1`, [slug])).rows[0] as { id: number; status: string; region: string } | undefined;
+  if (!row || row.region !== deploymentRegion()) return null;
+  if (row.status !== "active") {
+    if (row.status !== "setup" || playerId === null) return null;
+    if (!(await runAsClub(slug, () => mayUseClub(sql, Number(row.id), playerId)))) return null;
+  }
+  // The club's settings are club-owned rows (tenant_modules): read as that club.
+  const config = await runAsClub(slug, () => storedClub(slug, now));
+  return config && config.slug === slug ? config : null;
 }
 
 // ── The wrapper ─────────────────────────────────────────────────────────────
@@ -331,49 +389,63 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       }
       let club: ClubConfig | undefined;
       if (endpoint.scope === "club") {
-        // One club per deployment until host routing is enforced: any other
-        // slug doesn't exist here, whoever asks.
-        const here = await deploymentClub();
-        if (!here || (params as { club?: string } | undefined)?.club !== here.slug) return error(request, fail(404, "club_not_found"));
-        club = here;
-        // Before the query and body are looked at: with its module off, an
-        // endpoint isn't there, whatever is sent to it.
-        if (endpoint.module && !(await enabledModules(sql)).has(endpoint.module)) return error(request, fail(404, "module_off"));
-        // A request-to-join or private club is its members' (lib/club-join/guard.ts); a public one, as every club is
-        // until its owner or admin changes it, is open as before.
-        if (endpoint.auth === "session" && session && !(await clubOpenTo(sql, id, here.slug, session.player.id))) return error(request, fail(403, "not_member"));
+        // The deployment's own club; with MULTI_CLUB, any club of the region
+        // this person may open (clubForPath). Any other slug doesn't exist
+        // here, whoever asks.
+        const slug = (params as { club?: unknown } | undefined)?.club;
+        const found = typeof slug === "string" ? await clubForPath(slug, session?.player.id ?? null) : null;
+        if (!found) return error(request, fail(404, "club_not_found"));
+        club = found;
       }
 
-      let query: unknown;
-      if (endpoint.query) {
-        const parsed = endpoint.query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-        if (!parsed.success) return error(request, bad);
-        query = parsed.data;
-      }
-      let body: unknown;
-      if (endpoint.body) {
-        // Capped before it is parsed: a huge body is never held whole or handed to zod.
-        const text = await readBodyText(request, bodyLimitFor(id));
-        if (text === null) return error(request, fail(413, "payload_too_large"));
-        let raw: unknown;
-        try {
-          raw = text.trim() ? JSON.parse(text) : {};
-        } catch {
-          return error(request, bad);
+      // The rest runs AS the path's club when it is another club than the
+      // deployment's own (MULTI_CLUB): every statement through row-level
+      // security for that club, and its modules, roles, brand and names.
+      const served = club;
+      const rest = async (): Promise<Response> => {
+        if (served) {
+          await enterOtherClub(sql, served);
+          // Before the query and body are looked at: with its module off, an
+          // endpoint isn't there, whatever is sent to it.
+          if (endpoint.module && !(await enabledModules(sql)).has(endpoint.module)) return error(request, fail(404, "module_off"));
+          // A request-to-join or private club is its members' (lib/club-join/guard.ts); a public one, as every club is
+          // until its owner or admin changes it, is open as before.
+          if (endpoint.auth === "session" && session && !(await clubOpenTo(sql, id, served.slug, session.player.id))) return error(request, fail(403, "not_member"));
         }
-        const parsed = endpoint.body.safeParse(raw);
-        if (!parsed.success) return error(request, bad);
-        body = parsed.data;
-      }
 
-      const result = await handler({ request, ip, params, query, body, session, player: session?.player as Player, club: club as ClubConfig, access } as Ctx<K, A>);
-      if (result instanceof AppApiError) return error(request, result);
-      const checked = endpoint.response.safeParse(result);
-      if (!checked.success) {
-        console.error(`[app-api] ${id} answer doesn't match the contract:`, checked.error.issues.slice(0, 5));
-        return error(request, fail(500, "contract"));
-      }
-      return answer(request, checked.data, options.status ?? 200);
+        let query: unknown;
+        if (endpoint.query) {
+          const parsed = endpoint.query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+          if (!parsed.success) return error(request, bad);
+          query = parsed.data;
+        }
+        let body: unknown;
+        if (endpoint.body) {
+          // Capped before it is parsed: a huge body is never held whole or handed to zod.
+          const text = await readBodyText(request, bodyLimitFor(id));
+          if (text === null) return error(request, fail(413, "payload_too_large"));
+          let raw: unknown;
+          try {
+            raw = text.trim() ? JSON.parse(text) : {};
+          } catch {
+            return error(request, bad);
+          }
+          const parsed = endpoint.body.safeParse(raw);
+          if (!parsed.success) return error(request, bad);
+          body = parsed.data;
+        }
+
+        const result = await handler({ request, ip, params, query, body, session, player: session?.player as Player, club: served as ClubConfig, access } as Ctx<K, A>);
+        if (result instanceof AppApiError) return error(request, result);
+        const checked = endpoint.response.safeParse(result);
+        if (!checked.success) {
+          console.error(`[app-api] ${id} answer doesn't match the contract:`, checked.error.issues.slice(0, 5));
+          return error(request, fail(500, "contract"));
+        }
+        return answer(request, checked.data, options.status ?? 200);
+      };
+      if (served && served.slug !== deploymentSlugSetting()) return await runAsClub(served.slug, rest);
+      return await rest();
     } catch (err) {
       if (err instanceof AppApiError) return error(request, err);
       console.error(`[app-api] ${id} failed:`, err);

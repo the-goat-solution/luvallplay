@@ -6,7 +6,9 @@ import { summarizeAdminRequest } from "@/lib/admin-roles";
 import { moduleBlocking } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { recordShadow } from "@/lib/shadow-log";
-import { firstRefusalOf, routeHost, routingMode } from "@/lib/tenant-routing";
+import { firstRefusalOf, routeHost, routingMode, verdictForPath } from "@/lib/tenant-routing";
+import { multiClubActive } from "@/lib/tenant-settings";
+import { LOOPED_CRONS } from "@/lib/looped-crons";
 import { playerAppUrl } from "@/lib/app-cutover";
 import { currentCutoverStage } from "@/lib/cutover-state";
 import { closedToChanges, isProfilePage, movedToAppBody, profileForward } from "@/lib/cutover-routes";
@@ -186,7 +188,7 @@ async function guardHost(request: NextRequest, api: boolean): Promise<NextRespon
   const mode = routingMode();
   if (mode === "off") return null;
   const host = request.headers.get("host");
-  const verdict = await routeHost(sql, host);
+  const verdict = verdictForPath(await routeHost(sql, host), request.nextUrl.pathname);
   if (verdict.serve) return null;
   if (mode === "shadow") {
     if (firstRefusalOf(host ?? "")) {
@@ -198,6 +200,14 @@ async function guardHost(request: NextRequest, api: boolean): Promise<NextRespon
   // Nothing about the club (or whether there is one) is said to an unknown host.
   if (api) return NextResponse.json({ error: verdict.status === 503 ? "unavailable" : "not_found" }, { status: verdict.status });
   return new NextResponse(verdict.status === 503 ? "Service unavailable" : "Not found", { status: verdict.status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+
+// Scheduled jobs (MULTI_CLUB): a job runs for every club of the region, and
+// the loop asks each club's own switch (lib/tenant-context.ts forEachClub),
+// so the deployment's own club's switch doesn't decide for the others (H2's
+// open item). One club per deployment: the proxy's gate, as before.
+function cronGatedInLoop(path: string): boolean {
+  return LOOPED_CRONS.has(path.replace(/\/+$/, "")) && multiClubActive();
 }
 
 function isAdminPageRead(request: NextRequest): boolean {
@@ -220,7 +230,7 @@ export async function proxy(request: NextRequest) {
   }
   // First: is this path's module on for the club? (Never throws; a database
   // problem counts every module as on.)
-  if (await moduleBlocking(sql, path)) {
+  if (!cronGatedInLoop(path) && (await moduleBlocking(sql, path))) {
     // An admin page whose module is off: the admin's own 404, inside the frame, for a signed-in
     // admin who could have opened the page (anyone else gets what the admin guard says).
     if (isAdminPageRead(request)) {

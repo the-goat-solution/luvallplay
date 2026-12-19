@@ -53,8 +53,14 @@ export const clubSummarySchema = z.object({
   region: z.string(),
   /** Where this club's API lives (its region's base URL, ending in /api/v1/app). */
   apiBase: z.string(),
-  /** The web admin can be opened by this person (the "Club admin" button). */
+  /** This person runs the club: its admin tools (who can join, requests, cash payments) and the "Club admin" button. */
   canOpenAdmin: z.boolean(),
+  /**
+   * Whether the website's admin opens for this club from this server (the "Club admin" button). False for another club
+   * a server serves only through the app (several clubs per deployment): its admin tools are in the app. Absent from an
+   * older server: as `canOpenAdmin`.
+   */
+  webAdmin: z.boolean().optional(),
   /** The club's look, so it shows even where its own config can't be read (absent from an older server). */
   theme: clubThemeSchema.optional(),
 });

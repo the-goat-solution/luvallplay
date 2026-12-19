@@ -53,30 +53,36 @@ export function dayIn(timeZone: string, now: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
-const seen = new Set<string>();
-let seenDay = "";
+// What this instance has recorded today, per club (MULTI_CLUB, Phase 3 step
+// 11: a club served here other than the deployment's own counts its day in
+// its own time zone, so it keeps its own memo; "" is the deployment's club,
+// and the only one with the flag off).
+const memos = new Map<string, { day: string; seen: Set<string> }>();
 
 /** Forget what this instance has recorded (tests). */
 export function forgetSurfaceMemo(): void {
-  seen.clear();
-  seenDay = "";
+  memos.clear();
 }
 
 /**
  * Records that `playerId` used `surface` today (in `timeZone`). Once per
- * person, place and day; true when a row was written. Never throws.
+ * person, place and day; true when a row was written. Never throws. `club`:
+ * another club's request (MULTI_CLUB), remembered apart from the deployment's.
  */
-export async function recordSurface(db: Db, playerId: number, surface: Surface, opts: { timeZone: string; now?: Date }): Promise<boolean> {
+export async function recordSurface(db: Db, playerId: number, surface: Surface, opts: { timeZone: string; now?: Date; club?: string }): Promise<boolean> {
   try {
     const now = opts.now ?? new Date();
     const day = dayIn(opts.timeZone, now);
-    if (day !== seenDay) {
-      seen.clear();
-      seenDay = day;
+    const memoKey = opts.club ?? "";
+    let memo = memos.get(memoKey);
+    if (!memo || memo.day !== day) {
+      if (!memo && memos.size >= 1000) memos.clear();
+      memo = { day, seen: new Set() };
+      memos.set(memoKey, memo);
     }
     const key = `${playerId}:${surface}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
+    if (memo.seen.has(key)) return false;
+    memo.seen.add(key);
     const res = await db.query(
       `INSERT INTO player_events (player_id, event, detail, created_at)
        SELECT $1, $2, $3, $4::timestamptz
@@ -98,8 +104,8 @@ export async function recordSurface(db: Db, playerId: number, surface: Surface, 
  * Starts recording after the response is sent (Next's after()), or right away
  * where there is no request (scripts, tests). Never throws.
  */
-export function recordSurfaceLater(playerId: number, surface: Surface, timeZone: string): void {
-  const run = () => recordSurface(sql, playerId, surface, { timeZone });
+export function recordSurfaceLater(playerId: number, surface: Surface, timeZone: string, club?: string): void {
+  const run = () => recordSurface(sql, playerId, surface, club ? { timeZone, club } : { timeZone });
   try {
     after(run);
   } catch {

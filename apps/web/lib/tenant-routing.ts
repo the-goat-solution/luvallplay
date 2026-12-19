@@ -22,13 +22,19 @@
 // One club per deployment (the default): a host that resolves to a different
 // club in the same region is refused too. With MULTI_CLUB active (step 11;
 // lib/tenant-settings.ts) such a host is served for the players' app API
-// only (/api/v1/app/…), where the club is named in the path and every request
-// runs as that club (lib/app-api.ts). Its website pages and every other route
-// stay refused: a page is rendered for the deployment's club, and nothing
-// yet carries another club from the host into a page.
+// (/api/v1/app/…), where the club is named in the path and every request
+// runs as that club (lib/app-api.ts), and for its home page ("/"), which the
+// proxy rewrites to the club's own page from the club website templates
+// (lib/club-website.ts: the club looked up again from the host, its rows read
+// as it). The deployment's other pages, its admin, jobs and other APIs stay
+// refused there: they are the deployment's club's (its Sanity content, its
+// payment, calendar and bank integrations). A club's own API host
+// (api.<custom domain>, listed in CLUB_API_HOSTS: lib/club-api-host.ts) is
+// served for the players' app API only.
 import { classifyHost, decideHost, hostKey, normalizeHost, refusalStatus, type HostDecision, type LookupResult, type RoutingOptions } from "@luvallplay/core/host-routing";
 import { defaultTenantSlug } from "./tenant-members.ts";
 import { multiClubActive } from "./tenant-settings.ts";
+import { customDomainOfApiHost } from "./club-api-host.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 
@@ -93,10 +99,13 @@ export async function edgeConfigLookup(connection: string, host: string, fetchIm
 export async function databaseLookup(db: Db, host: string, options: Pick<RoutingOptions, "platformDomains" | "deploymentHosts">): Promise<LookupResult> {
   try {
     const { kind, slug } = classifyHost(host, options);
-    const { rows } =
+    let { rows } =
       kind === "club-subdomain"
         ? await db.query(`SELECT slug, region FROM tenants WHERE slug = $1 LIMIT 1`, [slug])
         : await db.query(`SELECT slug, region FROM tenants WHERE custom_domain = $1 LIMIT 1`, [host]);
+    // A club's own API host (api.<custom domain>), only when CLUB_API_HOSTS lists it and MULTI_CLUB is on (lib/club-api-host.ts).
+    const apiOf = kind === "custom-domain" && rows.length === 0 ? customDomainOfApiHost(host) : null;
+    if (apiOf) ({ rows } = await db.query(`SELECT slug, region FROM tenants WHERE custom_domain = $1 LIMIT 1`, [apiOf]));
     if (rows.length === 0) return null;
     return { tenant: rows[0].slug as string, region: rows[0].region as string };
   } catch {
@@ -137,8 +146,11 @@ export function hostLookup(db: Db, options: RoutingOptions, now: () => number = 
 // ── The decision for a request ──────────────────────────────────────────────
 
 export type RouteVerdict =
-  /** `appApiOnly`: another club of this region, served for the players' app API only (MULTI_CLUB). */
-  | { serve: true; decision: HostDecision; appApiOnly?: true }
+  /**
+   * `appApiOnly`: served for the players' app API only (MULTI_CLUB): another club of this region, or a club's own API
+   * host (`apiHost`, lib/club-api-host.ts). `otherClub`: the host is another club's than the deployment's own.
+   */
+  | { serve: true; decision: HostDecision; appApiOnly?: true; otherClub?: true; apiHost?: true }
   | { serve: false; decision: HostDecision; status: number; reason: string };
 
 /** The players' app API, where a request names its club in the path and runs as it (lib/app-api.ts). */
@@ -154,6 +166,17 @@ export function verdictForPath(verdict: RouteVerdict, path: string): RouteVerdic
   return verdict;
 }
 
+/**
+ * Whether this request is another club's home page, served from the club
+ * website templates (MULTI_CLUB, owner's decision 1; lib/club-website.ts):
+ * a GET or HEAD of "/" on the host of another club of this region (not a
+ * club's API host). The request proxy rewrites it to that page; every other
+ * page of another club's host is still refused (verdictForPath).
+ */
+export function isOtherClubHome(verdict: RouteVerdict, path: string, method: string): boolean {
+  return verdict.serve && verdict.otherClub === true && !verdict.apiHost && path === "/" && (method === "GET" || method === "HEAD");
+}
+
 /** Whether this deployment serves the host, and if not, with which status. */
 export async function routeHost(
   db: Db,
@@ -164,13 +187,16 @@ export async function routeHost(
 ): Promise<RouteVerdict> {
   const decision = await decideHost(rawHost, lookup, options);
   if (decision.action === "serve") {
+    // A club's own API host is for the players' app API only, whichever club it is (no website, admin or jobs on it).
+    const host = normalizeHost(rawHost);
+    const apiHost = multiClub && host !== null && customDomainOfApiHost(host) !== null;
     if (decision.tenant !== options.deploymentTenant) {
       // decideHost has already refused another region's club (421): this is one of ours.
-      if (multiClub) return { serve: true, decision, appApiOnly: true };
+      if (multiClub) return { serve: true, decision, appApiOnly: true, otherClub: true, ...(apiHost ? { apiHost: true as const } : {}) };
       // One club per deployment.
       return { serve: false, decision, status: 404, reason: "another-club" };
     }
-    return { serve: true, decision };
+    return apiHost ? { serve: true, decision, appApiOnly: true, apiHost: true } : { serve: true, decision };
   }
   if (decision.action === "platform") {
     // The platform's own sites (marketing, app, admin, api: §6.4) aren't part of this deployment yet.

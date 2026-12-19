@@ -10,6 +10,7 @@ import { api, storage, store } from "../app.ts";
 import { takePushToken } from "../lib/native/push-device.ts";
 import { BUILD_ID } from "../lib/build.ts";
 import { legalUrls } from "../lib/legal.ts";
+import { opensWebAdmin } from "../lib/club-apis.ts";
 import { useAnySocialClub, useClubs, useCurrentClub, useLang, usePrefs, useSession, useT, useUiLang } from "../hooks.tsx";
 import { Link, useLocation } from "@tanstack/react-router";
 import { OutsideLink } from "../components/OutsideLink.tsx";
@@ -93,9 +94,10 @@ export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
         <LazySocialSettings />
         <ClubBlocksCard />
         <InstallCard t={t} />
+        {/* The website's admin, where this server opens it for the club (`webAdmin`; another club served only through the app has its tools below). */}
         {multi
-          ? clubs.filter((c) => c.canOpenAdmin).map((c) => <ClubAdmin key={c.slug} clubName={c.name} email={session.data?.player.email} apiBase={c.apiBase} />)
-          : current?.canOpenAdmin && <ClubAdmin clubName={current.name} email={session.data?.player.email} />}
+          ? clubs.filter(opensWebAdmin).map((c) => <ClubAdmin key={c.slug} clubName={c.name} email={session.data?.player.email} apiBase={c.apiBase} />)
+          : current && opensWebAdmin(current) && <ClubAdmin clubName={current.name} email={session.data?.player.email} />}
         {/* Who can join each club the person runs, its invite link and the requests waiting (either navigation). */}
         {(multi ? clubs : current ? [current] : [])
           .filter((c) => c.canOpenAdmin)

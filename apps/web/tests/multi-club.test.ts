@@ -31,8 +31,10 @@ import pg from "pg";
 import { ENDPOINTS, type Endpoint } from "@luvallplay/api/contract";
 import type { LookupResult, RoutingOptions } from "@luvallplay/core/host-routing";
 import { migrate } from "../scripts/db/migrate.mjs";
-import { multiClubActive, multiClubSetting, otherClubInContext } from "../lib/tenant-settings.ts";
-import { APP_API_PREFIX, routeHost, verdictForPath } from "../lib/tenant-routing.ts";
+import { clubMarkerKey, multiClubActive, multiClubSetting, otherClubInContext } from "../lib/tenant-settings.ts";
+import { APP_API_PREFIX, databaseLookup, isOtherClubHome, resetRoutingCache, routeHost, verdictForPath } from "../lib/tenant-routing.ts";
+import { clubApiHostOf, verifiedClubApiBase, verifiedClubApiHosts } from "../lib/club-api-host.ts";
+import { forgetSurfaceMemo, recordSurface } from "../lib/surface-seen.ts";
 import { runAsClub } from "../lib/tenant-context.ts";
 import { LOOPED_CRONS } from "../lib/looped-crons.ts";
 import { applyClubBrand, BUILT_IN_BRAND, clubShortName, currentClubBrand } from "../lib/club-brand.ts";
@@ -222,6 +224,86 @@ describe("MULTI_CLUB: the brand, names and site address follow the club the work
     assert.equal(clubSiteUrl("kea-shuttlers", null, { PLATFORM_DOMAINS: "luvallplay.vn, luvallplay.com" }), "https://kea-shuttlers.luvallplay.vn");
     assert.equal(clubSiteUrl("evil.com/x", null, {}), "https://luvallplay.com", "a slug that isn't one isn't put in an address");
     assert.equal(clubSiteUrl("kea", "javascript:alert(1)", {}), "https://kea.luvallplay.com", "a custom domain that isn't a host is ignored");
+  });
+});
+
+describe("MULTI_CLUB: per-club markers, rate limits' memos and the club's own API host", () => {
+  const ENV = { TENANT_SLUG: "three-wolves", TENANT_SCOPE: "enforce", VERCEL_ENV: undefined, CLUB_API_HOSTS: undefined, REGION: undefined };
+
+  test("stats and points markers: the deployment's club keeps its key; another club's run gets its own (flag off: one key)", async () => {
+    await withEnv({ ...ENV, MULTI_CLUB: "on" }, async () => {
+      assert.equal(clubMarkerKey("stats_history_backfilled_at"), "stats_history_backfilled_at");
+      assert.equal(await runAsClub("three-wolves", async () => clubMarkerKey("stats_history_backfilled_at")), "stats_history_backfilled_at");
+      assert.equal(await runAsClub("kea-shuttlers", async () => clubMarkerKey("stats_history_backfilled_at")), "stats_history_backfilled_at@kea-shuttlers");
+    });
+    await withEnv({ ...ENV, MULTI_CLUB: undefined }, async () => {
+      assert.equal(await runAsClub("kea-shuttlers", async () => clubMarkerKey("points_recalc_x")), "points_recalc_x", "flag off: exactly as before");
+    });
+  });
+
+  test("where members use their account: one memo per club, each in its own day", async () => {
+    forgetSurfaceMemo();
+    const written: unknown[][] = [];
+    const db = { query: async (_text: string, params?: unknown[]) => (written.push(params ?? []), { rows: [], rowCount: 1 }) };
+    const now = new Date("2026-12-19T10:00:00Z");
+    assert.equal(await recordSurface(db, 7, "app_ios", { timeZone: "Pacific/Auckland", now }), true);
+    assert.equal(await recordSurface(db, 7, "app_ios", { timeZone: "Pacific/Auckland", now }), false, "once a day for the deployment's club");
+    assert.equal(await recordSurface(db, 7, "app_ios", { timeZone: "Asia/Ho_Chi_Minh", now, club: "hanoi-friends" }), true, "another club counts its own day");
+    assert.equal(await recordSurface(db, 7, "app_ios", { timeZone: "Asia/Ho_Chi_Minh", now, club: "hanoi-friends" }), false);
+    assert.equal(await recordSurface(db, 7, "app_ios", { timeZone: "Pacific/Auckland", now }), false, "and doesn't wipe the deployment's memo");
+    assert.equal(written.length, 2);
+    assert.equal(written[1][4], "Asia/Ho_Chi_Minh", "the day is counted in that club's time zone");
+    forgetSurfaceMemo();
+  });
+
+  test("a club's own API host: only api.<custom domain>, only when listed in CLUB_API_HOSTS, only with the flag, only in this region", () => {
+    assert.deepEqual([...verifiedClubApiHosts({ CLUB_API_HOSTS: " API.Kea.Example , kea.example, api.x, junk host, api.three.example" })], ["api.kea.example", "api.three.example"], "api.<domain> hosts only");
+    assert.equal(clubApiHostOf("WWW.Kea.Example"), "api.kea.example");
+    assert.equal(clubApiHostOf("api.kea.example"), null, "a domain that is already an API host isn't nested");
+    assert.equal(clubApiHostOf(null), null);
+    const kea = { region: "syd", customDomain: "kea.example" };
+    const on = { ...ENV, MULTI_CLUB: "on", CLUB_API_HOSTS: "api.kea.example" };
+    assert.equal(verifiedClubApiBase(kea, on), "https://api.kea.example/api/v1/app");
+    assert.equal(verifiedClubApiBase(kea, { ...on, MULTI_CLUB: undefined }), null, "flag off: the region's host, as before");
+    assert.equal(verifiedClubApiBase(kea, { ...on, CLUB_API_HOSTS: "api.other.example" }), null, "not listed: never guessed");
+    assert.equal(verifiedClubApiBase({ ...kea, customDomain: null }, on), null, "no custom domain: the region's host");
+    assert.equal(withEnv({ REGION: "syd" }, () => verifiedClubApiBase({ ...kea, region: "han" }, on)), null, "another region's club: not here");
+  });
+
+  test("routing: a listed club API host is its club's, for the app API only; unlisted or flag off, unknown as before", async () => {
+    const OPTIONS: RoutingOptions = { region: "syd", platformDomains: ["luvallplay.com"], deploymentHosts: ["club-abc123.vercel.app"], deploymentTenant: "three-wolves" };
+    const domains: Record<string, { slug: string; region: string }> = { "kea.example": { slug: "kea-shuttlers", region: "syd" }, "threewolves.example": { slug: "three-wolves", region: "syd" } };
+    const db = { query: async (_text: string, params?: unknown[]) => ({ rows: domains[String(params?.[0])] ? [domains[String(params?.[0])]] : [] }) };
+    const lookup = (host: string) => databaseLookup(db, host, OPTIONS);
+    await withEnv({ ...ENV, MULTI_CLUB: "on", CLUB_API_HOSTS: "api.kea.example,api.threewolves.example" }, async () => {
+      const kea = await routeHost(db, "api.kea.example", OPTIONS, lookup, true);
+      assert.deepEqual(kea.serve && [kea.appApiOnly, kea.otherClub, kea.apiHost, kea.decision.action === "serve" && kea.decision.tenant], [true, true, true, "kea-shuttlers"]);
+      assert.equal(verdictForPath(kea, `${APP_API_PREFIX}clubs/kea-shuttlers/config`).serve, true);
+      assert.equal(verdictForPath(kea, "/").serve, false, "no website on an API host");
+      assert.equal(isOtherClubHome(kea, "/", "GET"), false);
+      const own = await routeHost(db, "api.threewolves.example", OPTIONS, lookup, true);
+      assert.deepEqual(own.serve && [own.appApiOnly, own.otherClub, own.apiHost], [true, undefined, true], "the deployment's club's API host: the app API only too");
+      assert.equal(verdictForPath(own, "/admin").serve, false);
+      const unlisted = await routeHost(db, "api.other.example", OPTIONS, lookup, true);
+      assert.deepEqual(unlisted.serve ? null : unlisted.status, 404);
+    });
+    await withEnv({ ...ENV, MULTI_CLUB: undefined, CLUB_API_HOSTS: "api.kea.example" }, async () => {
+      const off = await routeHost(db, "api.kea.example", OPTIONS, lookup, false);
+      assert.deepEqual(off.serve ? null : [off.status, off.reason], [404, "unknown-host"], "flag off: as before");
+    });
+  });
+
+  test("another club's home page: GET or HEAD of / on another club's host only", async () => {
+    const OPTIONS: RoutingOptions = { region: "syd", platformDomains: ["luvallplay.com"], deploymentHosts: ["club-abc123.vercel.app"], deploymentTenant: "three-wolves" };
+    const TABLE: Record<string, LookupResult> = { "kea-shuttlers.luvallplay.com": { tenant: "kea-shuttlers", region: "syd" }, "three-wolves.luvallplay.com": { tenant: "three-wolves", region: "syd" } };
+    const lookup = async (host: string) => (host in TABLE ? TABLE[host] : null);
+    const db = { query: async () => ({ rows: [] }) };
+    const kea = await routeHost(db, "kea-shuttlers.luvallplay.com", OPTIONS, lookup, true);
+    assert.equal(isOtherClubHome(kea, "/", "GET"), true);
+    assert.equal(isOtherClubHome(kea, "/", "HEAD"), true);
+    for (const [path, method] of [["/", "POST"], ["/login", "GET"], ["/admin", "GET"], ["/gallery", "GET"], ["/club-website", "GET"]]) assert.equal(isOtherClubHome(kea, path, method), false, `${method} ${path}`);
+    assert.equal(isOtherClubHome(await routeHost(db, "three-wolves.luvallplay.com", OPTIONS, lookup, true), "/", "GET"), false, "the deployment's own club: its own pages");
+    assert.equal(isOtherClubHome(await routeHost(db, "kea-shuttlers.luvallplay.com", OPTIONS, lookup, false), "/", "GET"), false, "flag off: refused as before");
   });
 });
 
@@ -457,9 +539,22 @@ describe("two clubs, one deployment, TENANT_SCOPE=enforce", { skip: !BASE_URL &&
     assert.equal((await call("clubs.joinState", KEA_OWNER, kea)).json.canManage, true);
     assert.equal((await call("clubs.joinState", KEA_OWNER)).json.canManage, false);
     assert.equal((await call("clubs.joinState", ADAM, kea)).json.canManage, false);
-    // The club list: each club's own role, and the web admin only for this deployment's club.
-    const list = (await call("clubs.list", KEA_OWNER)).json.clubs as { slug: string; role: string; canOpenAdmin: boolean }[];
-    assert.deepEqual(list.find((c) => c.slug === "kea-shuttlers"), { ...list.find((c) => c.slug === "kea-shuttlers"), role: "owner", canOpenAdmin: false });
+    // The club list: each club's own role and admin tools (owner's decision 3); the web admin only for this deployment's club.
+    type Row = { slug: string; role: string; canOpenAdmin: boolean; webAdmin?: boolean };
+    const list = (await call("clubs.list", KEA_OWNER)).json.clubs as Row[];
+    const pick = (rows: Row[], slug: string) => {
+      const c = rows.find((r) => r.slug === slug);
+      return c && [c.role, c.canOpenAdmin, c.webAdmin];
+    };
+    assert.deepEqual(pick(list, "kea-shuttlers"), ["owner", true, false], "Kea's owner runs Kea in the app; the web admin here isn't Kea's");
+    assert.deepEqual(pick(list, "three-wolves"), ["member", false, false], "and is nobody in Three Wolves");
+    const adams = (await call("clubs.list", ADAM)).json.clubs as Row[];
+    assert.deepEqual(pick(adams, "three-wolves"), ["admin", true, true], "the deployment's club: its web admin, as before");
+    assert.equal(adams.some((r) => r.slug === "kea-shuttlers"), false);
+    // Flag off: exactly the old answer (no webAdmin field, never another club's admin).
+    env(OFF);
+    const offList = (await call("clubs.list", ADAM)).json.clubs as Row[];
+    assert.deepEqual(offList.map((r) => [r.slug, r.canOpenAdmin, "webAdmin" in r]), [["three-wolves", true, false]]);
   });
 
   test("join requests: one club's are invisible to and undecidable by the other's admins", async () => {
@@ -514,13 +609,131 @@ describe("two clubs, one deployment, TENANT_SCOPE=enforce", { skip: !BASE_URL &&
     const slugs = async (who: number) => ((await call("clubs.list", who)).json.clubs as { slug: string }[]).map((c) => c.slug).sort();
     assert.deepEqual(await slugs(BOTH), ["kea-shuttlers", "three-wolves"]);
     assert.deepEqual(await slugs(KEA_MEMBER), ["kea-shuttlers", "three-wolves"], "Kea, plus Three Wolves which is public (as before)");
-    assert.deepEqual(await slugs(SETUP_MEMBER), ["three-wolves"], "a club being set up isn't in the app's list");
+    assert.deepEqual(await slugs(SETUP_MEMBER), ["new-club", "three-wolves"], "a club being set up is in its own people's list (owner's decision 2)");
+    assert.equal((await slugs(NOBODY)).includes("new-club"), false, "never in anyone else's");
+    assert.equal((await slugs(OLIVIA)).includes("new-club"), false, "a platform admin reaches it directly; it isn't listed for them");
     // Without the function (a database before 0071): the old list, never an error.
     await admin.query(`ALTER FUNCTION player_clubs_of(integer) RENAME TO player_clubs_of_hidden`);
     try {
       assert.deepEqual(await slugs(BOTH), ["three-wolves"]);
     } finally {
       await admin.query(`ALTER FUNCTION player_clubs_of_hidden(integer) RENAME TO player_clubs_of`);
+    }
+  });
+
+  test("a club being set up is in its owner's list once their owner invite is applied, with its admin tools; flag off: never", async () => {
+    const OWNER = 907;
+    await person(OWNER, "Sol");
+    await admin.query(`INSERT INTO admin_invites (tenant_id, email, role) VALUES ($1, $2, 'owner')`, [SETUP, `multi${OWNER}@golden.test`]);
+    env(OFF);
+    assert.equal(((await call("clubs.list", OWNER)).json.clubs as { slug: string }[]).some((c) => c.slug === "new-club"), false, "flag off: as before");
+    env(ON);
+    const list = (await call("clubs.list", OWNER)).json.clubs as { slug: string; role: string; canOpenAdmin: boolean; webAdmin?: boolean; status: string }[];
+    const c = list.find((r) => r.slug === "new-club");
+    assert.deepEqual(c && [c.role, c.canOpenAdmin, c.webAdmin, c.status], ["owner", true, false, "active"]);
+    assert.deepEqual((await admin.query(`SELECT tenant_id, role FROM club_roles WHERE player_id = $1`, [OWNER])).rows, [{ tenant_id: SETUP, role: "owner" }], "the invite became a role in that club only");
+    // Their club opens for them, and still not for the public.
+    assert.equal((await call("me.home", OWNER, { club: "new-club" })).status, 200);
+    assert.equal(said(await call("clubs.config", null, { club: "new-club" })), "404 club_not_found");
+  });
+
+  test("rate limits are per club: another club's requests count apart; the deployment's club keeps its key", async () => {
+    const WHO = 908;
+    await person(WHO, "Rae");
+    const hashes = async () => new Set((await admin.query(`SELECT key_hash FROM rate_limits`)).rows.map((r) => r.key_hash as string));
+    // Withdrawing a request (none here) is a counted write with a small allowance: 10 in 10 minutes.
+    for (let i = 0; i < 10; i++) assert.notEqual((await call("clubs.joinWithdraw", WHO, kea)).status, 429, `withdraw ${i}`);
+    assert.equal(said(await call("clubs.joinWithdraw", WHO, kea)), "429 rate_limited", "Kea's allowance is spent");
+    assert.notEqual((await call("clubs.joinWithdraw", WHO)).status, 429, "Three Wolves' isn't");
+    const h = await hashes();
+    assert.ok(h.has(sha(`app:clubs.joinWithdraw:p${WHO}:club:kea-shuttlers`)), "Kea's count has Kea's key");
+    assert.ok(h.has(sha(`app:clubs.joinWithdraw:p${WHO}`)), "the deployment's club keeps the key it always had");
+    // Flag off: one key, as before.
+    await admin.query(`DELETE FROM rate_limits`);
+    env(OFF);
+    assert.notEqual((await call("clubs.joinWithdraw", WHO)).status, 429);
+    assert.deepEqual([...(await hashes())], [sha(`app:clubs.joinWithdraw:p${WHO}`)]);
+  });
+
+  test("stats and points markers are per club: Kea's backfill runs for Kea, and Three Wolves' marker stays its own", async () => {
+    const { syncRosterAttendance } = await import("../lib/stats-db.ts");
+    const keys = async () => (await admin.query(`SELECT key FROM player_settings WHERE key LIKE 'stats_history_backfilled_at%' ORDER BY key`)).rows.map((r) => r.key as string);
+    await admin.query(`DELETE FROM player_settings WHERE key LIKE 'stats_history_backfilled_at%'`);
+    try {
+      await runAsClub("three-wolves", () => syncRosterAttendance(true));
+      assert.deepEqual(await keys(), ["stats_history_backfilled_at"]);
+      await runAsClub("kea-shuttlers", () => syncRosterAttendance(true));
+      assert.deepEqual(await keys(), ["stats_history_backfilled_at", "stats_history_backfilled_at@kea-shuttlers"], "Kea's own marker: its backfill isn't skipped because Three Wolves had one");
+    } finally {
+      await admin.query(`DELETE FROM player_settings WHERE key LIKE 'stats_history_backfilled_at%'`);
+    }
+  });
+
+  test("a club's own API host is its apiBase only when verified (listed, flag on); else the region's host", async () => {
+    const { forgetClubSites } = await import("../lib/club-site-url.ts");
+    await admin.query(`UPDATE tenants SET custom_domain = 'kea.example' WHERE id = $1`, [KEA]);
+    const REGION_BASE = "https://club-abc123.vercel.app/api/v1/app";
+    const bases = async () => {
+      await forget();
+      const config = (await call("clubs.config", null, kea)).json.apiBase;
+      const list = ((await call("clubs.list", KEA_MEMBER)).json.clubs as { slug: string; apiBase: string }[]).find((c) => c.slug === "kea-shuttlers")?.apiBase;
+      const dir = ((await call("clubs.directory", KEA_MEMBER)).json.clubs as { slug: string; apiBase: string | null }[]).find((c) => c.slug === "kea-shuttlers")?.apiBase;
+      const tw = ((await call("clubs.list", KEA_MEMBER)).json.clubs as { slug: string; apiBase: string }[]).find((c) => c.slug === "three-wolves")?.apiBase;
+      return { config, list, dir, tw };
+    };
+    try {
+      assert.deepEqual(await bases(), { config: REGION_BASE, list: REGION_BASE, dir: REGION_BASE, tw: REGION_BASE }, "not listed: the region's host");
+      process.env.CLUB_API_HOSTS = "api.kea.example";
+      const KEA_BASE = "https://api.kea.example/api/v1/app";
+      assert.deepEqual(await bases(), { config: KEA_BASE, list: KEA_BASE, dir: KEA_BASE, tw: REGION_BASE }, "listed: Kea's own host; Three Wolves (not listed) the region's");
+      // The host itself routes to Kea, for the app API only.
+      resetRoutingCache();
+      const v = await routeHost(database.sql, "api.kea.example");
+      assert.deepEqual(v.serve && [v.decision.action === "serve" && v.decision.tenant, v.apiHost, v.appApiOnly], ["kea-shuttlers", true, true]);
+      env(OFF);
+      const off = await bases();
+      assert.deepEqual([off.config, off.tw], [undefined, REGION_BASE], "flag off: Kea isn't served; Three Wolves has the region's host, as before");
+      resetRoutingCache();
+      const offRoute = await routeHost(database.sql, "api.kea.example");
+      assert.equal(offRoute.serve, false, "flag off: the API host isn't known, as before");
+    } finally {
+      delete process.env.CLUB_API_HOSTS;
+      await admin.query(`UPDATE tenants SET custom_domain = NULL WHERE id = $1`, [KEA]);
+      resetRoutingCache();
+      forgetClubSites();
+    }
+  });
+
+  test("another club's website: its own page from its own rows, on its own host only; nothing of the deployment's club", async () => {
+    const { GET } = (await import("../app/club-website/route.ts")) as { GET: (r: Request) => Promise<Response> };
+    const { forgetClubWebsites } = await import("../lib/club-website.ts");
+    const page = async (host: string, query = "") => {
+      forgetClubWebsites();
+      resetRoutingCache();
+      const r = await GET(new Request(`https://${host}/club-website${query}`, { headers: { host } }));
+      return { status: r.status, html: await r.text(), cache: r.headers.get("cache-control") };
+    };
+    await admin.query(`INSERT INTO sessions (tenant_id, date, max_spots, booked_spots, event_start_time) VALUES ($1, '2031-03-14', 20, 0, '2031-03-14 07:00:00+00')`, [KEA]);
+    await admin.query(`INSERT INTO sessions (tenant_id, date, max_spots, booked_spots, event_start_time) VALUES (1, '2031-03-13', 20, 0, '2031-03-13 07:00:00+00') ON CONFLICT DO NOTHING`);
+    try {
+      const k = await page("kea-shuttlers.luvallplay.com");
+      assert.equal(k.status, 200, k.html.slice(0, 200));
+      assert.equal(k.cache, "no-store");
+      assert.match(k.html, /<h1>Kea Shuttlers<\/h1>/);
+      assert.match(k.html, /\/c\/kea-shuttlers"/, "join in the app, at Kea");
+      assert.match(k.html, /14 Mar/, "Kea's own play day");
+      assert.doesNotMatch(k.html, /13 Mar/, "never Three Wolves' play days");
+      assert.doesNotMatch(k.html, /Three Wolves|three-wolves|Wolf/i, "nothing of the deployment's club");
+      assert.match(k.html, /hreflang="vi"/, "both of the club's languages");
+      assert.match((await page("kea-shuttlers.luvallplay.com", "?lang=vi")).html, /<html lang="vi">/);
+      // Only another active club of this region, by its host.
+      for (const host of ["three-wolves.luvallplay.com", "club-abc123.vercel.app", "localhost", "new-club.luvallplay.com", "gone-club.luvallplay.com", "hanoi-smash.luvallplay.com", "nobody.luvallplay.com", "threewolvesbadminton.org"]) {
+        assert.equal((await page(host)).status, 404, host);
+      }
+      env(OFF);
+      assert.equal((await page("kea-shuttlers.luvallplay.com")).status, 404, "flag off: no other club's page");
+    } finally {
+      await admin.query(`DELETE FROM sessions WHERE date IN ('2031-03-14', '2031-03-13')`);
     }
   });
 

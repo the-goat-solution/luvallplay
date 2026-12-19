@@ -27,7 +27,7 @@ export function askPosition(
     web.getCurrentPosition(
       ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
       (error) => resolve(error.code === 1 ? "denied" : "failed"),
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 600_000 },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
     );
   });
 }

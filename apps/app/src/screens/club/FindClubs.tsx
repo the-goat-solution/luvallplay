@@ -218,7 +218,7 @@ export default function FindClubs() {
             <>
               <div className="club-map-frame">
                 <Suspense fallback={<div className="club-map skeleton" aria-busy="true" />}>
-                  <ClubMap clubs={onMap} lookOf={lookOf} selected={selected} onSelect={setSelected} />
+                  <ClubMap clubs={onMap} lookOf={lookOf} selected={selected} onSelect={setSelected} me={where.position} />
                 </Suspense>
                 {/* Over the foot of the map, where it is seen without scrolling. */}
                 <div className="club-map-picked" aria-live="polite">

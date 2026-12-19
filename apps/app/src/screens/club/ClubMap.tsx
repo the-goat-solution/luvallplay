@@ -1,6 +1,7 @@
 // The clubs on a plain street map (MapLibre with OpenFreeMap's pictures; no satellite view, no account, no key). Loaded
 // only when the map is opened: the file's name keeps it out of the offline copy (vite.config.ts). The map frames the
-// clubs, never the person, and shows no dot for where they are: what is fetched says nothing about them.
+// clubs. Once the person has let the app know where they are (where.ts), a dot shows them and the map frames them with
+// the nearest clubs; the position itself is never sent (only the map pictures around it are fetched).
 import { useEffect, useRef, useState } from "react";
 import { LngLatBounds, Map as MapView, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -8,7 +9,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useMode } from "../../hooks.tsx";
 import { wearClubLook, type LookSource } from "../../components/club-look.ts";
 import { initials } from "../../lib/home.ts";
-import type { FoundClub } from "../../lib/club-search.ts";
+import { distanceKm, type FoundClub, type Position } from "../../lib/club-search.ts";
 import { useClubPageT } from "./words.ts";
 
 setWorkerUrl(workerUrl);
@@ -20,6 +21,11 @@ const style = (mode: "light" | "dark") => `https://tiles.openfreemap.org/styles/
 
 /** Where the person had moved the map to, kept for coming back from a club (the same clubs on it). */
 let left: { clubs: string; center: [number, number]; zoom: number } | null = null;
+/** The position the map was last framed around, so coming back from a club doesn't throw the view away. */
+let framedMe = "";
+
+/** How many of the nearest clubs are framed with the person. */
+const NEAREST = 2;
 
 /** A club's pin: its logo, else its initials. A button, so it is reached and pressed like any other. */
 function pin(club: FoundClub, press: () => void): HTMLButtonElement {
@@ -40,7 +46,7 @@ function pin(club: FoundClub, press: () => void): HTMLButtonElement {
   return button;
 }
 
-export default function ClubMap({ clubs, lookOf, selected, onSelect }: { clubs: readonly FoundClub[]; lookOf: (slug: string) => LookSource; selected: string | null; onSelect: (slug: string | null) => void }) {
+export default function ClubMap({ clubs, lookOf, selected, onSelect, me }: { clubs: readonly FoundClub[]; lookOf: (slug: string) => LookSource; selected: string | null; onSelect: (slug: string | null) => void; me?: Position | null }) {
   const w = useClubPageT();
   const mode = useMode();
   const box = useRef<HTMLDivElement>(null);
@@ -125,6 +131,33 @@ export default function ClubMap({ clubs, lookOf, selected, onSelect }: { clubs: 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
+
+  // Where the person is: a dot, and the map framed around them and the nearest clubs (once per new position).
+  const meKey = me ? `${me.latitude.toFixed(4)},${me.longitude.toFixed(4)}` : "";
+  useEffect(() => {
+    const view = map.current;
+    if (!view || !me) return;
+    const dot = document.createElement("div");
+    dot.className = "club-me";
+    dot.setAttribute("role", "img");
+    dot.setAttribute("aria-label", w("find_map_you"));
+    const marker = new Marker({ element: dot }).setLngLat([me.longitude, me.latitude]).addTo(view);
+    if (framedMe !== meKey) {
+      framedMe = meKey;
+      const bounds = new LngLatBounds([me.longitude, me.latitude], [me.longitude, me.latitude]);
+      const near = placed
+        .map((c) => ({ c, km: distanceKm(me, c.position!) }))
+        .sort((a, b) => a.km - b.km)
+        .slice(0, NEAREST);
+      for (const { c } of near) bounds.extend([c.position!.longitude, c.position!.latitude]);
+      view.fitBounds(bounds, { padding: { top: 40, left: 40, right: 72, bottom: 96 }, maxZoom: 14, animate: false });
+    }
+    return () => {
+      marker.remove();
+    };
+    // The position and the map's own pins: not on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meKey, shown]);
 
   useEffect(() => {
     for (const [slug, element] of pins.current) element.setAttribute("aria-pressed", String(slug === selected));

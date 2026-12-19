@@ -21,6 +21,8 @@ export type RouteOwner = ModuleId | "core" | "account" | "platform";
 export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner])[] = [
   // ── Pages ───────────────────────────────────────────────────────────────
   ["/", "core"],
+  // Another club's home page from the club website templates (MULTI_CLUB; apps/web/lib/club-website.ts): its Website module, which is core.
+  ["/club-website", "core"],
   ["/login", "account"],
   // The cutover's session handover to the players' app (apps/web/app/app-handover): sign-in, always on.
   ["/app-handover", "account"],

@@ -3,7 +3,7 @@
 // for asks the app's own host, which says 404 for a club it doesn't serve, and the invite shows its website.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clubApiBases } from "../src/lib/club-apis.ts";
+import { clubApiBases, opensWebAdmin } from "../src/lib/club-apis.ts";
 import { trustedHost } from "../src/lib/api-host.ts";
 
 const PREFIX = "/api/v1/app";
@@ -58,4 +58,12 @@ test("it is bounded: past its limit it starts again rather than grow", () => {
   // A club already known is updated in place, never clears the others.
   apis.remember([{ slug: "d", apiBase: "https://syd2.example/api/v1/app" }]);
   assert.equal(apis.of("d"), "https://syd2.example/api/v1/app");
+});
+
+test("the \"Club admin\" button: for a club the person runs whose web admin this server opens; never for one served only through the app", () => {
+  assert.equal(opensWebAdmin({ canOpenAdmin: true }), true, "an older server says nothing: as before");
+  assert.equal(opensWebAdmin({ canOpenAdmin: true, webAdmin: true }), true);
+  assert.equal(opensWebAdmin({ canOpenAdmin: true, webAdmin: false }), false, "another club served here: its admin tools are in the app");
+  assert.equal(opensWebAdmin({ canOpenAdmin: false, webAdmin: true }), false);
+  assert.equal(opensWebAdmin({ canOpenAdmin: false }), false);
 });

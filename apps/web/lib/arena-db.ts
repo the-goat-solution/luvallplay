@@ -3,6 +3,7 @@ import { CLUB_TIME_ZONE } from "./constants";
 import crypto from "crypto";
 import { sql, db } from "./database";
 import { defaultTenantSlug } from "./tenant-members";
+import { clubMarkerKey } from "./tenant-settings";
 import { revalidateTag } from "next/cache";
 import { getPlayerSetting, setPlayerSetting } from "./player-db";
 import { runStatsBackfill, syncRosterAttendance } from "./stats-db";
@@ -346,9 +347,11 @@ export async function syncPoints(): Promise<void> {
   if (!process.env.POSTGRES_URL || Date.now() - (pointsSyncedAt.get(defaultTenantSlug()) ?? 0) < 60 * 60 * 1000) return;
   perClub(pointsSyncedAt, Date.now());
   try {
-    if (!(await getPlayerSetting(RECALC_KEY))) {
+    // Per club (MULTI_CLUB): each club is recalculated once, not only the deployment's.
+    const marker = clubMarkerKey(RECALC_KEY);
+    if (!(await getPlayerSetting(marker))) {
       await recalculateAllPoints();
-      await setPlayerSetting(RECALC_KEY, new Date().toISOString());
+      await setPlayerSetting(marker, new Date().toISOString());
     } else {
       await syncRosterAttendance(true);
     }

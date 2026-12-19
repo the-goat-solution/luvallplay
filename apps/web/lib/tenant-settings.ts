@@ -114,6 +114,19 @@ export function otherClubInContext(env: Env = process.env): string | null {
 }
 
 /**
+ * A once-per-club marker's key in a platform-wide store (player_settings: the
+ * stats backfill and points recalculation markers, lib/stats-db.ts and
+ * lib/arena-db.ts). The deployment's own club, and every club with MULTI_CLUB
+ * off, keep the key exactly as it always was (so a marker already set stays
+ * set); work running as another club (otherClubInContext) gets
+ * `<key>@<slug>`, so one club's marker never stands for another's.
+ */
+export function clubMarkerKey(key: string, env: Env = process.env): string {
+  const other = otherClubInContext(env);
+  return other ? `${key}@${other}` : key;
+}
+
+/**
  * TENANT_SCOPE as written, lower-cased, or undefined when unset off
  * production. Production must set it. (lib/database.ts decides what an
  * unknown value means: enforce, so a typo can't open the door.)

@@ -4884,6 +4884,10 @@
                     }
                   },
                   "optional": true
+                },
+                "webAdmin": {
+                  "t": "boolean",
+                  "optional": true
                 }
               }
             }

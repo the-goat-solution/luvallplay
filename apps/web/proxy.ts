@@ -6,7 +6,8 @@ import { summarizeAdminRequest } from "@/lib/admin-roles";
 import { moduleBlocking } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { recordShadow } from "@/lib/shadow-log";
-import { firstRefusalOf, routeHost, routingMode, verdictForPath } from "@/lib/tenant-routing";
+import { firstRefusalOf, isOtherClubHome, routeHost, routingMode, verdictForPath } from "@/lib/tenant-routing";
+import { CLUB_WEBSITE_PATH } from "@/lib/club-website-path";
 import { multiClubActive } from "@/lib/tenant-settings";
 import { LOOPED_CRONS } from "@/lib/looped-crons";
 import { playerAppUrl } from "@/lib/app-cutover";
@@ -184,11 +185,21 @@ async function guardAdmin(request: NextRequest): Promise<NextResponse> {
 
 // Step 6: is this host this deployment's club, in this region? Off unless
 // TENANT_ROUTING says otherwise; "shadow" only records what would be refused.
+// Answers a refusal, the rewrite to another club's home page (MULTI_CLUB), or
+// null to go on.
 async function guardHost(request: NextRequest, api: boolean): Promise<NextResponse | null> {
   const mode = routingMode();
   if (mode === "off") return null;
   const host = request.headers.get("host");
-  const verdict = verdictForPath(await routeHost(sql, host), request.nextUrl.pathname);
+  const routed = await routeHost(sql, host);
+  // Another club's home page (MULTI_CLUB): its own page from the club website templates (lib/club-website.ts looks the
+  // club up again from the host). In shadow mode too: better than the deployment's club's page on another club's host.
+  if (isOtherClubHome(routed, request.nextUrl.pathname, request.method)) {
+    const url = request.nextUrl.clone();
+    url.pathname = CLUB_WEBSITE_PATH;
+    return NextResponse.rewrite(url);
+  }
+  const verdict = verdictForPath(routed, request.nextUrl.pathname);
   if (verdict.serve) return null;
   if (mode === "shadow") {
     if (firstRefusalOf(host ?? "")) {

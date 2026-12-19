@@ -34,3 +34,12 @@ export function withClubApis<R extends { clubs: readonly { slug: string; apiBase
   clubApis.remember(answer.clubs);
   return answer;
 }
+
+/**
+ * Whether the "Club admin" button (the website's admin) is shown for a club: the person runs it and the server opens
+ * its web admin. A club a server serves only through the app (several clubs per deployment) says `webAdmin: false`: its
+ * admin tools are in the app (who can join, requests, cash payments). An older server doesn't say: as before.
+ */
+export function opensWebAdmin(club: { canOpenAdmin: boolean; webAdmin?: boolean }): boolean {
+  return club.canOpenAdmin && club.webAdmin !== false;
+}

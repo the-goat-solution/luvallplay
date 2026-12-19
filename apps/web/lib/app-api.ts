@@ -23,7 +23,7 @@ import { clubOpenTo } from "./club-join/guard.ts";
 import { mayUseClub } from "./club-join/store.ts";
 import { sql } from "./database";
 import { runAsClub } from "./tenant-context.ts";
-import { deploymentSlugSetting, multiClubSetting } from "./tenant-settings.ts";
+import { deploymentSlugSetting, multiClubActive, multiClubSetting } from "./tenant-settings.ts";
 import { PLAYER_COOKIE, PLAYER_SESSION_DAYS, sessionForToken, sha256 } from "./player-auth";
 import type { Player } from "./player-db";
 import { slideSession } from "./repos/sessions";
@@ -361,9 +361,44 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
         access = allowed;
       }
 
+      // The path's club. With MULTI_CLUB it is found BEFORE the request is
+      // counted, so the count and the "where used" record are that club's
+      // (per club: one club's use never spends another's allowance); an
+      // unknown club costs one lookup, as a counted request costs one write.
+      // Without MULTI_CLUB, after the limiter, exactly as before.
+      const bad = fail(400, options.badRequestCode ?? "bad_request");
+      let params: unknown;
+      let club: ClubConfig | undefined;
+      const findClub = async (): Promise<AppApiError | null> => {
+        if (endpoint.params) {
+          const parsed = endpoint.params.safeParse(await args.params);
+          if (!parsed.success) return fail(404, "not_found");
+          params = parsed.data;
+        }
+        if (endpoint.scope === "club") {
+          // The deployment's own club; with MULTI_CLUB, any club of the region
+          // this person may open (clubForPath). Any other slug doesn't exist
+          // here, whoever asks.
+          const slug = (params as { club?: unknown } | undefined)?.club;
+          const found = typeof slug === "string" ? await clubForPath(slug, session?.player.id ?? null) : null;
+          if (!found) return fail(404, "club_not_found");
+          club = found;
+        }
+        return null;
+      };
+      const clubFirst = endpoint.scope === "club" && multiClubActive();
+      if (clubFirst) {
+        const missing = await findClub();
+        if (missing) return error(request, missing);
+      }
+      // Another club than the deployment's (only ever with MULTI_CLUB): its own count and its own day.
+      const otherClub = club && club.slug !== deploymentSlugSetting() ? club : undefined;
+
       const limits: Endpoint["rateLimit"] = endpoint.rateLimit;
       const { limit, windowMs } = limits;
-      const key = options.rateKey ? options.rateKey(ip, session) : `app:${id}:${session ? `p${session.player.id}` : ip}`;
+      const baseKey = options.rateKey ? options.rateKey(ip, session) : `app:${id}:${session ? `p${session.player.id}` : ip}`;
+      // The deployment's own club keeps the key it always had; another club's requests count apart.
+      const key = otherClub ? `${baseKey}:club:${otherClub.slug}` : baseKey;
       // Every write (anything but a GET, signed in or not) is counted where
       // RATE_LIMIT_STORE says: with "database", one count for every server
       // instance; without it, this instance's own count, as before. A GET
@@ -377,25 +412,15 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       // Where members use their account, once a day (lib/surface-seen.ts; the cutover's 60%): only a call that got past the access and rate-limit checks, recorded after the answer.
       if (session) {
         const surface = surfaceForOrigin(request.headers.get("origin"), allowedOrigins());
-        if (surface) recordSurfaceLater(session.player.id, surface, CLUB_TIME_ZONE);
+        if (surface) {
+          if (otherClub) recordSurfaceLater(session.player.id, surface, otherClub.timezone, otherClub.slug);
+          else recordSurfaceLater(session.player.id, surface, CLUB_TIME_ZONE);
+        }
       }
 
-      const bad = fail(400, options.badRequestCode ?? "bad_request");
-      let params: unknown;
-      if (endpoint.params) {
-        const parsed = endpoint.params.safeParse(await args.params);
-        if (!parsed.success) return error(request, fail(404, "not_found"));
-        params = parsed.data;
-      }
-      let club: ClubConfig | undefined;
-      if (endpoint.scope === "club") {
-        // The deployment's own club; with MULTI_CLUB, any club of the region
-        // this person may open (clubForPath). Any other slug doesn't exist
-        // here, whoever asks.
-        const slug = (params as { club?: unknown } | undefined)?.club;
-        const found = typeof slug === "string" ? await clubForPath(slug, session?.player.id ?? null) : null;
-        if (!found) return error(request, fail(404, "club_not_found"));
-        club = found;
+      if (!clubFirst) {
+        const missing = await findClub();
+        if (missing) return error(request, missing);
       }
 
       // The rest runs AS the path's club when it is another club than the

@@ -5,6 +5,7 @@ import { enabledModules } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { getSiteUrl } from "@/lib/email-layout";
 import { getClubPresentation } from "@/lib/repos/clubs";
+import { verifiedClubApiBases } from "@/lib/club-api-host";
 
 // What the app needs to dress itself as this club and to know what the club
 // has switched on. Public, so an invite link can apply the club's look
@@ -16,6 +17,8 @@ const route = appRoute("clubs.config", async ({ club, request }) => {
   });
   const modules = [...(await enabledModules(sql))].sort();
   const mode = stored?.paymentMode;
+  // The club's own API host when it is verified to be served here (MULTI_CLUB; lib/club-api-host.ts), else the region's.
+  const own = (await verifiedClubApiBases(sql, [club.slug]).catch(() => new Map<string, string>())).get(club.slug);
   return {
     club: {
       slug: club.slug,
@@ -31,7 +34,7 @@ const route = appRoute("clubs.config", async ({ club, request }) => {
       webUrl: getSiteUrl(),
       stripeKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || null,
     },
-    apiBase: apiBaseForRegion(club.region, request) ?? `${new URL(request.url).origin}/api/v1/app`,
+    apiBase: own ?? apiBaseForRegion(club.region, request) ?? `${new URL(request.url).origin}/api/v1/app`,
     modules,
     theme: appClubTheme(stored?.theme, club.slug, requestOrigin(request)),
     terms: club.terms,

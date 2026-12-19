@@ -595,6 +595,7 @@ const clubPage: PartialMessages<ClubPageKey> = {
   find_km: "{n} 公里",
   find_under_km: "不到 1 公里",
   find_map_label: "俱乐部地图",
+  find_map_you: "您在这里",
   find_map_none: "这些俱乐部都还没有在地图上。它们在列表里。",
   find_map_missing: "还没在地图上、只在列表里的俱乐部：{n} 个",
   find_map_error: "地图没能加载。列表仍可使用。",

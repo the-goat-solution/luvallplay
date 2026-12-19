@@ -2,6 +2,7 @@ import { clubClock } from "./club";
 import crypto from "crypto";
 import { sql } from "./database";
 import { defaultTenantSlug } from "./tenant-members";
+import { clubMarkerKey } from "./tenant-settings";
 import { MEMBERSHIP_DAY_TO_DOW } from "./constants";
 import { getPlayerSetting, setPlayerSetting } from "./player-db";
 import { getClubToday } from "./dates";
@@ -392,9 +393,11 @@ export async function syncRosterAttendance(force = false): Promise<void> {
   if (rosterSyncedAt.size >= 1000) rosterSyncedAt.clear();
   rosterSyncedAt.set(club, Date.now());
   try {
-    if (!(await getPlayerSetting(HISTORY_BACKFILL_KEY))) {
+    // Per club (MULTI_CLUB): another club's backfill isn't skipped because the deployment's club has had its own.
+    const marker = clubMarkerKey(HISTORY_BACKFILL_KEY);
+    if (!(await getPlayerSetting(marker))) {
       await runStatsBackfill();
-      await setPlayerSetting(HISTORY_BACKFILL_KEY, new Date().toISOString());
+      await setPlayerSetting(marker, new Date().toISOString());
     } else {
       await recordRosterAttendance();
     }

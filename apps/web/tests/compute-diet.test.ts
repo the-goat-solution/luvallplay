@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseUnavailableDuringRender, keepLastGoodPage } from "../lib/page-guard.ts";
 import { breakerFor, resetBreakers } from "../lib/db-breaker.ts";
+import { dailyRefreshCall, moderationRunDue } from "../lib/moderation/next-due.ts";
+import { CRON_JOBS } from "../lib/cron.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = (p: string) => fs.readFileSync(path.join(root, p), "utf8");
@@ -59,4 +61,45 @@ test("keepLastGoodPage: throws (the cached copy stays) only in production, after
   // A failure before this render started doesn't count.
   keepLastGoodPage(Date.now() + 1, prod);
   resetBreakers();
+});
+
+test("the deadlines job runs only when something is due, and when the cache can't say", () => {
+  const now = new Date("2026-12-21T10:00:00Z");
+  assert.equal(moderationRunDue(null, now), false, "nothing open");
+  assert.equal(moderationRunDue(undefined, now), true, "the cache couldn't answer: run, as before");
+  assert.equal(moderationRunDue("2026-12-21T10:00:00.000Z", now), true);
+  assert.equal(moderationRunDue("2026-12-21T09:00:00.000Z", now), true, "overdue (an email that failed is retried)");
+  assert.equal(moderationRunDue("2026-12-21T10:00:01.000Z", now), false);
+  assert.equal(moderationRunDue("garbage", now), true);
+  // Once a day, the 18:30 UTC call drops the cached moment so the 19:00 call (in the daily window) works it out again.
+  assert.equal(dailyRefreshCall(new Date("2026-12-21T18:30:04Z")), true);
+  for (const t of ["2026-12-21T18:00:03Z", "2026-12-21T19:00:00Z", "2026-12-21T06:30:00Z"]) assert.equal(dailyRefreshCall(new Date(t)), false, t);
+  const route = read("app/api/cron/moderation-deadlines/route.ts");
+  assert.match(route, /tags: \[MODERATION_DUE_TAG\]/);
+  assert.match(read("lib/moderation/reports.ts"), /dropModerationDue\(\);/);
+});
+
+/** Minutes of the UTC day a "M H * * *" schedule fires at, or null for any other shape. */
+function dailyMinute(schedule: string): number | null {
+  const m = /^(\d+) (\d+) \* \* \*$/.exec(schedule);
+  return m ? Number(m[2]) * 60 + Number(m[1]) : null;
+}
+
+test("the daily jobs share two short windows of the database's day, not ten separate wakes", () => {
+  const daily = CRON_JOBS.map((j) => ({ id: j.id, at: dailyMinute(j.schedule) })).filter((j): j is { id: string; at: number } => j.at !== null);
+  // Every job but the frequent two is daily.
+  assert.deepEqual(CRON_JOBS.filter((j) => dailyMinute(j.schedule) === null).map((j) => j.id).sort(), ["moderation-deadlines", "weekly-recap"]);
+  const morning = daily.filter((j) => j.at >= 18 * 60 + 50 && j.at <= 19 * 60 + 15);
+  const afternoon = daily.filter((j) => j.at >= 2 * 60 + 50 && j.at <= 3 * 60 + 5);
+  assert.equal(morning.length + afternoon.length, daily.length, JSON.stringify(daily));
+  assert.deepEqual(afternoon.map((j) => j.id).sort(), ["send-roster", "sync-calendar"], "the calendar is synced just before the roster email");
+  const sync = daily.find((j) => j.id === "sync-calendar")!.at;
+  assert.ok(sync < daily.find((j) => j.id === "send-roster")!.at);
+  // The two that people notice keep their place in the New Zealand morning.
+  assert.equal(daily.find((j) => j.id === "membership-reminders")!.at, 19 * 60);
+  // The recap: every two hours on Sundays and Mondays (UTC), not every hour of the week.
+  assert.equal(CRON_JOBS.find((j) => j.id === "weekly-recap")!.schedule, "35 */2 * * 0,1");
+  // The nightly backup (GitHub) starts the morning window.
+  const backup = fs.readFileSync(path.join(root, "../../.github/workflows/db-backup.yml"), "utf8");
+  assert.match(backup, /- cron: "50 18 \* \* \*"/);
 });

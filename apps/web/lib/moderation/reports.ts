@@ -69,6 +69,7 @@ import { SOCIAL_LIMITS, TARGET_TYPES, cleanText, dueBy, isReportReason, isUrgent
 import { loadVisibleProfile } from "../social/visible.ts";
 import { err, ok, type Result } from "./result.ts";
 import type { ModerationSeal } from "./seal.ts";
+import { dropModerationDue } from "./next-due.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 
@@ -208,6 +209,9 @@ function moreSerious(reason: ReportReason, current: unknown): boolean {
 export async function fileReport(db: Db, seal: ModerationSeal, input: ReportInput): Promise<Result<{ id: number }, "not_found" | "duplicate" | "invalid_reason" | "details_too_long">> {
   // What the person typed is checked first, and says nothing about the target.
   if (!isReportReason(input.reason)) return err("invalid_reason");
+  // A new or more serious report brings the deadlines job's next moment closer: the cached one is dropped
+  // (lib/moderation/next-due.ts). Before the writes, so no path past here can skip it.
+  dropModerationDue();
   const reason = input.reason;
   const cleaned = cleanText(input.details, SOCIAL_LIMITS.reportDetails);
   if (!cleaned.ok && cleaned.code === "too_long") return err("details_too_long");

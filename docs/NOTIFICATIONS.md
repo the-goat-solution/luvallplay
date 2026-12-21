@@ -479,7 +479,7 @@ where people already look: the club's page. The owner asked for in-app only.
 
 - **Stored once per club per ISO week.** `social_club_recaps` has a unique
   `(club_id, week_key)`; the job inserts with `ON CONFLICT DO NOTHING`, so running it
-  again, hourly or at once, posts nothing more (`apps/web/lib/social/recaps.ts`).
+  again, every two hours or at once, posts nothing more (`apps/web/lib/social/recaps.ts`).
 - **Gates, in order.** Club is active; it is Sunday 18:00 to Monday 06:00 in the club's
   own timezone; Community and Skill ratings are both on for the club; the club's switch
   (Admin, Settings, "Weekly recap post", `club_settings` key `weekly_recap`) is on. It
@@ -490,7 +490,10 @@ where people already look: the club's page. The owner asked for in-app only.
   who are on the board (not opted out), have a Community profile and have Community in
   the club are ever named; people still on the board hold their place. Players with
   too few games (provisional) are not listed as movers, as on the ratings screen.
-- **Job.** `/api/cron/weekly-recap`, hourly at minute 35 (`35 * * * *`), authorised by
+- **Job.** `/api/cron/weekly-recap`, every two hours at minute 35 on Sundays and Mondays
+  UTC (`35 */2 * * 0,1`), so each club's twelve hours get six calls; a call when no time
+  zone is in the window answers without the database (the compute diet,
+  `docs/superpowers/plans/2026-12-21-database-compute-diet.md`). Authorised by
   `CRON_SECRET` like the other cron routes.
 
 ## Joining a club (build sheet item 1.2)

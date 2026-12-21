@@ -7,7 +7,9 @@ name: Database backup
 # run by the owner by hand (apps/web/scripts/db/restore-drill.mjs).
 on:
   schedule:
-    - cron: "41 14 * * *"
+    # 18:50 UTC: the start of the daily jobs' window (18:52-19:12 UTC, apps/web/vercel.json), so the dump
+    # shares the database's one daily wake instead of waking it on its own (the compute diet).
+    - cron: "50 18 * * *"
   workflow_dispatch:
     inputs:
       apply:

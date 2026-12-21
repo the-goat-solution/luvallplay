@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { expireSelfServeDrafts, runHousekeeping } from "@/lib/housekeeping";
 import { deleteClubFiles } from "@/lib/onboarding/uploads";
 import { sweepDeletedAccounts } from "@/lib/account-data";
+import { sweepUnregisteredPhotoFilesNow } from "@/lib/social/photos";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -46,6 +47,10 @@ export async function GET(request: Request) {
   // files always (they finish a deletion the person asked for, on rows it marked); the recorded profile pictures
   // only with HOUSEKEEPING_APPLY=1, counted otherwise. Never throws; a part that failed makes the run a failed one (503).
   const deletedAccounts = await sweepDeletedAccounts(sql, { asClub: runAsClub, apply });
+  // Photo files uploaded and never registered (Social, Marketplace), more than a day old (lib/social/photos.ts).
+  // It used to ride only on the deadlines job, which now runs only when a report is due (the compute diet).
+  // At most every six hours wherever it runs; a failed sweep never fails this run.
+  const photoSweep = await sweepUnregisteredPhotoFilesNow(sql).catch(() => ({ ran: true, failed: "claim" }));
   const status = cronStatus([...clubs, { club: "deleted-accounts", ran: true, result: { failed: deletedAccounts.failed.length > 0 } }]);
-  return NextResponse.json({ apply, platform, clubs, deletedAccounts }, { status });
+  return NextResponse.json({ apply, platform, clubs, deletedAccounts, photoSweep }, { status });
 }

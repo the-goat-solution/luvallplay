@@ -22,6 +22,7 @@ import { feed } from "../lib/social/feed.ts";
 import { forgetSocial } from "../lib/social/data-rights.ts";
 import { act, clubQueue, moderationAuditRecord, platformQueue, tryAct, type QueueItem } from "../lib/moderation/queue.ts";
 import { runModerationDeadlines, type DeadlineAlert } from "../lib/moderation/deadlines.ts";
+import { nextModerationDue } from "../lib/moderation/next-due.ts";
 import { moderatorRecipients, sendModerationAlert } from "../lib/moderation/alerts.ts";
 import { capturedOutbox, clearCapturedOutbox } from "../lib/side-effects.ts";
 
@@ -815,6 +816,30 @@ describe("review queues, moderators' actions and the deadlines job", { skip: !BA
         await rawReport({ reporter: QUINN, target: await post(PETE, 1), club: 1, reason: "hate", createdAgo: 13 * HOUR, dueIn: -HOUR });
         await runModerationDeadlines(db, { send: fake });
         assert.deepEqual(sent.at(-1)!.escalated, []);
+      });
+
+      test("the deadlines job's next moment (the compute diet): nothing open is never; else the earliest move or email, and a run moves it on", async () => {
+        const env = { PLATFORM_MODERATOR_EMAILS: MODERATORS };
+        assert.equal(await nextModerationDue(db, env), null, "no open report: nothing will be due until one is filed");
+        const target = await post(MIA, 1);
+        // A club report filed an hour ago, 24 hours: three quarters at 18 h, the move at 24 h.
+        const fresh = await rawReport({ reporter: PETE, target, club: 1, createdAgo: HOUR, dueIn: 23 * HOUR });
+        const created = new Date((await report(fresh)).created_at as Date).getTime();
+        const due = new Date((await report(fresh)).due_at as Date).getTime();
+        const at = await nextModerationDue(db, env);
+        assert.ok(at && Math.abs(at.getTime() - (created + (due - created) * 0.75)) < 1000, "the email at three quarters");
+        // Without a moderator address only the move counts (nothing is marked then, so the email can't be "due").
+        assert.ok(Math.abs((await nextModerationDue(db, {}))!.getTime() - due) < 1000);
+        // Due now: the job runs, marks it, and the next moment is the move.
+        const nearing = await rawReport({ reporter: QUINN, target, club: 1, createdAgo: 20 * HOUR, dueIn: 4 * HOUR });
+        assert.ok((await nextModerationDue(db, env))!.getTime() <= Date.now());
+        await runModerationDeadlines(db, { send: async () => true, env });
+        const next = (await nextModerationDue(db, env))!.getTime();
+        assert.ok(next > Date.now(), "nothing due right after a run");
+        assert.ok(Math.abs(next - new Date((await report(nearing)).due_at as Date).getTime()) < 1000, "the next is the nearing report's move");
+        // A closed report counts no more.
+        await admin.query(`UPDATE content_reports SET status = 'dismissed', handled_at = now() WHERE id = ANY($1::bigint[])`, [[fresh, nearing]]);
+        assert.equal(await nextModerationDue(db, env), null);
       });
 
       test("the deadlines job with no moderator address: the moves are made, nothing is marked, and a warning gives the counts", async (t) => {

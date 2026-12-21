@@ -4,20 +4,20 @@
   "git": { "deploymentEnabled": { "claude/**": false } },
   "ignoreCommand": "bash ../../scripts/vercel-ignore.sh web",
   "crons": [
-    { "path": "/api/cron/sync-calendar", "schedule": "0 2 * * *" },
-    { "path": "/api/cron/headcount-alerts", "schedule": "0 18 * * *" },
+    { "path": "/api/cron/sync-calendar", "schedule": "55 2 * * *" },
+    { "path": "/api/cron/headcount-alerts", "schedule": "52 18 * * *" },
     { "path": "/api/cron/send-roster", "schedule": "0 3 * * *" },
     { "path": "/api/cron/membership-reminders", "schedule": "0 19 * * *" },
-    { "path": "/api/cron/sync-finance", "schedule": "0 13 * * *" },
-    { "path": "/api/cron/roster-attendance", "schedule": "5 19 * * *" },
-    { "path": "/api/cron/shop-upkeep", "schedule": "10 19 * * *" },
-    { "path": "/api/cron/webhook-retries", "schedule": "15 19 * * *" },
-    { "path": "/api/cron/ratings", "schedule": "20 19 * * *" },
-    { "path": "/api/cron/ladder", "schedule": "50 19 * * *" },
-    { "path": "/api/cron/weekly-recap", "schedule": "35 * * * *" },
+    { "path": "/api/cron/sync-finance", "schedule": "4 19 * * *" },
+    { "path": "/api/cron/roster-attendance", "schedule": "54 18 * * *" },
+    { "path": "/api/cron/shop-upkeep", "schedule": "56 18 * * *" },
+    { "path": "/api/cron/webhook-retries", "schedule": "58 18 * * *" },
+    { "path": "/api/cron/ratings", "schedule": "2 19 * * *" },
+    { "path": "/api/cron/ladder", "schedule": "12 19 * * *" },
+    { "path": "/api/cron/weekly-recap", "schedule": "35 */2 * * 0,1" },
     { "path": "/api/cron/moderation-deadlines", "schedule": "*/30 * * * *" },
-    { "path": "/api/cron/housekeeping", "schedule": "30 19 * * *" },
-    { "path": "/api/cron/market-expire", "schedule": "0 15 * * *" },
-    { "path": "/api/cron/app-cutover", "schedule": "45 19 * * *" }
+    { "path": "/api/cron/housekeeping", "schedule": "6 19 * * *" },
+    { "path": "/api/cron/market-expire", "schedule": "8 19 * * *" },
+    { "path": "/api/cron/app-cutover", "schedule": "10 19 * * *" }
   ]
 }

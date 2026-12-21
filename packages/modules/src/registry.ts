@@ -36,12 +36,12 @@ export const playDays = defineModule({
   admin: { nav: [{ group: "Play", href: "/admin/play-days", label: "Play days", order: 10 }] },
   site: { sections: ["schedule"] },
   crons: [
-    { id: "headcount-alerts", schedule: "0 18 * * *", path: "/api/cron/headcount-alerts" },
+    { id: "headcount-alerts", schedule: "52 18 * * *", path: "/api/cron/headcount-alerts" },
     { id: "send-roster", schedule: "0 3 * * *", path: "/api/cron/send-roster" },
-    { id: "roster-attendance", schedule: "5 19 * * *", path: "/api/cron/roster-attendance" },
-    { id: "housekeeping", schedule: "30 19 * * *", path: "/api/cron/housekeeping" },
+    { id: "roster-attendance", schedule: "54 18 * * *", path: "/api/cron/roster-attendance" },
+    { id: "housekeeping", schedule: "6 19 * * *", path: "/api/cron/housekeeping" },
     // The sunset plan's automatic stages (apps/web/lib/cutover-run.ts): only with PLAYER_APP_URL set.
-    { id: "app-cutover", schedule: "45 19 * * *", path: "/api/cron/app-cutover" },
+    { id: "app-cutover", schedule: "10 19 * * *", path: "/api/cron/app-cutover" },
   ],
   emails: ["headcount-alert", "play-day-roster"],
   webhooks: ["attendance.recorded"],
@@ -129,7 +129,7 @@ export const calendarSync = defineModule({
   payments: "none",
   plan: "free",
   name: { en: "Calendar sync", vi: "Đồng bộ lịch" },
-  crons: [{ id: "sync-calendar", schedule: "0 2 * * *", path: "/api/cron/sync-calendar" }],
+  crons: [{ id: "sync-calendar", schedule: "55 2 * * *", path: "/api/cron/sync-calendar" }],
 });
 
 export const casualPlay = defineModule({
@@ -216,7 +216,7 @@ export const polls = defineModule({
   admin: {
     nav: [{ group: "Play", href: "/admin/ladder", label: "Pairs ladder", order: 37 }],
   },
-  crons: [{ id: "ladder", schedule: "50 19 * * *", path: "/api/cron/ladder" }],
+  crons: [{ id: "ladder", schedule: "12 19 * * *", path: "/api/cron/ladder" }],
   liveActivity: "open polls",
 });
 
@@ -239,7 +239,7 @@ export const ratings = defineModule({
   plan: "free",
   availability: "hidden",
   name: { en: "Skill ratings", vi: "Điểm trình độ" },
-  crons: [{ id: "ratings", schedule: "20 19 * * *", path: "/api/cron/ratings" }],
+  crons: [{ id: "ratings", schedule: "2 19 * * *", path: "/api/cron/ratings" }],
   liveActivity: "rated games this week",
 });
 
@@ -323,7 +323,7 @@ export const finance = defineModule({
       { group: "Money", href: "/admin/financials/report", label: "Annual report", order: 30 },
     ],
   },
-  crons: [{ id: "sync-finance", schedule: "0 13 * * *", path: "/api/cron/sync-finance" }],
+  crons: [{ id: "sync-finance", schedule: "4 19 * * *", path: "/api/cron/sync-finance" }],
 });
 
 export const shop = defineModule({
@@ -340,7 +340,7 @@ export const shop = defineModule({
     attention: [{ key: "shop", href: "/admin/shop", urgency: 40, sentence: (n) => `${count(n, "shop order", "shop orders")} to hand over`, action: "See orders" }],
   },
   site: { routes: ["/jersey"] },
-  crons: [{ id: "shop-upkeep", schedule: "10 19 * * *", path: "/api/cron/shop-upkeep" }],
+  crons: [{ id: "shop-upkeep", schedule: "56 18 * * *", path: "/api/cron/shop-upkeep" }],
 });
 
 export const donations = defineModule({
@@ -406,7 +406,7 @@ export const integrations = defineModule({
   plan: "free",
   name: { en: "Integrations (API, webhooks, MCP)", vi: "Tích hợp (API, webhook, MCP)" },
   api: ["/api/v1/me", "/api/v1/sessions/upcoming", "/api/v1/leaderboard", "/api/mcp"],
-  crons: [{ id: "webhook-retries", schedule: "15 19 * * *", path: "/api/cron/webhook-retries" }],
+  crons: [{ id: "webhook-retries", schedule: "58 18 * * *", path: "/api/cron/webhook-retries" }],
 });
 
 // ── Juniors (Phase 3b, build plan §6.8) ──────────────────────────────────────
@@ -480,7 +480,7 @@ export const social = defineModule({
   name: { en: "Social", vi: "Cộng đồng" },
   liveActivity: "posts and follows",
   // The weekly recap post (item 2.5), hourly: each club's turn is Sunday evening in its own time zone, once a week.
-  crons: [{ id: "weekly-recap", schedule: "35 * * * *", path: "/api/cron/weekly-recap" }],
+  crons: [{ id: "weekly-recap", schedule: "35 */2 * * 0,1", path: "/api/cron/weekly-recap" }],
 });
 
 /**
@@ -501,7 +501,7 @@ export const marketplace = defineModule({
   name: { en: "Marketplace", vi: "Chợ đồ thể thao" },
   // The club's own listings (Task 6): its owners and admins sell the club's gear, with the Club badge.
   admin: { nav: [{ group: "Club", href: "/admin/marketplace", label: "Club listings", order: 60 }] },
-  crons: [{ id: "market-expire", schedule: "0 15 * * *", path: "/api/cron/market-expire" }],
+  crons: [{ id: "market-expire", schedule: "8 19 * * *", path: "/api/cron/market-expire" }],
   liveActivity: "active listings and buyers waiting for a reply",
 });
 

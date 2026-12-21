@@ -3,6 +3,7 @@
 // (packages/core/src/recap). No database: the tables below are the rules.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { recapDueSomewhere } from "@luvallplay/core/recap";
 import {
   UPSET_MAX_CHANCE,
   buildRecap,
@@ -263,5 +264,32 @@ describe("the poll", () => {
     assert.deepEqual(buildRecap(input({ poll: { id: 9, title: "Next week" } }))!.poll, { id: 9, title: "Next week" });
     assert.equal(buildRecap(input())!.poll, null);
     assert.equal(buildRecap(input({ poll: null }))!.poll, null);
+  });
+});
+
+describe("the recap job needs no database outside the window (the compute diet)", () => {
+  const at = (iso: string) => recapDueSomewhere(new Date(iso));
+  test("in UTC, Sunday 04:00 to Monday 18:00 holds every time zone's Sunday 18:00 to Monday 06:00", () => {
+    // 2026-12-20 is a Sunday.
+    assert.equal(at("2026-12-20T03:59:00Z"), false);
+    assert.equal(at("2026-12-20T04:00:00Z"), true, "Sunday 18:00 at UTC+14 (Kiribati)");
+    assert.equal(at("2026-12-20T05:00:00Z"), true, "Sunday 18:00 in New Zealand's summer");
+    assert.equal(at("2026-12-21T17:59:00Z"), true, "Monday 05:59 at UTC-12");
+    assert.equal(at("2026-12-21T18:00:00Z"), false);
+    for (const day of ["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"]) assert.equal(at(`${day}T12:00:00Z`), false, day);
+  });
+  test("every two hours on Sunday and Monday (UTC) gives each time zone's twelve hours at least five calls", () => {
+    const calls: Date[] = [];
+    for (const day of ["2026-12-20", "2026-12-21"]) for (let h = 0; h < 24; h += 2) calls.push(new Date(`${day}T${String(h).padStart(2, "0")}:35:00Z`));
+    for (let offset = -12 * 60; offset <= 14 * 60; offset += 15) {
+      const inWindow = calls.filter((c) => {
+        const local = new Date(c.getTime() + offset * 60_000);
+        const dow = local.getUTCDay();
+        const hour = local.getUTCHours();
+        return (dow === 0 && hour >= 18) || (dow === 1 && hour < 6);
+      });
+      assert.ok(inWindow.length >= 5, `offset ${offset} min: ${inWindow.length} calls`);
+      for (const c of inWindow) assert.equal(recapDueSomewhere(c), true);
+    }
   });
 });

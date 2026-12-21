@@ -214,7 +214,7 @@ export const zh: PartialMessages<AppKey> = {
   cal_dropped: "你对 {date} 的修改未能保存。日历显示的是俱乐部的记录。",
   crash_text: "这个页面无法显示。请重试，或重新加载应用。",
   startup_error: "无法连接到你的俱乐部。请检查网络后重试，或退出登录后重新登录。",
-  startup_unavailable: "Luvallplay 暂时无法使用。你的俱乐部和账户都安全。请稍后再试。",
+  startup_unavailable: "Luvallplay 暂时无法使用，但你的俱乐部和账户都安全。请稍后再试。",
   crash_reload: "重新加载应用",
   install_title: "安装应用",
   install_text: "把 {brand} 放到主屏幕：像应用一样打开，上次看过的内容没有网络也能打开。",

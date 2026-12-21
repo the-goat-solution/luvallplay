@@ -18,7 +18,7 @@ export const en = {
   crash_title: "Something went wrong",
   crash_text: "This screen couldn't be shown. Try again, or reload the app.",
   startup_error: "We couldn't reach your club. Check your connection and try again, or sign out and sign in again.",
-  startup_unavailable: "Luvallplay is temporarily unavailable. Your club and account are safe. Please try again later.",
+  startup_unavailable: "Luvallplay is temporarily unavailable, but your club and account are safe. Please try again later.",
   crash_reload: "Reload the app",
   install_title: "Install the app",
   install_text: "Keep {brand} on your home screen: it opens like an app, and what you saw last opens without a connection.",

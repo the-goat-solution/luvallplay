@@ -21,7 +21,8 @@ const boardForClub = unstable_cache(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async (source: PointsSource, period: Period, key: string, _club: string): Promise<PointsBoardRow[]> => {
     const range = periodFromKey(period, key) ?? periodRange(period, getClubToday(new Date(), await clubClock()).dateKey);
-    return getPointsBoard(source, range);
+    // Never the points sync from here: this board is rendered by the public home page (lib/arena-db.ts).
+    return getPointsBoard(source, range, undefined, { skipSync: true });
   },
   [`points-board-v2-${process.env.VERCEL_ENV ?? "local"}`],
   { tags: ["leaderboard"], revalidate: 300 },

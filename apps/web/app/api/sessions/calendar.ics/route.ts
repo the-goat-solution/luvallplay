@@ -35,7 +35,10 @@ export async function GET(request: Request) {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": `inline; filename="${date ? `play-day-${date}` : `${uidHost}-play-days`}.ics"`,
-      "Cache-Control": "public, max-age=900",
+      // Calendar apps read a subscribed feed every few minutes to every few hours. The CDN answers them for 6 hours
+      // (and while it fetches a fresh copy, up to a day), so they never wake the database; play days come from the
+      // daily calendar sync anyway. The browser keeps it 15 minutes, as before.
+      "Cache-Control": "public, max-age=900, s-maxage=21600, stale-while-revalidate=86400",
     },
   });
 }

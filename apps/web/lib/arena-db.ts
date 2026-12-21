@@ -1355,9 +1355,11 @@ export type PointsBoardRow = {
  * Only players who show themselves on the leaderboard (plus, for their own
  * eyes, `includePlayerId`).
  */
-export async function getPointsBoard(source: PointsSource, range: PeriodRange, includePlayerId?: number): Promise<PointsBoardRow[]> {
+export async function getPointsBoard(source: PointsSource, range: PeriodRange, includePlayerId?: number, { skipSync = false }: { skipSync?: boolean } = {}): Promise<PointsBoardRow[]> {
   if (!process.env.POSTGRES_URL) return [];
-  const world = await loadWorld();
+  // `skipSync`: the cached board (lib/leaderboard-data.ts), which the public home page renders. A page render
+  // never starts the points sync: it is written work, and the roster-attendance job records play days daily.
+  const world = await loadWorld({ skipSync });
   const inRange = (d: string) => (!range.start || d >= range.start) && (!range.end || d <= range.end);
   const rows: (PointsBoardRow & { tie: string })[] = [];
   for (const p of world.players.values()) {

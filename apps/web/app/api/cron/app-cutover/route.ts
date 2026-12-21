@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { cronAuthorized } from "@/lib/cron";
 import { sql } from "@/lib/database";
 import { getClubConfig } from "@/lib/club-config";
@@ -45,6 +46,8 @@ export async function GET(request: Request) {
           sendAdminAlertEmail({ to: await platformAdminEmails(), subject, heading: subject, lines, cta: { label: "Setup check", path: "/admin/setup" } }),
       });
     });
+    // A new stage changes the website's header link and members' banner (app/layout.tsx): the cached pages are built again.
+    if (result.ran && result.advancedTo !== null) revalidatePath("/", "layout");
     return NextResponse.json({ club, ...result }, { status: "failed" in result && result.failed ? 503 : 200 });
   } catch (err) {
     console.error("[cron] app-cutover failed:", err);

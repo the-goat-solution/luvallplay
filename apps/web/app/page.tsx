@@ -28,8 +28,12 @@ import { LeaderboardTeaser } from "@/components/leaderboard/LeaderboardTeaser";
 import { teaserBoard } from "@/lib/leaderboard-data";
 import { enabledModules } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
+import { watchRender } from "@/lib/page-guard";
 
-export const revalidate = 60;
+// Built once and served from the cache (the compute diet: crawlers and visitors never wake the database), rebuilt at
+// most every 6 hours, and at once after an edit: Admin's settings, schedule, modules, photos and look, the Sanity
+// webhook (app/api/revalidate) and every change to the points board (the "leaderboard" tag) purge it.
+export const revalidate = 21600;
 
 function getCalendarSubscribeLinks(calendarId: string | undefined) {
   if (!calendarId) return undefined;
@@ -40,6 +44,7 @@ function getCalendarSubscribeLinks(calendarId: string | undefined) {
 }
 
 export default async function HomePage() {
+  const render = watchRender();
   const [
     siteSettings,
     hero,
@@ -73,6 +78,8 @@ export default async function HomePage() {
 
   // A module that is off takes its section of the site with it (build plan §6.2.3).
   const on = await enabledModules(sql);
+  // Built from fallbacks because the database was unavailable: keep the last good copy instead.
+  render.check();
 
   return (
     <SignupPauseProvider pausedDays={pausedDays}>

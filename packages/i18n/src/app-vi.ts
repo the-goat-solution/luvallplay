@@ -15,6 +15,7 @@ export const vi: Messages<AppKey> = {
   crash_title: "Đã có lỗi xảy ra",
   crash_text: "Không hiển thị được màn hình này. Hãy thử lại hoặc tải lại ứng dụng.",
   startup_error: "Không kết nối được với câu lạc bộ của bạn. Hãy kiểm tra kết nối rồi thử lại, hoặc đăng xuất và đăng nhập lại.",
+  startup_unavailable: "Luvallplay tạm thời không hoạt động. Câu lạc bộ và tài khoản của bạn vẫn an toàn. Vui lòng thử lại sau.",
   crash_reload: "Tải lại ứng dụng",
   install_title: "Cài đặt ứng dụng",
   install_text: "Đưa {brand} ra màn hình chính: mở như một ứng dụng, và nội dung bạn xem gần nhất mở được cả khi không có mạng.",

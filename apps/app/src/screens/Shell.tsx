@@ -319,7 +319,7 @@ export function Shell() {
   const focused = useSyncExternalStore(focus.subscribe, focus.get);
   const connected = useSyncExternalStore(online.subscribe, online.get);
   const session = useSession();
-  const { clubs, current, config: currentConfig, loading, errors: startupErrors } = useCurrentClub();
+  const { clubs, current, config: currentConfig, loading, errors: startupErrors, unavailable: serverDown } = useCurrentClub();
   const configs = useClubConfigs(clubs);
   const clubsQuery = useClubs();
   const lang = useLang();
@@ -653,7 +653,7 @@ export function Shell() {
   // Wait for the list of clubs (it's saved on the device, so this is normally at once):
   // one club or several decides what Home is, and nothing should flip after it shows.
   // Never for ever (lib/startup.ts): failed, or too long, and it says so, with Try again and Sign out.
-  if (startup === "error") return <StartupError onRetry={retryStartup} />;
+  if (startup === "error") return <StartupError onRetry={retryStartup} unavailable={serverDown} />;
   if (startupWaiting) return <Splash />;
 
   // A club's space whose club isn't known yet (its config is loading): the mark, not another club's screen.

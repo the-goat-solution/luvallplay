@@ -23,6 +23,7 @@ import { guardStartup, listenForCrashes, startCrashReporting } from "./lib/crash
 import { isNative } from "./lib/native/platform.ts";
 import { loadLang, pickLang } from "./lib/messages.ts";
 import { resolveMode } from "./lib/theme.ts";
+import { NO_RETRY_STATUSES } from "./lib/startup.ts";
 import { loadSignIn, router } from "./router.tsx";
 
 // Errors while the page starts up are kept for crash reports (off without VITE_SENTRY_DSN).
@@ -35,7 +36,8 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // A refused token or a missing club won't get better by asking again.
-      retry: (count, err) => ![401, 403, 404].includes((err as { status?: number }).status ?? 0) && count < 2,
+      // A 503 (the server's database is unavailable) means "later": not two more tries at once.
+      retry: (count, err) => !NO_RETRY_STATUSES.includes((err as { status?: number }).status ?? 0) && count < 2,
       refetchOnWindowFocus: false,
       // Kept a day (not five minutes), so the saved screens stay saved while unused.
       gcTime: 24 * 3600_000,

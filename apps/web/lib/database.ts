@@ -39,6 +39,7 @@ import { createPgDatabase, type PgDatabase } from "./database-pg.ts";
 import { tenantScopeSetting } from "./tenant-settings.ts";
 import { defaultTenantSlug } from "./tenant-members.ts";
 import { isReadOnlyStatement, readScoped, scopePool, scopeStatement, textOf, type PoolLike, type Queryable } from "./tenant-scope.ts";
+import { breakerFor, resetBreakers, type Breaker } from "./db-breaker.ts";
 
 // Postgres DATE columns stay the 'YYYY-MM-DD' string Postgres sends. The
 // driver's default turns them into a Date at local midnight, which shifts the
@@ -136,8 +137,45 @@ function url(): string {
   boundUrl ??= connectionString();
   return boundUrl;
 }
+/** The circuit breaker for this process's database (lib/db-breaker.ts). */
+function breaker(): Breaker {
+  return breakerFor(url());
+}
+
+/**
+ * The pool, guarded: while the breaker is open a query or a connect is
+ * refused at once (no network call), and every failure teaches the breaker.
+ * Its "error" event (an idle connection the server dropped, e.g. when the
+ * database goes to sleep or refuses for its quota) is listened to: unheard,
+ * Node throws it and the whole server instance exits.
+ */
+function guardPool<T extends Pool>(raw: T): T {
+  const b = breaker();
+  let said = "";
+  raw.on("error", (err: unknown) => {
+    b.noteFailure(err);
+    const message = String((err as Error)?.message ?? err).slice(0, 160);
+    if (message !== said) {
+      said = message;
+      console.warn(`[database] an idle connection was dropped: ${message}`);
+    }
+  });
+  const query = (...args: unknown[]) => b.run(() => (raw.query as (...a: unknown[]) => Promise<unknown>)(...args));
+  const connect = () => b.run(() => raw.connect());
+  return new Proxy(raw, {
+    get(target, prop, receiver) {
+      if (prop === "query") return query;
+      if (prop === "connect") return connect;
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
 function getPool(): Pool {
-  pool ??= new Pool({ connectionString: url() });
+  // A connection that can't be made in 10 s fails (the default waits for ever), and an idle one is closed
+  // after 10 s (the default, said out loud): nothing here holds the database awake.
+  pool ??= guardPool(new Pool({ connectionString: url(), connectionTimeoutMillis: 10_000, idleTimeoutMillis: 10_000 }));
   return pool;
 }
 
@@ -352,6 +390,14 @@ function shadowPool<T extends PoolLike>(pool: T): T {
 }
 
 async function runQuery<R extends QueryResultRow>(text: string, params: unknown[] | undefined, overHttp: boolean): Promise<QueryResult<R>> {
+  // Refused at once while the breaker is open; the HTTP path and the other
+  // driver teach it here (the pool teaches it itself: guardPool).
+  if (overHttp || viaPg()) return breaker().run(() => runQueryOnce<R>(text, params, overHttp));
+  breaker().check();
+  return runQueryOnce<R>(text, params, overHttp);
+}
+
+async function runQueryOnce<R extends QueryResultRow>(text: string, params: unknown[] | undefined, overHttp: boolean): Promise<QueryResult<R>> {
   const mode = tenantScopeMode();
   const tcp = viaPg();
   if (mode === "enforce") {
@@ -382,6 +428,7 @@ export const sql: SqlTag = Object.assign(
   {
     query: async <R extends QueryResultRow = AnyRow>(text: string, params?: unknown[]) => runQuery<R>(text, params, false),
     connect: async () => {
+      breaker().check();
       // Transactions and locks: as the app's role for the club when enforced.
       if (tenantScopeMode() === "enforce") return (await scoped().connect()) as unknown as PoolClient;
       const tcp = viaPg();
@@ -440,6 +487,7 @@ export async function closeDatabase(): Promise<void> {
   tenantIds.clear();
   tenantIdsKnown.clear();
   shadowReported.clear();
+  resetBreakers();
   const tcp = pgDatabase;
   pgDatabase = null;
   await tcp?.close();

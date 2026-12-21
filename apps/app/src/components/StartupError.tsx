@@ -16,7 +16,7 @@ export function StartupError({ onRetry, unavailable = false }: { onRetry: () => 
   const t = useT();
   const queryClient = useQueryClient();
   return (
-    <div className="splash startup-error" role="alert" data-testid="startup-error" data-unavailable={unavailable ? "" : undefined}>
+    <div className="splash startup-error" role="alert" data-testid="startup-error">
       <LuvallplayMark size={56} brand />
       <p>{t(unavailable ? "startup_unavailable" : "startup_error")}</p>
       <div className="actions">

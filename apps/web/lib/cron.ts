@@ -33,7 +33,7 @@ export const CRON_JOBS: readonly CronJob[] = [
   { id: "shop-upkeep", path: "/api/cron/shop-upkeep", schedule: "56 18 * * *", purpose: "Shop reservation reminders and lapsed holds" },
   { id: "webhook-retries", path: "/api/cron/webhook-retries", schedule: "58 18 * * *", purpose: "Failed outgoing webhooks, retried" },
   { id: "ratings", path: "/api/cron/ratings", schedule: "2 19 * * *", purpose: "Skill ratings: verified games into the ledger, the week frozen, ratings rebuilt (only where Skill ratings is on)" },
-  { id: "weekly-recap", path: "/api/cron/weekly-recap", schedule: "35 */2 * * 0,1", purpose: "Each club's weekly recap post, at the end of the week in the club's time zone (every two hours on Sundays and Mondays UTC; no database outside the window) (only where Community and Skill ratings are on and the club switched it on)" },
+  { id: "weekly-recap", path: "/api/cron/weekly-recap", schedule: "35 */2 * * 0,1", purpose: "Each club's weekly recap post, at the end of the week in the club's time zone (every two hours over the two UTC days the window can fall on; no database outside it) (only where Community and Skill ratings are on and the club switched it on)" },
   { id: "moderation-deadlines", path: "/api/cron/moderation-deadlines", schedule: "*/30 * * * *", purpose: "Reports close to or past their deadline (every club; runs only when something is due, from a cached next deadline)" },
   { id: "housekeeping", path: "/api/cron/housekeeping", schedule: "6 19 * * *", purpose: "Expired sessions, sign-in codes, counters and old records forgotten" },
   { id: "market-expire", path: "/api/cron/market-expire", schedule: "8 19 * * *", purpose: "Marketplace listings past their 30 days expire (only where the Marketplace is on)" },

@@ -98,15 +98,11 @@ export const mi: PartialMessages<AppKey> = {
   greet_morning_anon: "Mōrena",
   greet_afternoon_anon: "Ahiahi pai",
   greet_evening_anon: "Ahiahi pai",
-  me_hello: "Kia ora, {name}",
   me_club: "Tō karapu",
-  home_your_club: "Tō karapu",
-  home_your_clubs: "Ō karapu",
   home_all_clubs: "Ngā karapu katoa",
   home_filter: "Whakaatu",
   home_see_all: "Whakaatu katoa",
   home_cal_show_all: "Whakaatu katoa ({n})",
-  home_cal_show_less: "Whakaatu iti iho",
   home_pill_clubs: "{n} karapu",
   home_pill_clubs_one: "1 karapu",
   home_join: "Hono mai",
@@ -166,7 +162,6 @@ export const mi: PartialMessages<AppKey> = {
   polls_yes: "Āe",
   polls_maybe: "Pea",
   polls_no: "Kāo",
-  polls_saved: "Kua tiakina",
 
   // Compete: the points board and a player's page, basics (the board's own words are in ./mi-namespaces.ts).
   lb_all: "Ngā piro katoa",

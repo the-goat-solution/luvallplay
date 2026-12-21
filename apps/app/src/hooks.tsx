@@ -10,7 +10,6 @@ import { langs, loadLang, pickLang, translator, type Lang, type T, type UiLang }
 import type { Prefs } from "./lib/store.ts";
 import { resolveMode, type Mode } from "./lib/theme.ts";
 import { withProductRules } from "./lib/modules.ts";
-import { serverUnavailable } from "./lib/startup.ts";
 import { navV2Enabled } from "./lib/nav-flag.ts";
 import { navEdge, navFor, parseSeat, windowClass, type NavKind, type WindowClass } from "./lib/window-class.ts";
 
@@ -62,7 +61,7 @@ export function useClubConfig(slug: string | null, apiBase?: string) {
     staleTime: 60_000,
     initialData: () => (slug ? remembered(slug) : undefined),
     initialDataUpdatedAt: 0,
-    retry: (count, err) => ![404, 503].includes((err as { status?: number }).status ?? 0) && count < 2,
+    retry: (count, err) => (err as { status?: number }).status !== 404 && count < 2,
   });
   useEffect(() => {
     if (slug && query.data && query.dataUpdatedAt > 0) storage.set(`config.${slug}`, JSON.stringify(query.data));
@@ -150,9 +149,7 @@ export function useCurrentClub() {
   // How many times the clubs or the club's config failed: the splash counts the failures since the
   // last Try again (screens/Shell.tsx), since "pending" alone flips back with every refetch.
   const errors = clubs.errorUpdateCount + (slug ? config.errorUpdateCount : 0);
-  // The server said "temporarily unavailable" (503): the start-up error says that, not "couldn't reach your club".
-  const unavailable = serverUnavailable(clubs.error, slug ? config.error : null);
-  return { clubs: list, current, slug, config: config.data ?? null, loading: clubs.isPending || (!!slug && config.isPending), errors, unavailable };
+  return { clubs: list, current, slug, config: config.data ?? null, loading: clubs.isPending || (!!slug && config.isPending), errors };
 }
 
 export function useSystemDark(): boolean {

@@ -1,15 +1,18 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import { ingestOrigin } from "../../packages/core/src/crash-config";
 import { guardProductionKeys } from "./lib/crypto-health";
-import { applyDatabaseSwitch, guardPreviewDatabase } from "./lib/db-switch";
+import { applyDatabaseSwitch, guardPreviewDatabase, guardUnreachableDatabase } from "./lib/db-switch";
 import { deploymentRedirects, platformHostRedirects } from "./lib/redirects";
 
 // Pages built at deploy time read the same database as the running site.
 applyDatabaseSwitch();
 // Previews never touch the production database (lib/db-switch.ts).
 guardPreviewDatabase();
+// A production build while the database can't be reached builds with it switched off (lib/db-switch.ts).
+guardUnreachableDatabase(process.env, (file) => existsSync(path.join(process.cwd(), file)));
 // A production build fails on a malformed key list or a key used for two
 // purposes (lib/crypto-health.ts), so the previous deployment keeps serving.
 // The start-up check alone (instrumentation.ts) can't do that: Next doesn't

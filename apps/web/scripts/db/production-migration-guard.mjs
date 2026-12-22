@@ -14,8 +14,9 @@
 //   elsewhere must not stop a fix from shipping.
 // - ALLOW_PENDING_MIGRATIONS=1 → a warning only (the owner's override, e.g.
 //   code written to run before and after its migration).
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { applyDatabaseSwitch } from "../../lib/db-switch.ts";
+import { UNREACHABLE_MARKER, applyDatabaseSwitch } from "../../lib/db-switch.ts";
 import { dbClient } from "../db-client.mjs";
 import { plan } from "./migrate.mjs";
 
@@ -71,6 +72,14 @@ async function main(env = process.env) {
         await c.end().catch(() => {});
       }
     }
+  }
+  // Can't even connect (asleep for good, over its quota): the build runs with the database switched off
+  // (lib/db-switch.ts guardUnreachableDatabase) instead of failing on its first read. Otherwise the marker goes.
+  if (found.error?.startsWith("connect")) {
+    writeFileSync(UNREACHABLE_MARKER, `${found.error}\n`);
+    console.log("[migration-guard] the database can't be reached: this build runs with it switched off (built-in values; the site reads real data again once it is back).");
+  } else if (existsSync(UNREACHABLE_MARKER)) {
+    rmSync(UNREACHABLE_MARKER);
   }
   const verdict = guardVerdict({ env, ...found });
   if (verdict.message) (verdict.exit ? console.error : console.log)(verdict.message);

@@ -28,7 +28,7 @@ import { LeaderboardTeaser } from "@/components/leaderboard/LeaderboardTeaser";
 import { teaserBoard } from "@/lib/leaderboard-data";
 import { enabledModules } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
-import { watchRender } from "@/lib/page-guard";
+import { orFallbackAtBuild, watchRender } from "@/lib/page-guard";
 
 // Built once and served from the cache (the compute diet: crawlers and visitors never wake the database), rebuilt at
 // most every 6 hours, and at once after an edit: Admin's settings, schedule, modules, photos and look, the Sanity
@@ -61,13 +61,13 @@ export default async function HomePage() {
     fetchGallery(),
     fetchScheduleSettings(),
     // Business config lives in the database now (lib/business-config.ts).
-    getPricingPlans(),
+    orFallbackAtBuild(getPricingPlans(), null),
     getPausedDays(),
     // Top five, first names only (the full board is in the app's Arena).
     process.env.POSTGRES_URL ? teaserBoard().catch(() => []) : Promise.resolve([]),
   ]);
 
-  const maxCasualSpots = await getMaxCasualSpots(scheduleSettings?.maxCasualSpots);
+  const maxCasualSpots = await orFallbackAtBuild(getMaxCasualSpots(scheduleSettings?.maxCasualSpots), scheduleSettings?.maxCasualSpots ?? null);
   const schedule = scheduleSettings || maxCasualSpots !== null ? { ...(scheduleSettings ?? {}), maxCasualSpots: maxCasualSpots ?? undefined } : undefined;
   // "Get the app": only once the store URLs are set (lib/store-links.ts).
   const stores = storeLinks();

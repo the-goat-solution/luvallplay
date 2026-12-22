@@ -73,3 +73,23 @@ export function recapDue(local: { date: string; hour: number }): RecapWeek | nul
   if (dow === 0 && local.hour < RECAP_UNTIL_HOUR) return weekOf(dateOf(day - 1));
   return null;
 }
+
+/** The widest offsets from UTC a time zone has (UTC-12:00 to UTC+14:00), in minutes. */
+const OFFSETS_MIN = -12 * 60;
+const OFFSETS_MAX = 14 * 60;
+
+/**
+ * Whether a recap is due somewhere on earth right now: recapDue() is true in
+ * at least one time zone (any offset from UTC-12 to UTC+14, in quarter
+ * hours). In UTC that is Sunday 04:00 to Monday 18:00: the rest of the week
+ * the recap job knows without its database that no club can be due (the
+ * compute diet). Whole-hour local time is what recapDue reads, so a zone with
+ * a :30 or :45 offset is covered by the quarter-hour steps.
+ */
+export function recapDueSomewhere(now: Date): boolean {
+  for (let offset = OFFSETS_MIN; offset <= OFFSETS_MAX; offset += 15) {
+    const local = new Date(now.getTime() + offset * 60_000);
+    if (recapDue({ date: local.toISOString().slice(0, 10), hour: local.getUTCHours() })) return true;
+  }
+  return false;
+}

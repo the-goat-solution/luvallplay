@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { cronAuthorized } from "@/lib/cron";
 import { sql } from "@/lib/database";
 import { getClubConfig } from "@/lib/club-config";
@@ -21,7 +22,7 @@ async function platformAdminEmails(): Promise<string[]> {
 
 // The automatic move of the club's members from the website's /profile pages
 // to the players' app (the sunset plan; rules in lib/cutover-engine.ts). Each
-// morning (19:45 UTC: 8:45 in New Zealand's summer, 7:45 in winter) it moves
+// morning (19:10 UTC: 8:10 in New Zealand's summer, 7:10 in winter) it moves
 // at most one stage and sends the day's member emails. Only for this
 // deployment's own club: the settings that drive it (PLAYER_APP_URL, the store
 // links, PLAYER_APP_CUTOVER_START) are the deployment's.
@@ -45,6 +46,8 @@ export async function GET(request: Request) {
           sendAdminAlertEmail({ to: await platformAdminEmails(), subject, heading: subject, lines, cta: { label: "Setup check", path: "/admin/setup" } }),
       });
     });
+    // A new stage changes the website's header link and members' banner (app/layout.tsx): the cached pages are built again.
+    if (result.ran && result.advancedTo !== null) revalidatePath("/", "layout");
     return NextResponse.json({ club, ...result }, { status: "failed" in result && result.failed ? 503 : 200 });
   } catch (err) {
     console.error("[cron] app-cutover failed:", err);

@@ -40,6 +40,16 @@ auditConfig:
     # reachable from our dependencies. Review by 2027-03-01.
     - GHSA-mp2f-45pm-3cg9
     - GHSA-hrh2-vp3x-79xf
+    # Two more, published 22 Dec 2026, same Studio tooling (apps/site-studio >
+    # sanity): decompress (GHSA-m5fg-qjq5-56fv, symlink creation while
+    # extracting an archive; no patched version exists) through @sanity/cli, and
+    # parse5 7.x (GHSA-wp8c-jm64-5g84, denial of service on a crafted HTML
+    # string) through sanity > jsdom. Developer and Studio tooling run on a
+    # person's own machine, none of it in the web app's, the players' app's or
+    # the website's runtime. Drop the parse5 one once jsdom accepts parse5 8.1.1
+    # or later. Review by 2027-03-01.
+    - GHSA-m5fg-qjq5-56fv
+    - GHSA-wp8c-jm64-5g84
     # adm-zip 0.5.18, only through apps/site-studio > sanity > @sanity/cli >
     # @sanity/runtime-cli (Studio and developer tooling, not in any runtime).
     # Crafted zip files: memory, decompression bombs, SUID bits, a crash.

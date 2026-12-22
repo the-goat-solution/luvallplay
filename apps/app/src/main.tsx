@@ -35,7 +35,8 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // A refused token or a missing club won't get better by asking again.
-      retry: (count, err) => ![401, 403, 404].includes((err as { status?: number }).status ?? 0) && count < 2,
+      // A 503 (the server's database is unavailable) means "later": not two more tries at once.
+      retry: (count, err) => ![401, 403, 404, 503].includes((err as { status?: number }).status ?? 0) && count < 2,
       refetchOnWindowFocus: false,
       // Kept a day (not five minutes), so the saved screens stay saved while unused.
       gcTime: 24 * 3600_000,

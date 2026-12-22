@@ -90,6 +90,9 @@ test("the audit ignores exactly the Sanity CLI chain's advisories, each explaine
     "GHSA-9hmx-4f52-v64x": "tar",
     // And one more on 5 Dec 2026 (unbounded memory), same tar, same tooling-only path.
     "GHSA-9239-v992-p74f": "tar",
+    // 22 Dec 2026: decompress (no patched version) and parse5 7.x (through sanity > jsdom); Studio tooling only.
+    "GHSA-m5fg-qjq5-56fv": "decompress",
+    "GHSA-wp8c-jm64-5g84": "parse5",
   };
   assert.deepEqual([...ignored.keys()].sort(), Object.keys(sanity).sort());
   for (const [id, pkg] of Object.entries(sanity)) {

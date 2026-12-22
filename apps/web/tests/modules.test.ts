@@ -224,7 +224,7 @@ test("the Marketplace: global and hidden, its daily expiry job, and the club's o
   const m = MODULES.find((x) => x.id === "marketplace")!;
   assert.deepEqual([m.scope, m.group, m.availability, m.payments, m.plan], ["global", "global", "hidden", "none", "free"]);
   assert.deepEqual(m.name, { en: "Marketplace", vi: "Chợ đồ thể thao" });
-  assert.deepEqual(m.crons, [{ id: "market-expire", schedule: "0 15 * * *", path: "/api/cron/market-expire" }]);
+  assert.deepEqual(m.crons, [{ id: "market-expire", schedule: "8 19 * * *", path: "/api/cron/market-expire" }]);
   assert.equal(routeOwner("/api/cron/market-expire"), "marketplace");
   const without = new Set(MODULES.map((x) => x.id as string).filter((id) => id !== "marketplace"));
   assert.equal(blockedByModule("/api/cron/market-expire", without), "marketplace", "the job stops where the Marketplace is off");

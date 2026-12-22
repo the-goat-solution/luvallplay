@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { classifyHost, decideHost, hostKey, hostsForTenant, normalizeHost, refusalStatus, type LookupResult, type RoutingOptions } from "@luvallplay/core/host-routing";
 import { migrate } from "../scripts/db/migrate.mjs";
-import { databaseLookup, edgeConfigLookup, hostLookup, resetRoutingCache, routeHost, routingMode, routingSelfCheck } from "../lib/tenant-routing.ts";
+import { ROUTING_TTL_MS, databaseLookup, edgeConfigLookup, hostLookup, ownSiteHost, resetRoutingCache, routeHost, routingMode, routingOptions, routingSelfCheck } from "../lib/tenant-routing.ts";
 
 const OPTIONS: RoutingOptions = {
   region: "syd",
@@ -211,10 +211,11 @@ describe("routing against the tenants table", { skip: !BASE_URL && !REQUIRE_DB ?
     // In the copy: the database isn't asked.
     const noDb = { query: async () => { throw new Error("database must not be asked"); } };
     assert.deepEqual(await hostLookup(noDb, OPTIONS, now, edge(200, { tenant: "three-wolves", region: "syd" }))("threewolvesbadminton.org"), { tenant: "three-wolves", region: "syd" });
-    // Remembered for a minute, then asked again.
+    // Remembered for half an hour (the compute diet), then asked again.
+    clock += ROUTING_TTL_MS - 1_000;
     assert.deepEqual(await hostLookup(noDb, OPTIONS, now, edge(500))("threewolvesbadminton.org"), { tenant: "three-wolves", region: "syd" });
     assert.equal(calls, 1);
-    clock += 61_000;
+    clock += 2_000;
     // The copy is down: the database answers.
     assert.deepEqual(await hostLookup(c, OPTIONS, now, edge(500))("threewolvesbadminton.org"), { tenant: "three-wolves", region: "syd" });
     // Not in the copy yet (a club added a minute ago): the database answers.
@@ -229,6 +230,46 @@ describe("routing against the tenants table", { skip: !BASE_URL && !REQUIRE_DB ?
     assert.equal(v.serve, false);
     assert.equal(!v.serve && v.status, 503);
     assert.deepEqual(await hostLookup(c, OPTIONS, now, edge(500))("threewolvesbadminton.org"), { tenant: "three-wolves", region: "syd" });
+  });
+
+  test("when neither can answer, the last answer for the host stands (up to a day); a host never answered stays refused", async () => {
+    resetRoutingCache();
+    let clock = 5_000_000;
+    const now = () => clock;
+    delete process.env.EDGE_CONFIG;
+    const noDb = { query: async () => { throw new Error("Your account or project has exceeded the quota."); } };
+    assert.deepEqual(await hostLookup(c, OPTIONS, now)("threewolvesbadminton.org"), { tenant: "three-wolves", region: "syd" });
+    clock += ROUTING_TTL_MS + 1;
+    assert.deepEqual(await hostLookup(noDb, OPTIONS, now)("threewolvesbadminton.org"), { tenant: "three-wolves", region: "syd" });
+    assert.equal(await hostLookup(noDb, OPTIONS, now)("sydneyshuttlers.example"), undefined);
+    clock += 24 * 3600_000;
+    assert.equal(await hostLookup(noDb, OPTIONS, now)("threewolvesbadminton.org"), undefined);
+    resetRoutingCache();
+  });
+
+  test("the club's own website host (NEXT_PUBLIC_SITE_URL) is the deployment itself: no lookup", async () => {
+    const platform = ["luvallplay.com"];
+    assert.equal(ownSiteHost("https://www.threewolvesbadminton.org", platform, "three-wolves"), "threewolvesbadminton.org");
+    assert.equal(ownSiteHost("https://three-wolves.luvallplay.com/", platform, "three-wolves"), "three-wolves.luvallplay.com");
+    // Never a platform host or another club's subdomain, whatever the setting says.
+    assert.equal(ownSiteHost("https://luvallplay.com", platform, "three-wolves"), null);
+    assert.equal(ownSiteHost("https://app.luvallplay.com", platform, "three-wolves"), null);
+    assert.equal(ownSiteHost("https://sydney-shuttlers.luvallplay.com", platform, "three-wolves"), null);
+    assert.equal(ownSiteHost("not a url", platform, "three-wolves"), null);
+    assert.equal(ownSiteHost(undefined, platform, "three-wolves"), null);
+    const saved = process.env.NEXT_PUBLIC_SITE_URL;
+    process.env.NEXT_PUBLIC_SITE_URL = "https://www.threewolvesbadminton.org";
+    try {
+      const options = routingOptions();
+      assert.ok(options.deploymentHosts?.includes("threewolvesbadminton.org"));
+      const noDb = { query: async () => { throw new Error("database must not be asked"); } };
+      resetRoutingCache();
+      const v = await routeHost(noDb, "www.threewolvesbadminton.org", { ...options, deploymentTenant: "three-wolves" });
+      assert.equal(v.serve, true);
+    } finally {
+      if (saved === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+      else process.env.NEXT_PUBLIC_SITE_URL = saved;
+    }
   });
 
   test("the daily self-check: the club's own hosts resolve to it", async () => {

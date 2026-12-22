@@ -24,21 +24,21 @@ export type CronJob = {
 };
 
 export const CRON_JOBS: readonly CronJob[] = [
-  { id: "sync-calendar", path: "/api/cron/sync-calendar", schedule: "0 2 * * *", purpose: "Play days from the club's calendar" },
+  { id: "sync-calendar", path: "/api/cron/sync-calendar", schedule: "55 2 * * *", purpose: "Play days from the club's calendar" },
   { id: "send-roster", path: "/api/cron/send-roster", schedule: "0 3 * * *", purpose: "Today's roster email, and the daily shadow-read record" },
-  { id: "sync-finance", path: "/api/cron/sync-finance", schedule: "0 13 * * *", purpose: "Payments into the ledger" },
-  { id: "headcount-alerts", path: "/api/cron/headcount-alerts", schedule: "0 18 * * *", purpose: "Low or full headcount alerts" },
+  { id: "sync-finance", path: "/api/cron/sync-finance", schedule: "4 19 * * *", purpose: "Payments into the ledger" },
+  { id: "headcount-alerts", path: "/api/cron/headcount-alerts", schedule: "52 18 * * *", purpose: "Low or full headcount alerts" },
   { id: "membership-reminders", path: "/api/cron/membership-reminders", schedule: "0 19 * * *", purpose: "Play-day and renewal reminders" },
-  { id: "roster-attendance", path: "/api/cron/roster-attendance", schedule: "5 19 * * *", purpose: "Play days counted from past rosters" },
-  { id: "shop-upkeep", path: "/api/cron/shop-upkeep", schedule: "10 19 * * *", purpose: "Shop reservation reminders and lapsed holds" },
-  { id: "webhook-retries", path: "/api/cron/webhook-retries", schedule: "15 19 * * *", purpose: "Failed outgoing webhooks, retried" },
-  { id: "ratings", path: "/api/cron/ratings", schedule: "20 19 * * *", purpose: "Skill ratings: verified games into the ledger, the week frozen, ratings rebuilt (only where Skill ratings is on)" },
-  { id: "weekly-recap", path: "/api/cron/weekly-recap", schedule: "35 * * * *", purpose: "Each club's weekly recap post, at the end of the week in the club's time zone (only where Community and Skill ratings are on and the club switched it on)" },
-  { id: "moderation-deadlines", path: "/api/cron/moderation-deadlines", schedule: "*/30 * * * *", purpose: "Reports close to or past their deadline (every club)" },
-  { id: "housekeeping", path: "/api/cron/housekeeping", schedule: "30 19 * * *", purpose: "Expired sessions, sign-in codes, counters and old records forgotten" },
-  { id: "market-expire", path: "/api/cron/market-expire", schedule: "0 15 * * *", purpose: "Marketplace listings past their 30 days expire (only where the Marketplace is on)" },
-  { id: "ladder", path: "/api/cron/ladder", schedule: "50 19 * * *", purpose: "Pairs ladder: unanswered challenges lapse, unplayed ones expire, results settled, holiday pauses that ran out end (only where Open matches is on)" },
-  { id: "app-cutover", path: "/api/cron/app-cutover", schedule: "45 19 * * *", purpose: "Members moved from the website's /profile pages to the app, a stage at a time, and their two emails (only with PLAYER_APP_URL set)" },
+  { id: "roster-attendance", path: "/api/cron/roster-attendance", schedule: "54 18 * * *", purpose: "Play days counted from past rosters" },
+  { id: "shop-upkeep", path: "/api/cron/shop-upkeep", schedule: "56 18 * * *", purpose: "Shop reservation reminders and lapsed holds" },
+  { id: "webhook-retries", path: "/api/cron/webhook-retries", schedule: "58 18 * * *", purpose: "Failed outgoing webhooks, retried" },
+  { id: "ratings", path: "/api/cron/ratings", schedule: "2 19 * * *", purpose: "Skill ratings: verified games into the ledger, the week frozen, ratings rebuilt (only where Skill ratings is on)" },
+  { id: "weekly-recap", path: "/api/cron/weekly-recap", schedule: "35 */2 * * 0,1", purpose: "Each club's weekly recap post, at the end of the week in the club's time zone (every two hours over the two UTC days the window can fall on; no database outside it) (only where Community and Skill ratings are on and the club switched it on)" },
+  { id: "moderation-deadlines", path: "/api/cron/moderation-deadlines", schedule: "*/30 * * * *", purpose: "Reports close to or past their deadline (every club; runs only when something is due, from a cached next deadline)" },
+  { id: "housekeeping", path: "/api/cron/housekeeping", schedule: "6 19 * * *", purpose: "Expired sessions, sign-in codes, counters and old records forgotten" },
+  { id: "market-expire", path: "/api/cron/market-expire", schedule: "8 19 * * *", purpose: "Marketplace listings past their 30 days expire (only where the Marketplace is on)" },
+  { id: "ladder", path: "/api/cron/ladder", schedule: "12 19 * * *", purpose: "Pairs ladder: unanswered challenges lapse, unplayed ones expire, results settled, holiday pauses that ran out end (only where Open matches is on)" },
+  { id: "app-cutover", path: "/api/cron/app-cutover", schedule: "10 19 * * *", purpose: "Members moved from the website's /profile pages to the app, a stage at a time, and their two emails (only with PLAYER_APP_URL set)" },
 ];
 
 /**

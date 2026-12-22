@@ -54,22 +54,49 @@ export function deploymentRegion(): string {
 
 const list = (v: string | undefined) => (v ?? "").split(",").map((s) => normalizeHost(s)).filter((s): s is string => Boolean(s));
 
+/**
+ * The deployment's own club's website host, from NEXT_PUBLIC_SITE_URL (the
+ * address its emails link to), so the host most requests arrive on needs no
+ * lookup at all (the compute diet: a crawler on the home page every two
+ * minutes kept the database awake). Only a club's own domain, or the
+ * deployment's own club's subdomain: never a platform host (the marketing
+ * site, app, admin, api) or another club's subdomain, whatever the setting says.
+ */
+export function ownSiteHost(siteUrl: string | undefined, platformDomains: readonly string[], tenant: string): string | null {
+  let host: string | null = null;
+  try {
+    host = siteUrl?.trim() ? normalizeHost(new URL(siteUrl.trim()).host) : null;
+  } catch {
+    return null;
+  }
+  if (!host) return null;
+  const { kind, slug } = classifyHost(host, { platformDomains, deploymentHosts: [] });
+  if (kind === "custom-domain") return host;
+  if (kind === "club-subdomain" && slug === tenant) return host;
+  return null;
+}
+
 export function routingOptions(): RoutingOptions {
-  const platformDomains = list(process.env.PLATFORM_DOMAINS);
+  const listed = list(process.env.PLATFORM_DOMAINS);
+  const platformDomains = listed.length ? listed : ["luvallplay.com", "luvallplay.org", "luvallplay.nz", "luvallplay.vn"];
+  const deploymentTenant = defaultTenantSlug();
+  const site = ownSiteHost(process.env.NEXT_PUBLIC_SITE_URL, platformDomains, deploymentTenant);
   // The hosting provider's own names for this deployment (Vercel sets these),
-  // plus any named in DEPLOYMENT_HOSTS, plus localhost outside production.
+  // plus any named in DEPLOYMENT_HOSTS, plus the club's own website host,
+  // plus localhost outside production.
   const deploymentHosts = [
     ...list(process.env.VERCEL_URL),
     ...list(process.env.VERCEL_BRANCH_URL),
     ...list(process.env.VERCEL_PROJECT_PRODUCTION_URL),
     ...list(process.env.DEPLOYMENT_HOSTS),
+    ...(site ? [site] : []),
     ...(process.env.NODE_ENV === "production" ? [] : ["localhost", "127.0.0.1"]),
   ];
   return {
     region: deploymentRegion(),
-    platformDomains: platformDomains.length ? platformDomains : ["luvallplay.com", "luvallplay.org", "luvallplay.nz", "luvallplay.vn"],
+    platformDomains,
     deploymentHosts,
-    deploymentTenant: defaultTenantSlug(),
+    deploymentTenant,
   };
 }
 
@@ -113,7 +140,12 @@ export async function databaseLookup(db: Db, host: string, options: Pick<Routing
   }
 }
 
-const TTL_MS = 60_000;
+// Kept half an hour (was a minute: with a request every few minutes, every one
+// asked the database). A club's hosts change rarely, and a change made on an
+// instance clears that instance's copy (resetRoutingCache). When the lookup
+// can't answer, the last answer for the host stands for up to a day.
+export const ROUTING_TTL_MS = 30 * 60_000;
+const STALE_OK_MS = 24 * 3600_000;
 const cache = new Map<string, { at: number; entry: LookupResult }>();
 
 /** For tests, and after a club's hosts change. */
@@ -126,7 +158,7 @@ export function resetRoutingCache(): void {
 export function hostLookup(db: Db, options: RoutingOptions, now: () => number = Date.now, fetchImpl: Fetch = fetch): (host: string) => Promise<LookupResult> {
   return async (host) => {
     const hit = cache.get(host);
-    if (hit && now() - hit.at < TTL_MS) return hit.entry;
+    if (hit && now() - hit.at < ROUTING_TTL_MS) return hit.entry;
     const connection = process.env.EDGE_CONFIG?.trim();
     let entry: LookupResult = connection ? await edgeConfigLookup(connection, host, fetchImpl) : undefined;
     // Not in the copy, or the copy can't answer: ask the source.
@@ -134,11 +166,10 @@ export function hostLookup(db: Db, options: RoutingOptions, now: () => number = 
       const fromDb = await databaseLookup(db, host, options);
       entry = fromDb === undefined ? (entry === null ? null : undefined) : fromDb;
     }
-    // "Couldn't answer" is never remembered: the next request asks again.
-    if (entry !== undefined) {
-      if (cache.size > 500) cache.clear();
-      cache.set(host, { at: now(), entry });
-    }
+    // "Couldn't answer" is never remembered: the next request asks again. Meanwhile the last answer stands.
+    if (entry === undefined) return hit && now() - hit.at < STALE_OK_MS ? hit.entry : undefined;
+    if (cache.size > 500) cache.clear();
+    cache.set(host, { at: now(), entry });
     return entry;
   };
 }

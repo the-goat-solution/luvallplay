@@ -11,6 +11,16 @@ export const STARTUP_LIMIT_MS = 15_000;
 export type StartupView = "splash" | "error" | "ready";
 
 /**
+ * Whether the server said it is temporarily unavailable when asked for the
+ * clubs (the first thing the app asks for, and it needs the database) (503: its database
+ * can't be had, lib/db-breaker.ts on the server). Then the error says so,
+ * not "we couldn't reach your club", and asking again at once is pointless.
+ */
+export function serverUnavailable(error: unknown): boolean {
+  return (error as { status?: unknown } | null)?.status === 503;
+}
+
+/**
  * `waiting`: what the screen needs isn't there yet. `failed`: a request for it
  * has failed and nothing saved can stand in. `waitedMs`: how long it has
  * been waiting.

@@ -22,6 +22,7 @@ import { enabledModules } from "./club-modules";
 import { clubOpenTo } from "./club-join/guard.ts";
 import { mayUseClub } from "./club-join/store.ts";
 import { sql } from "./database";
+import { databaseFailedSince, isUnavailableError, retryAfterSeconds } from "./db-breaker.ts";
 import { runAsClub } from "./tenant-context.ts";
 import { deploymentSlugSetting, multiClubActive, multiClubSetting } from "./tenant-settings.ts";
 import { PLAYER_COOKIE, PLAYER_SESSION_DAYS, sessionForToken, sha256 } from "./player-auth";
@@ -341,23 +342,33 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
 
   const answer = (request: Request, data: unknown, status = 200) => NextResponse.json(data, { status, headers: corsHeaders(request) });
   const error = (request: Request, e: AppApiError) => answer(request, { error: e.code, ...e.extra }, e.status);
+  // The database can't be had (lib/db-breaker.ts): a plain 503 the app shows as "temporarily unavailable", with when
+  // to ask again, never a fallback (built-in settings, an empty list) passed off as the real answer.
+  const unavailable = (request: Request, err?: unknown) => {
+    const response = error(request, fail(503, "unavailable"));
+    response.headers.set("Retry-After", String(retryAfterSeconds(err)));
+    return response;
+  };
 
   async function handle(request: Request, args: RouteArgs = {}): Promise<Response> {
+    const started = Date.now();
+    // Any refusal while the database is failing (a session or a club that couldn't be read) is the 503 instead.
+    const refuse = (e: AppApiError) => (e.status !== 503 && databaseFailedSince(started) ? unavailable(request) : error(request, e));
     try {
       const ip = getClientIp(request);
-      if (!process.env.POSTGRES_URL) return error(request, fail(503, "unavailable"));
+      if (!process.env.POSTGRES_URL) return refuse(fail(503, "unavailable"));
 
       const session = endpoint.auth === "session" || sessionTokenFrom(request) ? await sessionFrom(request) : null;
-      if (endpoint.auth === "session" && !session) return error(request, fail(401, "unauthorized"));
-      if (session?.via === "cookie" && endpoint.method !== "GET" && !cookieWriteAllowed(request)) return error(request, fail(403, "bad_origin"));
+      if (endpoint.auth === "session" && !session) return refuse(fail(401, "unauthorized"));
+      if (session?.via === "cookie" && endpoint.method !== "GET" && !cookieWriteAllowed(request)) return refuse(fail(403, "bad_origin"));
 
       // Is the endpoint there for this person? Before anything they sent is
       // read, and before the request is counted.
       let access: A | undefined;
       if (options.access) {
-        if (!session) return error(request, fail(401, "unauthorized"));
+        if (!session) return refuse(fail(401, "unauthorized"));
         const allowed = await options.access({ request, session, player: session.player });
-        if (allowed instanceof AppApiError) return error(request, allowed);
+        if (allowed instanceof AppApiError) return refuse(allowed);
         access = allowed;
       }
 
@@ -389,7 +400,7 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       const clubFirst = endpoint.scope === "club" && multiClubActive();
       if (clubFirst) {
         const missing = await findClub();
-        if (missing) return error(request, missing);
+        if (missing) return refuse(missing);
       }
       // Another club than the deployment's (only ever with MULTI_CLUB): its own count and its own day.
       const otherClub = club && club.slug !== deploymentSlugSetting() ? club : undefined;
@@ -407,8 +418,8 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       // on one instance.
       const shared = endpoint.method !== "GET" || limits.shared === true;
       const within = shared ? await rateLimit(key, limit, windowMs, options.rateLimitStore, { failClosed: limits.failClosed === true }) : checkRateLimit(key, limit, windowMs);
-      if (within === "unavailable") return error(request, fail(503, "rate_limit_unavailable"));
-      if (within !== true) return error(request, fail(429, "rate_limited"));
+      if (within === "unavailable") return refuse(fail(503, "rate_limit_unavailable"));
+      if (within !== true) return refuse(fail(429, "rate_limited"));
       // Where members use their account, once a day (lib/surface-seen.ts; the cutover's 60%): only a call that got past the access and rate-limit checks, recorded after the answer.
       if (session) {
         const surface = surfaceForOrigin(request.headers.get("origin"), allowedOrigins());
@@ -420,7 +431,7 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
 
       if (!clubFirst) {
         const missing = await findClub();
-        if (missing) return error(request, missing);
+        if (missing) return refuse(missing);
       }
 
       // The rest runs AS the path's club when it is another club than the
@@ -432,49 +443,55 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
           await enterOtherClub(sql, served);
           // Before the query and body are looked at: with its module off, an
           // endpoint isn't there, whatever is sent to it.
-          if (endpoint.module && !(await enabledModules(sql)).has(endpoint.module)) return error(request, fail(404, "module_off"));
+          if (endpoint.module && !(await enabledModules(sql)).has(endpoint.module)) return refuse(fail(404, "module_off"));
           // A request-to-join or private club is its members' (lib/club-join/guard.ts); a public one, as every club is
           // until its owner or admin changes it, is open as before.
-          if (endpoint.auth === "session" && session && !(await clubOpenTo(sql, id, served.slug, session.player.id))) return error(request, fail(403, "not_member"));
+          if (endpoint.auth === "session" && session && !(await clubOpenTo(sql, id, served.slug, session.player.id))) return refuse(fail(403, "not_member"));
         }
 
         let query: unknown;
         if (endpoint.query) {
           const parsed = endpoint.query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-          if (!parsed.success) return error(request, bad);
+          if (!parsed.success) return refuse(bad);
           query = parsed.data;
         }
         let body: unknown;
         if (endpoint.body) {
           // Capped before it is parsed: a huge body is never held whole or handed to zod.
           const text = await readBodyText(request, bodyLimitFor(id));
-          if (text === null) return error(request, fail(413, "payload_too_large"));
+          if (text === null) return refuse(fail(413, "payload_too_large"));
           let raw: unknown;
           try {
             raw = text.trim() ? JSON.parse(text) : {};
           } catch {
-            return error(request, bad);
+            return refuse(bad);
           }
           const parsed = endpoint.body.safeParse(raw);
-          if (!parsed.success) return error(request, bad);
+          if (!parsed.success) return refuse(bad);
           body = parsed.data;
         }
 
         const result = await handler({ request, ip, params, query, body, session, player: session?.player as Player, club: served as ClubConfig, access } as Ctx<K, A>);
-        if (result instanceof AppApiError) return error(request, result);
+        // A read that fell back while the database was unavailable (the club's settings answer built-in values then).
+        if (databaseFailedSince(started)) return unavailable(request);
+        if (result instanceof AppApiError) return refuse(result);
         const checked = endpoint.response.safeParse(result);
         if (!checked.success) {
           console.error(`[app-api] ${id} answer doesn't match the contract:`, checked.error.issues.slice(0, 5));
-          return error(request, fail(500, "contract"));
+          return refuse(fail(500, "contract"));
         }
         return answer(request, checked.data, options.status ?? 200);
       };
       if (served && served.slug !== deploymentSlugSetting()) return await runAsClub(served.slug, rest);
       return await rest();
     } catch (err) {
-      if (err instanceof AppApiError) return error(request, err);
+      if (err instanceof AppApiError) return refuse(err);
+      if (isUnavailableError(err) || databaseFailedSince(started)) {
+        console.warn(`[app-api] ${id}: the database is unavailable`);
+        return unavailable(request, err);
+      }
       console.error(`[app-api] ${id} failed:`, err);
-      return error(request, fail(500, "failed"));
+      return refuse(fail(500, "failed"));
     }
   }
 

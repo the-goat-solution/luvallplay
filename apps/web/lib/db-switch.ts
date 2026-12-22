@@ -98,3 +98,32 @@ export function guardPreviewDatabase(env: Record<string, string | undefined> = p
   env.PREVIEW_DATABASE_BLOCKED = verdict.reason;
   return verdict;
 }
+
+// ---------------------------------------------------------------------------
+// A production build while the database can't be reached (asleep for good, over
+// its quota). The build's prerendering reads the database; a failed read used
+// to fail the whole build, so a fix could not ship during an outage (22 Dec
+// 2026: the compute-quota outage blocked the very deploy that cuts the
+// compute). scripts/db/production-migration-guard.mjs (prebuild) writes this
+// marker when it can't connect; next.config.ts then switches the database off
+// for the build, the way a preview without its own database is built: pages
+// take their built-in values, and the running site reads the real data again
+// (cached pages are rebuilt by the daily purge, an admin edit or the next
+// deploy). Never on a healthy database: the guard removes the marker.
+// ---------------------------------------------------------------------------
+export const UNREACHABLE_MARKER = ".build-database-unreachable";
+
+export function guardUnreachableDatabase(
+  env: Record<string, string | undefined> = process.env,
+  markerExists: (file: string) => boolean = () => false,
+): { switchedOff: boolean } {
+  if (env.VERCEL_ENV !== "production" || !markerExists(UNREACHABLE_MARKER)) return { switchedOff: false };
+  for (const name of CONNECTION_VARS) delete env[name];
+  const target = env.DATABASE_URL_VAR;
+  if (target) {
+    delete env[target];
+    delete env[`${target}_NON_POOLING`];
+  }
+  env.BUILD_DATABASE_UNREACHABLE = "1";
+  return { switchedOff: true };
+}

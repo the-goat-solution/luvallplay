@@ -27,3 +27,17 @@ export function keepLastGoodPage(since: number, env: Record<string, string | und
   if (env.NODE_ENV !== "production" || env.NEXT_PHASE === "phase-production-build") return;
   if (databaseFailedSince(since)) throw new DatabaseUnavailableDuringRender();
 }
+
+/**
+ * A read that may fall back to its default while the site is being BUILT without a database (asleep, over its quota),
+ * so a deploy never depends on the database being up. At run time the error stands: Next.js keeps the last good copy
+ * of a cached page whose regeneration throws.
+ */
+export async function orFallbackAtBuild<T>(read: Promise<T>, fallback: T, env: Record<string, string | undefined> = process.env): Promise<T> {
+  try {
+    return await read;
+  } catch (err) {
+    if (env.NEXT_PHASE === "phase-production-build") return fallback;
+    throw err;
+  }
+}

@@ -161,7 +161,19 @@ function guardPool<T extends Pool>(raw: T): T {
     }
   });
   const query = (...args: unknown[]) => b.run(() => (raw.query as (...a: unknown[]) => Promise<unknown>)(...args));
-  const connect = () => b.run(() => raw.connect());
+  // A client handed out by connect() has no pool listener while it is checked out: if its connection drops
+  // (the database refusing for its quota, a socket closed mid-request), its "error" event had no listener and
+  // Node threw it as an uncaught exception, which ended the whole server instance (seen 22 Dec 2026, /api/sessions).
+  const heard = new WeakSet<object>();
+  const connect = () =>
+    b.run(async () => {
+      const client = await raw.connect();
+      if (!heard.has(client)) {
+        heard.add(client);
+        client.on("error", (err: unknown) => b.noteFailure(err));
+      }
+      return client;
+    });
   return new Proxy(raw, {
     get(target, prop, receiver) {
       if (prop === "query") return query;
@@ -172,9 +184,34 @@ function guardPool<T extends Pool>(raw: T): T {
   });
 }
 
+// The database driver's WebSocket can emit "error" on a client nothing listens to (a connection that drops
+// while a request holds it): Node then ends the whole server instance, failing every request it was serving
+// (seen 22 Dec 2026 while the database refused for its quota). Only that one shape is absorbed, and the
+// breaker is told; any other uncaught error still ends the process as before.
+let absorbing = false;
+function absorbDriverSocketErrors(): void {
+  if (absorbing || typeof process === "undefined" || typeof process.on !== "function") return;
+  absorbing = true;
+  process.on("uncaughtException", (err: unknown) => {
+    const e = err as { message?: string; context?: { type?: string } } | undefined;
+    const driverSocket = e?.message?.startsWith("Unhandled error") && e.context?.type === "error";
+    if (!driverSocket) {
+      console.error("[uncaught]", err);
+      process.exit(1);
+    }
+    try {
+      breaker().noteFailure(err);
+    } catch {
+      /* the breaker needs a configured database; nothing to teach without one */
+    }
+    console.warn("[database] a dropped connection's error was absorbed");
+  });
+}
+
 function getPool(): Pool {
   // A connection that can't be made in 10 s fails (the default waits for ever), and an idle one is closed
   // after 10 s (the default, said out loud): nothing here holds the database awake.
+  absorbDriverSocketErrors();
   pool ??= guardPool(new Pool({ connectionString: url(), connectionTimeoutMillis: 10_000, idleTimeoutMillis: 10_000 }));
   return pool;
 }
